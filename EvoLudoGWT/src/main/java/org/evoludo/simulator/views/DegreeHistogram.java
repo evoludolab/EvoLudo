@@ -111,7 +111,7 @@ public class DegreeHistogram extends Histogram {
 		AbstractGeometry[] geometries = getGeometries(graph.getModule());
 		AbstractGeometry inter = geometries[0];
 		if (inter == null)
-			return null;
+			return new int[0];
 		return new int[] { getDegreeLabels(inter, geometries[1]).length,
 				Math.min(maxDegree(inter, geometries[1]), HistoGraph.DEFAULT_BINS) };
 	}
@@ -218,8 +218,24 @@ public class DegreeHistogram extends Histogram {
 			max = Math.max(max, geometry.isUndirected() ? features.maxOut : features.maxTot);
 		}
 		int order = (int) Math.max(10, Combinatorics.pow(10, (int) Math.floor(Math.log10(max + 1.0))));
-		int lead = max / order;
-		return (lead < 1 ? 1 : lead < 2 ? 2 : lead < 5 ? 5 : 10) * order;
+		// the leading digit of max, or 0 if max is below order
+		int step;
+		switch (max / order) {
+			case 0:
+				step = 1;
+				break;
+			case 1:
+				step = 2;
+				break;
+			case 2:
+			case 3:
+			case 4:
+				step = 5;
+				break;
+			default:
+				step = 10;
+		}
+		return step * order;
 	}
 
 	/**

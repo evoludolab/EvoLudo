@@ -441,12 +441,12 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 	 * @param neumann2nd {@code true} for second-order von Neumann neighbourhoods
 	 */
 	private void drawSquareLattice(boolean neumann2nd) {
-		int yshift = (int) bounds.getHeight() - dh;
+		double yshift = bounds.getHeight() - dh;
 		int row = 0;
 		for (int h = 0; h < side; h++) {
 			if (h > 0)
 				yshift -= hierarchyGapAt(h);
-			int xshift = 0;
+			double xshift = 0.0;
 			for (int w = 0; w < side; w++) {
 				if (w > 0)
 					xshift += hierarchyGapAt(w);
@@ -858,13 +858,13 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 	}
 
 	/**
-	 * Center bounds of size {@code width} by {@code height} within the current
-	 * bounds. The frame is not shown.
+	 * Center bounds of size {@code width} by {@code height} whole pixels within
+	 * the current bounds. The frame is not shown.
 	 *
 	 * @param width  the width of the new bounds
 	 * @param height the height of the new bounds
 	 */
-	private void centerBounds(double width, double height) {
+	private void centerBounds(int width, int height) {
 		bounds.set(bounds.getX() + (bounds.getWidth() - width) * 0.5,
 				bounds.getY() + (bounds.getHeight() - height) * 0.5, width, height);
 		style.showFrame = false;
@@ -1229,7 +1229,8 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 
 	/**
 	 * Convert the coordinates {@code (x, y)} relative to the graph into
-	 * coordinates of the lattice or network, see {@link #toContent(double, double)}.
+	 * coordinates of the lattice or network, see
+	 * {@link #toContent(double, double)}.
 	 * The frame border is a centered stroke drawn with the zoomed content, such
 	 * that only half its width extends past the origin of the content.
 	 *

@@ -31,7 +31,6 @@
 package org.evoludo.simulator.views;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -1412,7 +1411,7 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 	@SuppressWarnings("java:S2143") // no java.time emulation in GWT
 	protected StringBuilder exportDataHeader() {
 		StringBuilder export = new StringBuilder("# data exported at " +
-				DateTimeFormat.getFormat("yyyy-MM-dd HH:mm:ss").format(new Date()) + "\n");
+				DateTimeFormat.getFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()) + "\n");
 		export.append("# " + getName() + "\n");
 		return export;
 	}

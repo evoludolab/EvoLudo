@@ -279,7 +279,7 @@ public class Mean extends AbstractView<LineGraph> implements Shifter, Zoomer {
 	 */
 	private void setupCFitGraph(LineGraph graph) {
 		// hardcoded color: black for mean, light gray for mean +/- sdev
-		Color[] fitcolors = new Color[] { Color.BLACK, Color.LIGHT_GRAY, Color.LIGHT_GRAY };
+		Color[] fitcolors = { Color.BLACK, Color.LIGHT_GRAY, Color.LIGHT_GRAY };
 		graph.setColors(ColorMapCSS.Color2Css(fitcolors));
 		graph.setMarkers(Collections.emptyList());
 	}

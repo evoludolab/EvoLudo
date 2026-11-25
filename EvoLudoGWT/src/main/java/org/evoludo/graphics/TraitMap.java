@@ -72,12 +72,12 @@ public class TraitMap implements Data2Phase {
 	/**
 	 * The array of trait indices that are mapped to the <code>x</code>-axis.
 	 */
-	protected int[] stateX = new int[] { 0 };
+	protected int[] stateX = { 0 };
 
 	/**
 	 * The array of trait indices that are mapped to the <code>y</code>-axis.
 	 */
-	protected int[] stateY = new int[] { 1 };
+	protected int[] stateY = { 1 };
 
 	/**
 	 * The minimum value of the <code>x</code>-axis.

@@ -53,7 +53,7 @@ public class TraitHistogram extends Histogram {
 	/**
 	 * Available bin counts.
 	 */
-	private static final int[] HISTOGRAM_BIN_OPTIONS = new int[] { 25, 50, 100, 200, 500 };
+	private static final int[] HISTOGRAM_BIN_OPTIONS = { 25, 50, 100, 200, 500 };
 
 	/**
 	 * Active number of bins.

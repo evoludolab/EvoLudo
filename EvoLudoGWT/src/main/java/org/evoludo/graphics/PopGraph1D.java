@@ -348,8 +348,11 @@ public class PopGraph1D extends PopGraph2D {
 			return;
 		ColorMap<String> cMap = getColorMap();
 		String empty = cMap instanceof ColorMap.Gradient1D ? ((ColorMap.Gradient1D<String>) cMap).translate(0.0) : null;
+		// cell sizes as doubles
+		double ddw = dw;
+		double ddh = dh;
 		// draw visible rows only
-		double rowHeight = zoomFactor * dh;
+		double rowHeight = zoomFactor * ddh;
 		int startRow = (int) (viewCorner.getY() / rowHeight);
 		int endRow = Math.min(buffer.getSize(), startRow + (int) Math.ceil(bounds.getHeight() / rowHeight) + 2);
 		for (int row = startRow; row < endRow; row++) {
@@ -358,7 +361,7 @@ public class PopGraph1D extends PopGraph2D {
 				if (state[n].equals(empty))
 					continue;
 				g.setFillStyle(state[n]);
-				fillRectSnapped(n * dw, row * dh, dw, dh);
+				fillRectSnapped(n * ddw, row * ddh, ddw, ddh);
 			}
 		}
 	}

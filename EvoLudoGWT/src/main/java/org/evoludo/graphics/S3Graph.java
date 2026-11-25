@@ -30,7 +30,6 @@
 
 package org.evoludo.graphics;
 
-
 import org.evoludo.geom.Path2D;
 import org.evoludo.geom.Point2D;
 import org.evoludo.geom.Segment2D;
@@ -197,6 +196,20 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 	 * The identifier of the role of the data.
 	 */
 	int role;
+
+	/**
+	 * Offsets for the tick labels along the three sides of the simplex. The offsets
+	 * are applied to the tick label position after the tick mark has been drawn.
+	 * The offsets are specified as an array of three values for each side:
+	 * [xFactor, xOffset, yOffset]. The xFactor is multiplied by the width of the
+	 * tick label to align the label and shift it by xOffset orizontally and by
+	 * yOffset vertically.
+	 */
+	private static final double[][] TICK_LABEL_OFFSETS = {
+			{ -0.5, 0.0, 9.5 }, // top: -0.5*tw + 0.0, y += 9.5
+			{ 0.0, 6.0, 0.0 }, // right: 0.0*tw + 6.0, y += 0.0
+			{ -1.0, -6.0, 0.0 } // left: -1.0*tw - 6.0, y += 0.0
+	};
 
 	/**
 	 * Tooltip warning shown when setting initial frequencies is ambiguous.
@@ -420,9 +433,6 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 			bounds.adjust(0, (h - nh) * 0.5, 0, nh - h);
 		}
 		g.setFont(font);
-		// now that the bounds are known determine outline
-		w = bounds.getWidth();
-		h = bounds.getHeight();
 		// the corners: (1, 0, 0), (0, 1, 0) and (0, 0, 1)
 		toS3(new double[] { 1.0, 0.0, 0.0 }, 0, e0);
 		toS3(new double[] { 1.0, 0.0, 0.0 }, 1, e1);
@@ -530,8 +540,10 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 				double ex = loc.getX() + dirs[k][0];
 				double ey = loc.getY() + dirs[k][1];
 				strokeLine(loc.getX(), loc.getY(), ex, ey);
-				if (style.showXTickLabels)
-					g.fillText(tick, ex + (k == 0 ? -0.5 * tw : k == 1 ? 6.0 : -tw - 6.0), ey + (k == 0 ? 12.5 : 3.0));
+				if (style.showXTickLabels) {
+					double[] offset = TICK_LABEL_OFFSETS[k];
+					g.fillText(tick, ex + offset[0] * tw + offset[1], ey + 3.0 + offset[2]);
+				}
 			}
 		}
 	}

@@ -266,7 +266,7 @@ public class HistoGraph extends AbstractGraph<double[]> implements BasicTooltipP
 	/**
 	 * The list of markers for the histogram.
 	 */
-	private ArrayList<Marker> binmarkers = new ArrayList<>();
+	private final ArrayList<Marker> binmarkers = new ArrayList<>();
 
 	/**
 	 * The data array backing the histogram. This may be shared by multiple

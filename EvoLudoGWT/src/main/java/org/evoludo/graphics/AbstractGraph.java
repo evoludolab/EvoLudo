@@ -1824,9 +1824,9 @@ public abstract class AbstractGraph<B> extends FocusPanel
 			return style.yMax <= 1.0 ? 1 : 0;
 		double tickMin = style.offsetYTickLabels ? style.yMin + style.yTickOffset : style.yMin;
 		double tickMax = style.offsetYTickLabels ? style.yMax + style.yTickOffset : style.yMax;
-		return (!style.logScaleY)
-				? tickDigits(niceTickStep(tickMin, tickMax, levels), false)
-				: 2;
+		return style.logScaleY
+				? 2
+				: tickDigits(niceTickStep(tickMin, tickMax, levels), false);
 	}
 
 	/**
@@ -2473,7 +2473,8 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	 * of the display, the shift and the zoom. The caller restores the context.
 	 *
 	 * @param clip {@code true} to clip the content to the inside of the frame,
-	 *             e.g. for graphs with axes, see {@link #drawFrameForView(int, int)}
+	 *             e.g. for graphs with axes, see
+	 *             {@link #drawFrameForView(int, int)}
 	 * @return {@code true} if the canvas is ready for drawing, {@code false} if a
 	 *         message is displayed
 	 */

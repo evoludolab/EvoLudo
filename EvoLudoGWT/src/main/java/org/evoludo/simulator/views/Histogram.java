@@ -96,7 +96,7 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 	 *
 	 * @param graph the graph to reset
 	 * @param idx   the index of the graph across species
-	 * @return the number of rows and columns of the data, or {@code null} if the
+	 * @return the number of rows and columns of the data, or an empty array if the
 	 *         graph shows no data
 	 */
 	protected abstract int[] resetGraph(HistoGraph graph, int idx);
@@ -388,7 +388,7 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 				data = graph.getData();
 			}
 			int[] size = resetGraph(graph, idx++);
-			if (size == null) {
+			if (size.length == 0) {
 				graph.setData(null);
 				continue;
 			}

@@ -756,7 +756,11 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 			drawUniverse();
 			paint(true);
 		}
-		Mode active = (effect instanceof Anaglyph ? Mode.ANAGLYPH : effect instanceof Stereo ? Mode.VR : null);
+		Mode active = null;
+		if (effect instanceof Anaglyph)
+			active = Mode.ANAGLYPH;
+		else if (effect instanceof Stereo)
+			active = Mode.VR;
 		if (active == (mode.isEffect() ? mode : null))
 			return;
 		WebGLRenderer renderer = graph3DPanel.getRenderer();

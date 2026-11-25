@@ -169,7 +169,7 @@ public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shift
 			return;
 		this.map = map;
 		if (map instanceof BasicTooltipProvider)
-			setTooltipProvider((BasicTooltipProvider) map);
+			setTooltipProvider(map);
 	}
 
 	/**

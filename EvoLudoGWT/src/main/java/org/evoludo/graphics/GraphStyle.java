@@ -491,19 +491,19 @@ public class GraphStyle {
 	public double lineWidth = 1.4;
 
 	/**
-	 * The dashing pattern for a dashed line.
+	 * The dashing pattern for a solid line.
 	 */
 	public int[] solidLine = new int[0];
 
 	/**
 	 * The dashing pattern for a dashed line.
 	 */
-	public int[] dashedLine = new int[] { 10, 15 };
+	public int[] dashedLine = { 10, 15 };
 
 	/**
 	 * The dashing pattern for a dotted line.
 	 */
-	public int[] dottedLine = new int[] { 2, 5 };
+	public int[] dottedLine = { 2, 5 };
 
 	/**
 	 * The stroke width of links on the graph.

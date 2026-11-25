@@ -390,7 +390,7 @@ abstract class Thinning {
 			double tol = TOLERANCE * extent;
 			double dt = sample[0] - anchor[0];
 			for (double[] point : pending) {
-				double f = dt != 0.0 ? Math.max(0.0, Math.min(1.0, (point[0] - anchor[0]) / dt)) : 0.0;
+				double f = dt == 0.0 ? 0.0 : Math.max(0.0, Math.min(1.0, (point[0] - anchor[0]) / dt));
 				for (int n = 1; n <= last; n++) {
 					double a = transform(anchor[n], log);
 					double b = transform(sample[n], log);
