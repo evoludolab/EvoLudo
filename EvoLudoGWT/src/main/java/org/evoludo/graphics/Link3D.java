@@ -60,6 +60,18 @@ public class Link3D extends Mesh {
 	private static final int FACES_PER_LINK = 4;
 
 	/**
+	 * The coefficients along {@link #radialU} of the corners of the square
+	 * cross-section of the link prism, in order around the link axis.
+	 */
+	private static final double[] CORNER_U = { 1.0, -1.0, -1.0, 1.0 };
+
+	/**
+	 * The coefficients along {@link #radialV} of the corners of the square
+	 * cross-section of the link prism, in order around the link axis.
+	 */
+	private static final double[] CORNER_V = { 1.0, 1.0, -1.0, -1.0 };
+
+	/**
 	 * Number of triangle vertices used per rectangular side face.
 	 */
 	private static final int VERTICES_PER_FACE = 6;
@@ -126,6 +138,18 @@ public class Link3D extends Mesh {
 	private final Vector3 radialV = new Vector3();
 
 	/**
+	 * Temporary storage for the corners of the link prism at the start of the
+	 * link, see {@link #CORNER_U} and {@link #CORNER_V}.
+	 */
+	private final Vector3[] startCorners = new Vector3[FACES_PER_LINK];
+
+	/**
+	 * Temporary storage for the corners of the link prism at the end of the link,
+	 * see {@link #CORNER_U} and {@link #CORNER_V}.
+	 */
+	private final Vector3[] endCorners = new Vector3[FACES_PER_LINK];
+
+	/**
 	 * Number of link segments stored in the current geometry.
 	 */
 	private int linkCount;
@@ -161,6 +185,10 @@ public class Link3D extends Mesh {
 		shaderMaterial.setOpacity(1.0);
 		shaderMaterial.setSide(Material.SIDE.DOUBLE);
 		setFrustumCulled(false);
+		for (int k = 0; k < FACES_PER_LINK; k++) {
+			startCorners[k] = new Vector3();
+			endCorners[k] = new Vector3();
+		}
 	}
 
 	/**
@@ -318,11 +346,8 @@ public class Link3D extends Mesh {
 	private void writeLink(int vertexOffset, Vector3 start, Vector3 end, Color startColor, Color endColor) {
 		axis.sub(end, start);
 		if (axis.lengthSq() < MIN_AXIS_LENGTH2) {
-			double x = start.getX();
-			double y = start.getY();
-			double z = start.getZ();
 			for (int idx = 0; idx < VERTICES_PER_LINK; idx++)
-				writeVertex(vertexOffset + idx, x, y, z, startColor);
+				writeVertex(vertexOffset + idx, start, startColor);
 			return;
 		}
 		axis.normalize();
@@ -332,67 +357,52 @@ public class Link3D extends Mesh {
 			axisHelper.set(0.0, 1.0, 0.0);
 		radialU.cross(axis, axisHelper).normalize().multiply(0.5 * lineWidth);
 		radialV.cross(axis, radialU).normalize().multiply(0.5 * lineWidth);
-		int offset = vertexOffset;
-		offset = writeFace(offset, start, end, startColor, endColor, 1.0, 1.0, -1.0, 1.0);
-		offset = writeFace(offset, start, end, startColor, endColor, -1.0, 1.0, -1.0, -1.0);
-		offset = writeFace(offset, start, end, startColor, endColor, -1.0, -1.0, 1.0, -1.0);
-		writeFace(offset, start, end, startColor, endColor, 1.0, -1.0, 1.0, 1.0);
+		for (int k = 0; k < FACES_PER_LINK; k++) {
+			double u = CORNER_U[k];
+			double v = CORNER_V[k];
+			double ox = u * radialU.getX() + v * radialV.getX();
+			double oy = u * radialU.getY() + v * radialV.getY();
+			double oz = u * radialU.getZ() + v * radialV.getZ();
+			startCorners[k].set(start.getX() + ox, start.getY() + oy, start.getZ() + oz);
+			endCorners[k].set(end.getX() + ox, end.getY() + oy, end.getZ() + oz);
+		}
+		for (int k = 0; k < FACES_PER_LINK; k++)
+			writeFace(vertexOffset + k * VERTICES_PER_FACE, k, startColor, endColor);
 	}
 
 	/**
-	 * Write one rectangular side face of the link prism.
+	 * Write the rectangular side face of the link prism between the corner
+	 * {@code corner} and the next corner around the link axis, see
+	 * {@link #startCorners} and {@link #endCorners}.
 	 *
 	 * @param vertexOffset the first vertex index of the face
-	 * @param start        the segment start position
-	 * @param end          the segment end position
+	 * @param corner       the index of the first corner of the face
 	 * @param startColor   the color at the start point
 	 * @param endColor     the color at the end point
-	 * @param uA           the first corner coefficient along {@link #radialU}
-	 * @param vA           the first corner coefficient along {@link #radialV}
-	 * @param uB           the second corner coefficient along {@link #radialU}
-	 * @param vB           the second corner coefficient along {@link #radialV}
-	 * @return the next free vertex index
 	 */
-	private int writeFace(int vertexOffset, Vector3 start, Vector3 end, Color startColor, Color endColor, double uA,
-			double vA, double uB, double vB) {
-		double oxA = uA * radialU.getX() + vA * radialV.getX();
-		double oyA = uA * radialU.getY() + vA * radialV.getY();
-		double ozA = uA * radialU.getZ() + vA * radialV.getZ();
-		double oxB = uB * radialU.getX() + vB * radialV.getX();
-		double oyB = uB * radialU.getY() + vB * radialV.getY();
-		double ozB = uB * radialU.getZ() + vB * radialV.getZ();
-		double sxA = start.getX() + oxA;
-		double syA = start.getY() + oyA;
-		double szA = start.getZ() + ozA;
-		double exA = end.getX() + oxA;
-		double eyA = end.getY() + oyA;
-		double ezA = end.getZ() + ozA;
-		double sxB = start.getX() + oxB;
-		double syB = start.getY() + oyB;
-		double szB = start.getZ() + ozB;
-		double exB = end.getX() + oxB;
-		double eyB = end.getY() + oyB;
-		double ezB = end.getZ() + ozB;
-		writeVertex(vertexOffset, sxA, syA, szA, startColor);
-		writeVertex(vertexOffset + 1, sxB, syB, szB, startColor);
-		writeVertex(vertexOffset + 2, exB, eyB, ezB, endColor);
-		writeVertex(vertexOffset + 3, sxA, syA, szA, startColor);
-		writeVertex(vertexOffset + 4, exB, eyB, ezB, endColor);
-		writeVertex(vertexOffset + 5, exA, eyA, ezA, endColor);
-		return vertexOffset + VERTICES_PER_FACE;
+	private void writeFace(int vertexOffset, int corner, Color startColor, Color endColor) {
+		int next = (corner + 1) % FACES_PER_LINK;
+		Vector3 startA = startCorners[corner];
+		Vector3 startB = startCorners[next];
+		Vector3 endA = endCorners[corner];
+		Vector3 endB = endCorners[next];
+		writeVertex(vertexOffset, startA, startColor);
+		writeVertex(vertexOffset + 1, startB, startColor);
+		writeVertex(vertexOffset + 2, endB, endColor);
+		writeVertex(vertexOffset + 3, startA, startColor);
+		writeVertex(vertexOffset + 4, endB, endColor);
+		writeVertex(vertexOffset + 5, endA, endColor);
 	}
 
 	/**
 	 * Write one triangle vertex to the underlying buffers.
 	 *
-	 * @param index the vertex index
-	 * @param x     the x-coordinate
-	 * @param y     the y-coordinate
-	 * @param z     the z-coordinate
-	 * @param color the vertex color
+	 * @param index    the vertex index
+	 * @param position the vertex position
+	 * @param color    the vertex color
 	 */
-	private void writeVertex(int index, double x, double y, double z, Color color) {
-		positionAttribute.setXYZ(index, x, y, z);
+	private void writeVertex(int index, Vector3 position, Color color) {
+		positionAttribute.setXYZ(index, position.getX(), position.getY(), position.getZ());
 		colorAttribute.setXYZ(index, color.getR(), color.getG(), color.getB());
 	}
 
