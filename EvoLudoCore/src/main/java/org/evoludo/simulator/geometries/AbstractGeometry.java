@@ -1897,8 +1897,13 @@ public abstract class AbstractGeometry {
 		return doReset || !previous.similar(this);
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Subclasses contribute their own settings through {@link #hashParameters()}.
+	 */
 	@Override
-	public int hashCode() {
+	public final int hashCode() {
 		int result = Objects.hash(specs, type, size, isUndirected, isRegular, isRewired,
 				isInterspecies, isSingle, connectivity, pRewire, pAddwire);
 		result = 31 * result + hashParameters();
@@ -1910,8 +1915,15 @@ public abstract class AbstractGeometry {
 		return result;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Subclasses compare their own settings through
+	 * {@link #equalParameters(AbstractGeometry)}, see
+	 * {@link #similar(AbstractGeometry)}.
+	 */
 	@Override
-	public boolean equals(Object obj) {
+	public final boolean equals(Object obj) {
 		if (this == obj)
 			return true;
 		if (obj == null || getClass() != obj.getClass())
@@ -1950,6 +1962,7 @@ public abstract class AbstractGeometry {
 
 	/**
 	 * Compare subclass-specific geometry parameters for semantic equivalence.
+	 * Overriding methods must include {@code super.equalParameters(other)}.
 	 *
 	 * @param other the geometry to compare against
 	 * @return {@code true} if subclass-specific settings are equivalent
@@ -1960,7 +1973,8 @@ public abstract class AbstractGeometry {
 
 	/**
 	 * Hash subclass-specific geometry parameters used by
-	 * {@link #similar(AbstractGeometry)}.
+	 * {@link #similar(AbstractGeometry)}. Overriding methods must include
+	 * {@code super.hashParameters()}.
 	 *
 	 * @return the hash contribution of subclass-specific settings
 	 */

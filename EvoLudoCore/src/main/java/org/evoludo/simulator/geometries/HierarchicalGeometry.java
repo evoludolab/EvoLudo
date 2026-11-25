@@ -317,13 +317,15 @@ public class HierarchicalGeometry extends AbstractLattice {
 	@Override
 	protected boolean equalParameters(AbstractGeometry other) {
 		HierarchicalGeometry hierarchyGeometry = (HierarchicalGeometry) other;
-		return subType == hierarchyGeometry.subType && Arrays.equals(hierarchy, hierarchyGeometry.hierarchy)
+		return super.equalParameters(other) && subType == hierarchyGeometry.subType
+				&& Arrays.equals(hierarchy, hierarchyGeometry.hierarchy)
 				&& Double.compare(hierarchyWeight, hierarchyGeometry.hierarchyWeight) == 0;
 	}
 
 	@Override
 	protected int hashParameters() {
-		int result = (subType == null ? 0 : subType.hashCode());
+		int result = super.hashParameters();
+		result = 31 * result + (subType == null ? 0 : subType.hashCode());
 		result = 31 * result + Arrays.hashCode(hierarchy);
 		result = 31 * result + Double.hashCode(hierarchyWeight);
 		return result;

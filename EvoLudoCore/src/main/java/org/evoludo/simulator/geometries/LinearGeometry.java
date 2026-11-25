@@ -180,11 +180,11 @@ public class LinearGeometry extends AbstractLattice {
 	@Override
 	protected boolean equalParameters(AbstractGeometry other) {
 		LinearGeometry linear = (LinearGeometry) other;
-		return Double.compare(linearAsymmetry, linear.linearAsymmetry) == 0;
+		return super.equalParameters(other) && linearAsymmetry == linear.linearAsymmetry;
 	}
 
 	@Override
 	protected int hashParameters() {
-		return Integer.hashCode(linearAsymmetry);
+		return 31 * super.hashParameters() + Integer.hashCode(linearAsymmetry);
 	}
 }
