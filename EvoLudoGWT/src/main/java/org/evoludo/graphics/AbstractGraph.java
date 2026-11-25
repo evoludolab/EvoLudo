@@ -52,6 +52,7 @@ import org.evoludo.ui.Tooltip;
 import org.evoludo.util.Formatter;
 import org.evoludo.util.NativeJS;
 import org.evoludo.util.RingBuffer;
+import org.evoludo.util.Thinner;
 
 import com.google.gwt.canvas.client.Canvas;
 import com.google.gwt.canvas.dom.client.Context2d;
@@ -622,18 +623,13 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	private double startTime;
 
 	/**
-	 * The direction of time in the most recent series: {@code 1} forward,
-	 * {@code -1} backward and {@code 0} if not yet known.
-	 */
-	private int direction;
-
-	/**
 	 * The thinning of the history to conserve memory, or {@code null} to keep all
 	 * entries. Requires entries of type {@code double[]}.
 	 *
 	 * @see #addData(double, Object, boolean)
+	 * @see #setPrecision(double)
 	 */
-	Thinning thinning;
+	Thinner thinning;
 
 	/**
 	 * The minimum buffer size.
@@ -1006,7 +1002,7 @@ public abstract class AbstractGraph<B> extends FocusPanel
 		timestamp = Double.NaN;
 		start = null;
 		if (thinning != null)
-			thinning.reset(null);
+			thinning.reset();
 	}
 
 	/**
@@ -1033,7 +1029,6 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	@SuppressWarnings("unchecked")
 	public boolean addData(double time, B data, boolean force) {
 		B entry = toEntry(time, data);
-		double prev = timestamp;
 		boolean isNew = setTimestamp(time);
 		B last = (buffer.isEmpty() ? null : buffer.last());
 		boolean atStart = (last != null && last == start && Math.abs(time - startTime) < Model.EPS);
@@ -1046,27 +1041,27 @@ public abstract class AbstractGraph<B> extends FocusPanel
 			buffer.append(entry);
 			start = entry;
 			startTime = time;
-			direction = 0;
-			if (thinning != null)
-				thinning.reset((double[]) entry);
+			if (thinning != null) {
+				thinning.reset();
+				thinning.add((double[]) entry);
+			}
 		} else if (atStart || !isNew) {
 			buffer.replace(entry);
 			if (last == start) {
 				start = entry;
-				if (thinning != null)
-					thinning.reset((double[]) entry);
 			}
+			if (thinning != null)
+				thinning.anchor((double[]) entry);
 			isNew = false;
 		} else if (thinning == null) {
 			buffer.append(entry);
 		} else {
-			// retain the turning point and the first entry in the new direction
-			int dir = (time > prev ? 1 : -1);
-			boolean reversal = (direction != 0 && dir != direction);
-			direction = dir;
-			if (reversal)
-				thinning.commit();
-			thinning.add((RingBuffer<double[]>) buffer, (double[]) entry, force || reversal);
+			if (thinning.add((double[]) entry))
+				buffer.replace(entry);
+			else
+				buffer.append(entry);
+			if (force)
+				thinning.flush();
 		}
 		newSeries = false;
 		return isNew;
@@ -1120,6 +1115,19 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	 */
 	protected double[] exportValues(double[] entry) {
 		return Arrays.copyOfRange(entry, 1, entry.length);
+	}
+
+	/**
+	 * Set the precision of the history, if the graph thins its history.
+	 *
+	 * @param precision the precision, at least {@code 0}
+	 *
+	 * @see Thinner#setPrecision(double)
+	 * @see org.evoludo.simulator.models.Model#getPrecision()
+	 */
+	public void setPrecision(double precision) {
+		if (thinning != null)
+			thinning.setPrecision(precision);
 	}
 
 	/**

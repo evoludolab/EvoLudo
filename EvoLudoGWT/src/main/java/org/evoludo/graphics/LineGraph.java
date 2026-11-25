@@ -53,6 +53,7 @@ import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOption;
 import org.evoludo.util.Formatter;
 import org.evoludo.util.RingBuffer;
+import org.evoludo.util.Thinner;
 
 import com.google.gwt.core.client.Scheduler;
 
@@ -105,7 +106,7 @@ import com.google.gwt.core.client.Scheduler;
  * delegates to addData(double[]). addData(double[]) appends the data
  * array into the RingBuffer (the caller must ensure the first element is
  * time and the array is not modified afterwards), thinned by
- * {@link Thinning} to conserve memory.</li>
+ * {@link Thinner} to conserve memory.</li>
  * <li>Resetting/initialization: reset() clears the history and prepares the
  * buffer, but retains the view. Buffer size is at least DEFAULT_BUFFER_SIZE
  * or the view width. A new time step, see setTimeStep(double), shows the
@@ -267,7 +268,7 @@ public class LineGraph extends AbstractGraph<double[]>
 		style.autoscaleX = false;
 		buffer = new RingBuffer<double[]>(DEFAULT_BUFFER_SIZE);
 		// only the plotted values are considered, i.e. neither updates nor real time
-		thinning = new Thinning.TimeSeries(() -> nLines, () -> style.logScaleY);
+		thinning = new Thinner(Model.DEFAULT_PRECISION);
 		setStylePrimaryName("evoludo-HistoGraph");
 		setTooltipProvider(this);
 	}
@@ -422,6 +423,8 @@ public class LineGraph extends AbstractGraph<double[]>
 	public void setColors(String[] colors) {
 		super.setColors(colors);
 		nLines = colors.length;
+		// the trailing real time is not subject to the precision
+		thinning.setValues(nLines);
 	}
 
 	/**
@@ -664,23 +667,18 @@ public class LineGraph extends AbstractGraph<double[]>
 	void setLogY(boolean logY) {
 		if (!hasHistory() || buffer.isEmpty()) {
 			super.setLogY(logY);
-			return;
-		}
-		if (style.yMin < 0.0) {
+		} else if (style.yMin < 0.0 || (logY && minValue(buffer.min(this::compareData)) < 0.0)) {
 			noLogY();
-			return;
+		} else {
+			style.logScaleY = logY;
+			if (style.autoscaleY)
+				// refit range to the new scale, including margins
+				fitYRangeToVisible(false);
+			else
+				clampLogRange();
 		}
-		if (logY && minValue(buffer.min(this::compareData)) < 0.0) {
-			noLogY();
-			return;
-		}
-		style.logScaleY = logY;
-		if (style.autoscaleY) {
-			// refit range to the new scale, including margins
-			fitYRangeToVisible(false);
-			return;
-		}
-		clampLogRange();
+		// on logarithmic scales the precision is relative to the values
+		thinning.setRelative(style.logScaleY);
 	}
 
 	/**

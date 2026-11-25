@@ -44,6 +44,8 @@ import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.ContextMenuItem;
 import org.evoludo.util.Formatter;
 import org.evoludo.util.RingBuffer;
+import org.evoludo.simulator.models.Model;
+import org.evoludo.util.Thinner;
 
 import com.google.gwt.dom.client.Touch;
 import com.google.gwt.event.dom.client.DoubleClickEvent;
@@ -233,7 +235,7 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 		super(view, module);
 		this.role = role;
 		buffer = new RingBuffer<double[]>(DEFAULT_BUFFER_SIZE);
-		thinning = new Thinning.Trajectory();
+		thinning = new Thinner(Model.DEFAULT_PRECISION);
 		setStylePrimaryName("evoludo-S3Graph");
 	}
 

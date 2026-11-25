@@ -497,6 +497,12 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 			if (with > 0 && height > 0)
 				setBounds(with, height);
 		}
+		// the precision may have changed
+		if (model != null) {
+			double precision = model.getPrecision();
+			for (G graph : graphs)
+				graph.setPrecision(precision);
+		}
 	}
 
 	/**

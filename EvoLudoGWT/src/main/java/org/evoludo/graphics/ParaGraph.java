@@ -43,6 +43,8 @@ import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.ContextMenuItem;
 import org.evoludo.util.Formatter;
 import org.evoludo.util.RingBuffer;
+import org.evoludo.simulator.models.Model;
+import org.evoludo.util.Thinner;
 
 import com.google.gwt.dom.client.Touch;
 import com.google.gwt.event.dom.client.DoubleClickEvent;
@@ -148,7 +150,7 @@ public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shift
 	public ParaGraph(Phase2D view, Module<?> module) {
 		super(view, module);
 		buffer = new RingBuffer<double[]>(DEFAULT_BUFFER_SIZE);
-		thinning = new Thinning.Trajectory();
+		thinning = new Thinner(Model.DEFAULT_PRECISION);
 		setStylePrimaryName("evoludo-ParaGraph");
 	}
 

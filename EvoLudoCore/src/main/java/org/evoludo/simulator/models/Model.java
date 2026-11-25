@@ -40,6 +40,9 @@ import org.evoludo.simulator.models.ChangeListener.PendingAction;
 import org.evoludo.simulator.modules.Features;
 import org.evoludo.simulator.modules.Module;
 import org.evoludo.simulator.views.HasHistogram;
+import org.evoludo.simulator.views.HasMean;
+import org.evoludo.simulator.views.HasPhase2D;
+import org.evoludo.simulator.views.HasS3;
 import org.evoludo.util.CLOCategory;
 import org.evoludo.util.CLODelegate;
 import org.evoludo.util.CLOParser;
@@ -1723,6 +1726,68 @@ public abstract class Model implements CLOProvider {
 	}
 
 	/**
+	 * The default precision of recorded mean states and trajectories, which
+	 * corresponds to half a pixel on a 2000 pixel axis at tenfold zoom.
+	 */
+	public static final double DEFAULT_PRECISION = 2.5e-5;
+
+	/**
+	 * The precision of recorded mean states and trajectories, e.g. for graphs or
+	 * exports. Samples are dropped as long as linear interpolation between the
+	 * kept samples reproduces them to within {@code precision} times the range of
+	 * each value.
+	 * <p>
+	 * <strong>Note:</strong> {@code precision} is set with the command line
+	 * option <code>--precision</code>
+	 *
+	 * @see #cloPrecision
+	 * @see org.evoludo.util.Thinner
+	 */
+	protected double precision = DEFAULT_PRECISION;
+
+	/**
+	 * Set the precision of recorded mean states and trajectories.
+	 *
+	 * @param precision the precision, at least {@code 0}
+	 *
+	 * @see #precision
+	 */
+	public void setPrecision(double precision) {
+		this.precision = Math.max(0.0, precision);
+	}
+
+	/**
+	 * Get the precision of recorded mean states and trajectories.
+	 *
+	 * @return the precision
+	 *
+	 * @see #precision
+	 */
+	public double getPrecision() {
+		return precision;
+	}
+
+	/**
+	 * Command line option to set the precision of recorded mean states and
+	 * trajectories, e.g. for graphs or exports.
+	 */
+	public final CLOption cloPrecision = new CLOption("precision", Double.toString(DEFAULT_PRECISION),
+			CLOCategory.Model,
+			"--precision <p>  precision of recorded mean states and trajectories\n"
+					+ "                relative to the range of values (0: keep all)",
+			new CLODelegate() {
+				@SuppressWarnings("java:S1940") // inverted check also rejects NaN, unlike p < 0.0
+				@Override
+				public boolean parse(String arg) {
+					double p = CLOParser.parseDouble(arg);
+					if (!(p >= 0.0))
+						return false;
+					setPrecision(p);
+					return true;
+				}
+			});
+
+	/**
 	 * Command line option to set the number of generations to relax the model from
 	 * the initial configuration. After relaxation the model is assumed to be close
 	 * to its (thermal) equilibrium. In particular, the system should be ready for
@@ -1857,6 +1922,8 @@ public abstract class Model implements CLOProvider {
 		parser.addCLO(cloTimeStop);
 		parser.addCLO(cloTimeRelax);
 		Module<?> module = getSpecies(0);
+		if (module instanceof HasMean || module instanceof HasS3 || module instanceof HasPhase2D)
+			parser.addCLO(cloPrecision);
 		// cannot use permitsSampleStatistics and permitsUpdateStatistics because
 		// they also check parameters that have not yet been set
 		if (module instanceof HasHistogram.StatisticsProbability
