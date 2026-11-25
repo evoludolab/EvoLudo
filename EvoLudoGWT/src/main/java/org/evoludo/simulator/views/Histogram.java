@@ -68,6 +68,16 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 	protected static final double BIN_EPSILON = 1e-12;
 
 	/**
+	 * The label in tooltips for the notes of markers in a bin.
+	 */
+	private static final String TIP_NOTE = "Note";
+
+	/**
+	 * The label in tooltips for the number of samples in a bin.
+	 */
+	private static final String TIP_SAMPLES = "samples";
+
+	/**
 	 * Flag to indicate whether the model entertains multiple species, i.e.
 	 * {@code nSpecies&gt;1}. Convenience field. Reduces calls to {@link Module}.
 	 */
@@ -331,11 +341,14 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 		GraphStyle style = graph.getStyle();
 		double width = (style.xMax - style.xMin) / graph.getNBins();
 		String note = graph.getNoteAt(bar);
-		return TABLE_STYLE
-				+ tableRow(style.xLabel, "[" + Formatter.format(style.xMin + bar * width, 2) + ", "
-						+ Formatter.format(style.xMin + (bar + 1) * width, 2) + ")")
-				+ tooltipValue(graph, bar)
-				+ (note == null ? "" : tableRow("Note", note)) + TABLE_END;
+		StringBuilder tip = new StringBuilder(TABLE_STYLE)
+				.append(tableRow(style.xLabel,
+						formatInterval(style.xMin + bar * width, style.xMin + (bar + 1) * width,
+								bar == graph.getNBins() - 1)))
+				.append(tooltipValue(graph, bar));
+		if (note != null)
+			tip.append(tableRow(TIP_NOTE, note));
+		return tip.append(TABLE_END).toString();
 	}
 
 	/**
@@ -355,10 +368,13 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 		int nBins = graph.getNBins();
 		int first = (bar * n + nBins - 1) / nBins;
 		int last = (bar == nBins - 1 ? max : ((bar + 1) * n + nBins - 1) / nBins - 1);
-		return TABLE_STYLE
-				+ tableRow(graph.getStyle().xLabel, last > first ? "[" + first + "-" + last + "]" : first)
-				+ (samples ? tableRow("samples", (long) graph.getSamples(bar)) : "")
-				+ tooltipValue(graph, bar) + TABLE_END;
+		Object range = first;
+		if (last > first)
+			range = new StringBuilder().append('[').append(first).append('-').append(last).append(']');
+		StringBuilder tip = new StringBuilder(TABLE_STYLE).append(tableRow(graph.getStyle().xLabel, range));
+		if (samples)
+			tip.append(tableRow(TIP_SAMPLES, (long) graph.getSamples(bar)));
+		return tip.append(tooltipValue(graph, bar)).append(TABLE_END).toString();
 	}
 
 	/**

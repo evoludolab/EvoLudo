@@ -781,8 +781,10 @@ public class HistoGraph extends AbstractGraph<double[]> implements BasicTooltipP
 	public String getTooltipAt(int bar) {
 		// note label is null for undirected graph with the same interaction and
 		// competition graphs
-		return (style.showLabel && style.label != null ? "<b>" + style.label + "</b><br/>" : "")
-				+ ((Histogram) view).getTooltipAt(this, bar);
+		String tip = ((Histogram) view).getTooltipAt(this, bar);
+		if (!style.showLabel || style.label == null)
+			return tip;
+		return BOLD_START + style.label + BOLD_END + LINE_BREAK + tip;
 	}
 
 	/**

@@ -54,6 +54,7 @@ import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.ContextMenuCheckBoxItem;
 import org.evoludo.ui.ContextMenuItem;
 import org.evoludo.ui.ContextMenuRadioItem;
+import org.evoludo.util.Formatter;
 import org.evoludo.util.NativeJS;
 import org.evoludo.util.RingBuffer;
 
@@ -115,6 +116,11 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 	 * The number of columns of graphs in this view.
 	 */
 	int gCols = 1;
+
+	/**
+	 * The separator of values in tooltips.
+	 */
+	protected static final String TIP_SEPARATOR = ", ";
 
 	/**
 	 * The flag to indicate whether this view is currently active.
@@ -1401,6 +1407,22 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 			} else
 				hOffset += (int) Math.round(scale * graph.getOffsetWidth());
 		}
+	}
+
+	/**
+	 * Format the interval from {@code from} to {@code to} for tooltips, e.g. the
+	 * range of a bin, as {@code [from, to)} or, if {@code closed}, as
+	 * {@code [from, to]}. Bins include their lower end but not their upper end,
+	 * except the last bin, which also includes values at the maximum.
+	 *
+	 * @param from   the lower end of the interval
+	 * @param to     the upper end of the interval
+	 * @param closed {@code true} if the interval includes its upper end
+	 * @return the formatted interval
+	 */
+	protected static String formatInterval(double from, double to, boolean closed) {
+		return new StringBuilder().append('[').append(Formatter.format(from, 2)).append(TIP_SEPARATOR)
+				.append(Formatter.format(to, 2)).append(closed ? ']' : ')').toString();
 	}
 
 	/**

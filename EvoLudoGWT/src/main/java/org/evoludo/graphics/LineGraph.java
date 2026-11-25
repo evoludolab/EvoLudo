@@ -184,9 +184,28 @@ import com.google.gwt.core.client.Scheduler;
  *
  * @author Christoph Hauert
  */
-@SuppressWarnings("java:S110")
 public class LineGraph extends AbstractGraph<double[]>
 		implements Shifting, Zooming, HasLogScaleY, BasicTooltipProvider {
+
+	/**
+	 * The label in tooltips for the mean of continuous traits.
+	 */
+	private static final String TIP_MEAN = "mean";
+
+	/**
+	 * The separator in tooltips between the mean and its standard deviation.
+	 */
+	private static final String TIP_PLUS_MINUS = " ± ";
+
+	/**
+	 * The label in tooltips for the average fitness.
+	 */
+	private static final String TIP_AVERAGE = "average";
+
+	/**
+	 * The value in tooltips for missing values.
+	 */
+	private static final String TIP_NA = "-";
 
 	/**
 	 * The number of lines to plot.
@@ -1102,8 +1121,8 @@ public class LineGraph extends AbstractGraph<double[]>
 	private void appendTipValues(StringBuilder tip, double[] inter) {
 		Color[] colors = module.getMeanColors();
 		if (module instanceof Continuous) {
-			tip.append(tableRowColor(ColorMapCSS.Color2Css(colors[0]), "mean",
-					formatY(inter[1], 2) + " ± " + formatY(inter[2], 2)));
+			tip.append(tableRowColor(ColorMapCSS.Color2Css(colors[0]), TIP_MEAN,
+					formatY(inter[1], 2) + TIP_PLUS_MINUS + formatY(inter[2], 2)));
 			return;
 		}
 		boolean[] active = module.getActiveTraits();
@@ -1111,10 +1130,10 @@ public class LineGraph extends AbstractGraph<double[]>
 			boolean average = (n == nLines - 1 && ((Mean) view).isFitness());
 			if (!average && active != null && n < active.length && !active[n])
 				continue;
-			String name = average ? "average" : module.getTraitName(n);
+			String name = average ? TIP_AVERAGE : module.getTraitName(n);
 			if (name != null)
 				tip.append(tableRowColor(ColorMapCSS.Color2Css(average ? Color.BLACK : colors[n]), name,
-						Double.isNaN(inter[n + 1]) ? "-" : formatY(inter[n + 1], 2)));
+						Double.isNaN(inter[n + 1]) ? TIP_NA : formatY(inter[n + 1], 2)));
 		}
 	}
 

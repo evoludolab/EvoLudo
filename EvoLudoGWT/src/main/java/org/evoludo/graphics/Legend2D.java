@@ -43,6 +43,26 @@ import org.evoludo.util.Formatter;
 public class Legend2D {
 
 	/**
+	 * The label in tooltips for fitness gradients.
+	 */
+	private static final String TIP_FITNESS = "Fitness";
+
+	/**
+	 * The label in tooltips for density gradients.
+	 */
+	private static final String TIP_FREQUENCY = "Frequency";
+
+	/**
+	 * The label in tooltips for traits.
+	 */
+	private static final String TIP_TRAIT = "Trait";
+
+	/**
+	 * The separator in tooltips between the label and the value.
+	 */
+	private static final String TIP_LABEL_END = ": ";
+
+	/**
 	 * The supported semantic legend modes.
 	 */
 	public enum Mode {
@@ -443,9 +463,14 @@ public class Legend2D {
 			color = ((ColorMap.Gradient1D<String>) owner.getColorMap()).translate(gradient);
 			value = formatGradientTooltip(gradient);
 		}
-		String label = (specs.mode == Mode.FITNESS_GRADIENT ? "Fitness"
-				: specs.mode == Mode.DENSITY_GRADIENT ? "Frequency" : "Trait");
-		return label + ": " + BasicTooltipProvider.SPAN_COLOR + color + BasicTooltipProvider.TABLE_CELL_BULLET
+		String label;
+		if (specs.mode == Mode.FITNESS_GRADIENT)
+			label = TIP_FITNESS;
+		else if (specs.mode == Mode.DENSITY_GRADIENT)
+			label = TIP_FREQUENCY;
+		else
+			label = TIP_TRAIT;
+		return label + TIP_LABEL_END + BasicTooltipProvider.SPAN_COLOR + color + BasicTooltipProvider.TABLE_CELL_BULLET
 				+ value;
 	}
 

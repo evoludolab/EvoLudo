@@ -103,6 +103,21 @@ public interface BasicTooltipProvider {
 			+ "box-sizing:border-box;vertical-align:-0.08em;margin-right:0.25em;'></span> ";
 
 	/**
+	 * Start of bold text in tooltips.
+	 */
+	static final String BOLD_START = "<b>";
+
+	/**
+	 * End of bold text in tooltips.
+	 */
+	static final String BOLD_END = "</b>";
+
+	/**
+	 * Line break in tooltips.
+	 */
+	static final String LINE_BREAK = "<br/>";
+
+	/**
 	 * Get a table row of a tooltip with {@code label} and {@code value}.
 	 *
 	 * @param label the label of the row

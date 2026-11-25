@@ -139,9 +139,14 @@ public class Distribution extends AbstractView<PopGraph2D> implements TooltipPro
 	protected static final int DEFAULT_BINS = 100;
 
 	/**
+	 * The label in tooltips for the frequency of a bin.
+	 */
+	private static final String TIP_FREQUENCY = "frequency";
+
+	/**
 	 * Available bin counts per axis.
 	 */
-	private static final int[] BIN_OPTIONS = new int[] { 100, 200, 500 };
+	private static final int[] BIN_OPTIONS = { 100, 200, 500 };
 
 	/**
 	 * Sentinel for unavailable frequency values.
@@ -408,7 +413,7 @@ public class Distribution extends AbstractView<PopGraph2D> implements TooltipPro
 		GraphStyle style = graph.getStyle();
 		StringBuilder tip = new StringBuilder(TABLE_STYLE);
 		if (style.label != null)
-			tip.append("<b>").append(style.label).append("</b>");
+			tip.append(BOLD_START).append(style.label).append(BOLD_END);
 		int bar = node % nBins;
 		int row = node / nBins;
 		tip.append(tableRow(style.xLabel, binRange(style.xMin, style.xMax, bar)));
@@ -427,7 +432,7 @@ public class Distribution extends AbstractView<PopGraph2D> implements TooltipPro
 		} else if (bar < bins.length)
 			frequency = bins[bar];
 		if (frequency >= 0.0)
-			tip.append(tableRow("frequency", Formatter.formatPercent(frequency, 1)));
+			tip.append(tableRow(TIP_FREQUENCY, Formatter.formatPercent(frequency, 1)));
 		if (single)
 			// + 0.0: silly trick to avoid -0 display
 			tip.append(tableRow(style.yLabel, Formatter.format(-row * model.getTimeStep() + 0.0, 2)));
@@ -444,8 +449,8 @@ public class Distribution extends AbstractView<PopGraph2D> implements TooltipPro
 	 * @return the formatted range of the bin
 	 */
 	private String binRange(double min, double max, int bin) {
-		return "[" + Formatter.format(min + bin * (max - min) / nBins, 2) + ", "
-				+ Formatter.format(min + (bin + 1) * (max - min) / nBins, 2) + "]";
+		return formatInterval(min + bin * (max - min) / nBins, min + (bin + 1) * (max - min) / nBins,
+				bin == nBins - 1);
 	}
 
 	@Override

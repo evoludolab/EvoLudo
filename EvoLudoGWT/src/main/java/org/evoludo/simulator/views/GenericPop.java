@@ -107,6 +107,121 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	protected final boolean isFitness;
 
 	/**
+	 * The label in tooltips for the species.
+	 */
+	private static final String TIP_SPECIES = "Species";
+
+	/**
+	 * The label in tooltips for the index of the node.
+	 */
+	private static final String TIP_NODE = "Node";
+
+	/**
+	 * The label in tooltips for the time of a node in the history of linear geometries.
+	 */
+	private static final String TIP_TIME = "Time";
+
+	/**
+	 * The label in tooltips for the trait of a node.
+	 */
+	private static final String TIP_TRAIT = "Trait";
+
+	/**
+	 * The label in tooltips for the traits in PDE models.
+	 */
+	private static final String TIP_TRAITS = "Traits";
+
+	/**
+	 * The label in tooltips for the densities of the traits in PDE models.
+	 */
+	private static final String TIP_DENSITIES = "Densities";
+
+	/**
+	 * The label in tooltips for the tag of a node.
+	 */
+	private static final String TIP_TAG = "Tag";
+
+	/**
+	 * The label in tooltips for the payoff of a node.
+	 */
+	private static final String TIP_PAYOFF = "Payoff";
+
+	/**
+	 * The label in tooltips for the fitness of a node.
+	 */
+	private static final String TIP_FITNESS = "Fitness";
+
+	/**
+	 * The label in tooltips for the number of interactions of a node.
+	 */
+	private static final String TIP_INTERACTIONS = "Interactions";
+
+	/**
+	 * The label in tooltips for the neighbours in undirected interaction geometries.
+	 */
+	private static final String TIP_NEIGHBOURS = "Neighbours";
+
+	/**
+	 * The label in tooltips for the outgoing links in directed interaction geometries.
+	 */
+	private static final String TIP_LINKS_TO = "Links to";
+
+	/**
+	 * The label in tooltips for the incoming links in directed geometries.
+	 */
+	private static final String TIP_LINK_HERE = "Link here";
+
+	/**
+	 * The label in tooltips for the competitors in undirected competition geometries.
+	 */
+	private static final String TIP_COMPETITORS = "Competitors";
+
+	/**
+	 * The label in tooltips for the outgoing links in directed competition geometries.
+	 */
+	private static final String TIP_COMPETES_FOR = "Competes for";
+
+	/**
+	 * The label in tooltips for the incoming links in directed competition geometries.
+	 */
+	private static final String TIP_COMPETE_HERE = "Compete here";
+
+	/**
+	 * The label in tooltips for the neighbours in undirected geometries of PDE models.
+	 */
+	private static final String TIP_CONNECTIONS = "Connections";
+
+	/**
+	 * The label in tooltips for the outgoing links in directed geometries of PDE models.
+	 */
+	private static final String TIP_LINKS_FOR = "Links for";
+
+	/**
+	 * The value in tooltips for the neighbours in well-mixed populations.
+	 */
+	private static final String TIP_ALL = "all";
+
+	/**
+	 * The value in tooltips for nodes without links.
+	 */
+	private static final String TIP_NONE = "none";
+
+	/**
+	 * The value in tooltips for vacant sites or missing values.
+	 */
+	private static final String TIP_NA = "-";
+
+	/**
+	 * The indicator in tooltips of lists that are cut short.
+	 */
+	private static final String TIP_ELLIPSIS = " ...";
+
+	/**
+	 * The arrow in tooltips that points to the mean fitness in PDE models.
+	 */
+	private static final String TIP_ARROW = " → ";
+
+	/**
 	 * Construct a new view to display the configuration of the current state of the
 	 * EvoLudo model in 2D or 3D.
 	 * 
@@ -327,7 +442,7 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 		Module<?> module = graph.getModule();
 		StringBuilder tip = new StringBuilder(TABLE_STYLE);
 		if (module.getNSpecies() > 1)
-			tip.append(tableRow("Species", module.getName()));
+			tip.append(tableRow(TIP_SPECIES, module.getName()));
 		if (node >= nNodes)
 			// linear geometries with history
 			appendLinearTip(node, nNodes, module, graph, tip);
@@ -348,31 +463,31 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	 */
 	private void appendIBSTip(int node, Module<?> module, G graph, StringBuilder tip) {
 		int id = module.getId();
-		tip.append(tableRow("Node", node));
-		appendCell(tip, "Trait", isFitness ? null : graph.getCSSColorAt(node))
+		tip.append(tableRow(TIP_NODE, node));
+		appendCell(tip, TIP_TRAIT, isFitness ? null : graph.getCSSColorAt(node))
 				.append(model.getTraitNameAt(id, node)).append(TABLE_ROW_END);
 		String tag = ((IBS) model).getTagNameAt(id, node);
 		if (tag != null)
-			tip.append(tableRow("Tag", tag));
+			tip.append(tableRow(TIP_TAG, tag));
 		if (module instanceof Payoffs) {
 			// with payoff-to-fitness maps report payoffs as well
 			if (!module.getMap2Fitness().isMap(Map2Fitness.Map.NONE))
-				tip.append(tableRow("Payoff", model.getScoreNameAt(id, node)));
-			appendCell(tip, "Fitness", isFitness ? graph.getCSSColorAt(node) : null)
+				tip.append(tableRow(TIP_PAYOFF, model.getScoreNameAt(id, node)));
+			appendCell(tip, TIP_FITNESS, isFitness ? graph.getCSSColorAt(node) : null)
 					.append(model.getFitnessNameAt(id, node)).append(TABLE_ROW_END);
 			int count = ((IBS) model).getInteractionsAt(id, node);
 			if (count >= 0)
-				tip.append(tableRow("Interactions", count == Integer.MAX_VALUE ? "all" : count));
+				tip.append(tableRow(TIP_INTERACTIONS, count == Integer.MAX_VALUE ? TIP_ALL : count));
 		}
 		// in multi-species modules this points to the other species
 		AbstractGeometry intergeom = module.getIBSPopulation().getInteractionGeometry();
-		appendNeighbors(node, intergeom, "Neighbours", "Links to", "Link here", tip);
+		appendNeighbors(node, intergeom, TIP_NEIGHBOURS, TIP_LINKS_TO, TIP_LINK_HERE, tip);
 		if (intergeom.isInterspecies())
 			// in inter-species interactions, show traits of other species
 			appendOppTraitsAt(node, intergeom, findOppGraph(graph, false), tip);
 		if (!intergeom.isSingle()) {
 			AbstractGeometry compgeom = module.getIBSPopulation().getCompetitionGeometry();
-			appendNeighbors(node, compgeom, "Competitors", "Competes for", "Compete here", tip);
+			appendNeighbors(node, compgeom, TIP_COMPETITORS, TIP_COMPETES_FOR, TIP_COMPETE_HERE, tip);
 			appendOppTraitsAt(node, compgeom, findOppGraph(graph, true), tip);
 		}
 	}
@@ -387,15 +502,15 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	 */
 	private void appendPDETip(int node, Module<?> module, G graph, StringBuilder tip) {
 		int id = module.getId();
-		tip.append(tableRow("Node", node));
+		tip.append(tableRow(TIP_NODE, node));
 		String[] names = module.getTraitNames();
 		Color[] colors = module.getTraitColors();
-		tip.append(TABLE_ROW_START).append("Traits").append(TABLE_CELL_NEXT);
+		tip.append(TABLE_ROW_START).append(TIP_TRAITS).append(TABLE_CELL_NEXT);
 		for (int n = 0; n < names.length; n++)
-			tip.append(n > 0 ? ", " : "").append(SPAN_COLOR).append(ColorMapCSS.Color2Css(colors[n]))
+			tip.append(n > 0 ? TIP_SEPARATOR : "").append(SPAN_COLOR).append(ColorMapCSS.Color2Css(colors[n]))
 					.append(TABLE_CELL_BULLET).append(names[n]);
 		tip.append(TABLE_ROW_END);
-		appendCell(tip, "Densities", isFitness ? null : graph.getCSSColorAt(node))
+		appendCell(tip, TIP_DENSITIES, isFitness ? null : graph.getCSSColorAt(node))
 				.append(model.getTraitNameAt(id, node)).append(TABLE_ROW_END);
 		if (module instanceof Payoffs) {
 			int vac = module.getVacantIdx();
@@ -403,14 +518,14 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 			Map2Fitness map = module.getMap2Fitness();
 			// with payoff-to-fitness maps report payoffs as well
 			if (!map.isMap(Map2Fitness.Map.NONE))
-				appendValues(tip.append(TABLE_ROW_START).append("Payoff").append(TABLE_CELL_NEXT), fitness, vac,
+				appendValues(tip.append(TABLE_ROW_START).append(TIP_PAYOFF).append(TABLE_CELL_NEXT), fitness, vac,
 						map).append(TABLE_ROW_END);
-			appendValues(appendCell(tip, "Fitness", isFitness ? graph.getCSSColorAt(node) : null), fitness, vac,
-					null).append(" → ")
+			appendValues(appendCell(tip, TIP_FITNESS, isFitness ? graph.getCSSColorAt(node) : null), fitness, vac,
+					null).append(TIP_ARROW)
 					.append(Formatter.pretty(ArrayMath.dot(model.getMeanTraitAt(id, node), fitness), 3))
 					.append(TABLE_ROW_END);
 		}
-		appendNeighbors(node, graph.getGeometry(), "Connections", "Links for", "Link here", tip);
+		appendNeighbors(node, graph.getGeometry(), TIP_CONNECTIONS, TIP_LINKS_FOR, TIP_LINK_HERE, tip);
 	}
 
 	/**
@@ -426,7 +541,7 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	private void appendLinearTip(int node, int nNodes, Module<?> module, G graph, StringBuilder tip) {
 		int idx = node / nNodes;
 		node %= nNodes;
-		tip.append(tableRow("Node", node)).append(tableRow("Time", Formatter.format(-idx * model.getTimeStep(), 2)));
+		tip.append(tableRow(TIP_NODE, node)).append(tableRow(TIP_TIME, Formatter.format(-idx * model.getTimeStep(), 2)));
 		if (!(graph instanceof PopGraph1D))
 			return;
 		PopGraph1D graph1d = (PopGraph1D) graph;
@@ -435,18 +550,18 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 			return;
 		if (isFitness) {
 			if (graph1d.isVacantColor(color)) {
-				tip.append(tableRow("Fitness", "-"));
+				tip.append(tableRow(TIP_FITNESS, TIP_NA));
 				return;
 			}
 			double value = graph1d.decodeColorValue(color);
 			if (Double.isFinite(value))
-				appendCell(tip, "Fitness", color).append(Formatter.pretty(value, 2)).append(TABLE_ROW_END);
+				appendCell(tip, TIP_FITNESS, color).append(Formatter.pretty(value, 2)).append(TABLE_ROW_END);
 			return;
 		}
 		int trait = graph1d.decodeColorIndex(color);
 		double value = graph1d.decodeColorValue(color);
 		if (trait >= 0 || Double.isFinite(value))
-			appendCell(tip, "Trait", color).append(trait >= 0 ? module.getTraitName(trait) : Formatter.pretty(value, 2))
+			appendCell(tip, TIP_TRAIT, color).append(trait >= 0 ? module.getTraitName(trait) : Formatter.pretty(value, 2))
 					.append(TABLE_ROW_END);
 	}
 
@@ -480,9 +595,9 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	private static StringBuilder appendValues(StringBuilder tip, double[] values, int vac, Map2Fitness map) {
 		for (int i = 0; i < values.length; i++) {
 			if (i > 0)
-				tip.append(", ");
+				tip.append(TIP_SEPARATOR);
 			if (i == vac)
-				tip.append("-");
+				tip.append(TIP_NA);
 			else
 				tip.append(Formatter.formatFix(map == null ? values[i] : map.invmap(values[i]), 3));
 		}
@@ -525,16 +640,16 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 			StringBuilder tip) {
 		if (graph == null)
 			return;
-		tip.append(TABLE_ROW_START).append(graph.getGeometry().getName()).append(TABLE_CELL_NEXT).append("[");
+		tip.append(TABLE_ROW_START).append(graph.getGeometry().getName()).append(TABLE_CELL_NEXT).append('[');
 		int nNeighs = geom.kout[node];
 		if (nNeighs == 0)
-			tip.append(" - ");
+			tip.append(' ').append(TIP_NA).append(' ');
 		int disp = Math.min(nNeighs, 10);
 		for (int n = 0; n < disp; n++)
 			tip.append(SPAN_COLOR).append(graph.getCSSColorAt(geom.out[node][n])).append(TABLE_CELL_BULLET);
 		if (disp < nNeighs)
-			tip.append(" ...");
-		tip.append("]").append(TABLE_ROW_END);
+			tip.append(TIP_ELLIPSIS);
+		tip.append(']').append(TABLE_ROW_END);
 	}
 
 	/**
@@ -556,7 +671,7 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 			appendLinks(out, geom.out[node], geom.kout[node], tip);
 			appendLinks(in, geom.in[node], geom.kin[node], tip);
 		} else if (geom.getType().equals(GeometryType.WELLMIXED))
-			tip.append(tableRow(undirected, "all"));
+			tip.append(tableRow(undirected, TIP_ALL));
 		else
 			appendLinks(undirected, geom.out[node], geom.kout[node], tip);
 	}
@@ -572,13 +687,13 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	private static void appendLinks(String label, int[] links, int k, StringBuilder tip) {
 		tip.append(TABLE_ROW_START).append(label).append(TABLE_CELL_NEXT);
 		if (k == 0)
-			tip.append("none");
+			tip.append(TIP_NONE);
 		else {
-			tip.append(k).append(" [").append(links[0]);
+			tip.append(k).append(' ').append('[').append(links[0]);
 			int disp = Math.min(k, 10);
 			for (int n = 1; n < disp; n++)
-				tip.append(" ").append(links[n]);
-			tip.append(disp < k ? " ...]" : "]");
+				tip.append(' ').append(links[n]);
+			tip.append(disp < k ? TIP_ELLIPSIS : "").append(']');
 		}
 		tip.append(TABLE_ROW_END);
 	}
