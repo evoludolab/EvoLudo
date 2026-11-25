@@ -249,11 +249,6 @@ public class LineGraph extends AbstractGraph<double[]>
 		buffer = new RingBuffer<double[]>(DEFAULT_BUFFER_SIZE);
 		// only the plotted values are considered, i.e. neither updates nor real time
 		thinning = new Thinning.TimeSeries(() -> nLines, () -> style.logScaleY);
-	}
-
-	@Override
-	protected void onLoad() {
-		super.onLoad();
 		setStylePrimaryName("evoludo-HistoGraph");
 		setTooltipProvider(this);
 	}

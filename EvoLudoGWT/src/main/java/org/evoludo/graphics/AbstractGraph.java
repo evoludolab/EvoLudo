@@ -168,11 +168,11 @@ import com.google.gwt.user.client.ui.RequiresResize;
  * Typical lifecycle methods:
  * </p>
  * <ul>
- * <li>onLoad() — allocates the LayoutPanel wrapper and Canvas, obtains shared
- * Tooltip and ContextMenu instances and configures them, and sets the
- * rendering scale based on device pixel ratio.</li>
- * <li>onUnload() — removes and nulls references to DOM components and
- * unregisters from shared widgets.</li>
+ * <li>constructor — allocates the LayoutPanel wrapper and Canvas, obtains
+ * the shared Tooltip and ContextMenu instances and configures them, and sets
+ * the rendering scale based on device pixel ratio.</li>
+ * <li>onLoad() and onUnload() — register with and unregister from the shared
+ * Tooltip and ContextMenu.</li>
  * <li>activate() — attaches mouse and touch handlers for zooming and
  * shifting depending on which interfaces are implemented and on the
  * environment (e.g. special handling for ePub readers).</li>
@@ -699,11 +699,6 @@ public abstract class AbstractGraph<B> extends FocusPanel
 		}
 
 		markerColors = new String[] { "rgb(0,0,0,0.4)" };
-	}
-
-	@Override
-	protected void onLoad() {
-		super.onLoad();
 		wrapper = new LayoutPanel();
 		add(wrapper);
 		element = getElement();
@@ -723,26 +718,35 @@ public abstract class AbstractGraph<B> extends FocusPanel
 		canvas.getParent().getElement().getStyle().setHeight(100, Unit.PCT);
 		scale = NativeJS.getDevicePixelRatio();
 		contextMenu = ContextMenu.sharedContextMenu();
-		contextMenu.addListenerWithProvider(this, this);
 		tooltip = Tooltip.sharedTooltip();
-		tooltip.add(this, this);
 		// no delays - at least for debugging...
 		// weird delay remains on ibooks (ios)
 		tooltip.setDelays(0, 0);
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Registers the graph with the shared context menu and tooltip, see
+	 * {@link #onUnload()}.
+	 */
+	@Override
+	protected void onLoad() {
+		super.onLoad();
+		contextMenu.addListenerWithProvider(this, this);
+		tooltip.add(this, this);
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Unregisters the graph from the shared context menu and tooltip, which would
+	 * otherwise keep the graph alive.
+	 */
 	@Override
 	protected void onUnload() {
-		if (msgLabel != null)
-			msgLabel.removeFromParent();
-		msgLabel = null;
-		if (canvas != null)
-			canvas.removeFromParent();
-		canvas = null;
 		contextMenu.removeListener(this);
 		tooltip.removeListener(this);
-		remove(wrapper);
-		wrapper = null;
 		super.onUnload();
 	}
 
@@ -868,8 +872,8 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	private void updateCanvas() {
 		// the wrapper excludes the (CSS) padding of the graph, i.e. it is the
 		// visible area of the canvas
-		int width = (wrapper == null ? 0 : wrapper.getOffsetWidth());
-		int height = (wrapper == null ? 0 : wrapper.getOffsetHeight());
+		int width = wrapper.getOffsetWidth();
+		int height = wrapper.getOffsetHeight();
 		// canvas is null for PopGraph3D
 		if (canvas == null || width == 0 || height == 0)
 			return;
@@ -1309,8 +1313,8 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	 * @return {@code true} if bounds are successfully calculated.
 	 */
 	public boolean calcBounds() {
-		int width = (wrapper == null ? 0 : wrapper.getOffsetWidth());
-		int height = (wrapper == null ? 0 : wrapper.getOffsetHeight());
+		int width = wrapper.getOffsetWidth();
+		int height = wrapper.getOffsetHeight();
 		if (width == 0 || height == 0)
 			return false;
 		calcBounds(width, height);
@@ -2328,8 +2332,7 @@ public abstract class AbstractGraph<B> extends FocusPanel
 			return;
 		message = null;
 		hasMessage = false;
-		if (msgLabel != null)
-			msgLabel.setVisible(false);
+		msgLabel.setVisible(false);
 		onMessageCleared();
 	}
 

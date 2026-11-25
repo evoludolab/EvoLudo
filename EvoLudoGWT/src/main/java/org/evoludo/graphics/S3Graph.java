@@ -225,11 +225,6 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 		this.role = role;
 		buffer = new RingBuffer<double[]>(DEFAULT_BUFFER_SIZE);
 		thinning = new Thinning.Trajectory();
-	}
-
-	@Override
-	protected void onLoad() {
-		super.onLoad();
 		setStylePrimaryName("evoludo-S3Graph");
 	}
 

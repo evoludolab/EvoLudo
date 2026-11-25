@@ -333,11 +333,6 @@ public class HistoGraph extends AbstractGraph<double[]> implements BasicTooltipP
 	public HistoGraph(Histogram view, Module<?> module, int row) {
 		super(view, module);
 		this.row = row;
-	}
-
-	@Override
-	protected void onLoad() {
-		super.onLoad();
 		setStylePrimaryName("evoludo-HistoGraph");
 		setTooltipProvider(this);
 	}

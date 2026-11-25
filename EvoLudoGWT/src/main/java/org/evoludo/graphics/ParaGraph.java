@@ -152,11 +152,6 @@ public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shift
 		super(view, module);
 		buffer = new RingBuffer<double[]>(DEFAULT_BUFFER_SIZE);
 		thinning = new Thinning.Trajectory();
-	}
-
-	@Override
-	protected void onLoad() {
-		super.onLoad();
 		setStylePrimaryName("evoludo-ParaGraph");
 	}
 

@@ -162,6 +162,8 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	 */
 	public PopGraph3D(Pop3D view, Module<?> module) {
 		super(view, module);
+		// 3D graphs render into the WebGL canvas of graph3DPanel, see onLoad()
+		wrapper.remove(canvas);
 		canvas = null;
 	}
 
