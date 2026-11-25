@@ -30,13 +30,10 @@
 
 package org.evoludo.graphics;
 
-import java.util.Arrays;
-import java.util.Iterator;
 
 import org.evoludo.geom.Path2D;
 import org.evoludo.geom.Point2D;
 import org.evoludo.geom.Segment2D;
-import org.evoludo.graphics.AbstractGraph.HasTrajectory;
 import org.evoludo.graphics.AbstractGraph.Shifting;
 import org.evoludo.graphics.AbstractGraph.Zooming;
 import org.evoludo.simulator.ColorMapCSS;
@@ -164,7 +161,7 @@ import com.google.gwt.event.dom.client.DoubleClickHandler;
  * @author Christoph Hauert
  */
 @SuppressWarnings("java:S110")
-public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shifting, HasTrajectory, //
+public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shifting, //
 		DoubleClickHandler {
 
 	/**
@@ -785,21 +782,26 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 		return HasS3.EDGE_LEFT;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The traits in the corners of the simplex.
+	 */
 	@Override
-	public void exportTrajectory(StringBuilder export) {
-		if (buffer.isEmpty())
-			return;
-		// extract the S3 data from buffer
+	protected String[] exportNames() {
 		int[] order = map.getOrder();
 		String[] names = map.getNames();
-		export.append("# time, " + names[order[0]] + ", " + names[order[1]] + ", " + names[order[2]] + "\n");
-		Iterator<double[]> entry = buffer.ordered();
-		while (entry.hasNext()) {
-			double[] s3 = entry.next();
-			export.append(Formatter.format(s3[0], 8));
-			for (int k : order)
-				export.append(", ").append(Formatter.format(s3[k + 1], 8));
-			export.append("\n");
-		}
+		return new String[] { names[order[0]], names[order[1]], names[order[2]] };
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The frequencies of the traits in the corners of the simplex.
+	 */
+	@Override
+	protected double[] exportValues(double[] entry) {
+		int[] order = map.getOrder();
+		return new double[] { entry[order[0] + 1], entry[order[1] + 1], entry[order[2] + 1] };
 	}
 }

@@ -425,6 +425,20 @@ public class LineGraph extends AbstractGraph<double[]>
 	/**
 	 * {@inheritDoc}
 	 * <p>
+	 * The names of the plotted values followed by the real time.
+	 */
+	@Override
+	protected String[] exportNames() {
+		String[] names = new String[nLines + 1];
+		for (int n = 0; n < nLines; n++)
+			names[n] = view.getModel().getMeanName(n);
+		names[nLines] = "real time";
+		return names;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
 	 * The time is prepended to a copy of the data and the real time of the model
 	 * appended, such that either can be selected as the {@code x}-axis. The real
 	 * time is {@code NaN} if not available for this run.

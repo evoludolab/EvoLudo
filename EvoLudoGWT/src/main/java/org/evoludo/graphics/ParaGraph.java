@@ -31,10 +31,8 @@
 package org.evoludo.graphics;
 
 import java.util.Arrays;
-import java.util.Iterator;
 
 import org.evoludo.geom.Point2D;
-import org.evoludo.graphics.AbstractGraph.HasTrajectory;
 import org.evoludo.graphics.AbstractGraph.Shifting;
 import org.evoludo.graphics.AbstractGraph.Zooming;
 import org.evoludo.simulator.modules.Module;
@@ -133,7 +131,7 @@ import com.google.gwt.event.dom.client.DoubleClickHandler;
  * @author Christoph Hauert
  */
 @SuppressWarnings("java:S110")
-public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shifting, HasTrajectory, //
+public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shifting, //
 		DoubleClickHandler {
 
 	/**
@@ -563,23 +561,25 @@ public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shift
 		super.populateContextMenuAt(menu, x, y);
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The labels of the axes of the phase plane.
+	 */
 	@Override
-	public void exportTrajectory(StringBuilder export) {
-		if (buffer.isEmpty())
-			return;
-		// extract the parametric data from buffer
-		export.append("# time, " + style.xLabel + ", " + style.yLabel + "\n");
+	protected String[] exportNames() {
+		return new String[] { style.xLabel, style.yLabel };
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The coordinates in the phase plane.
+	 */
+	@Override
+	protected double[] exportValues(double[] entry) {
 		Point2D point = new Point2D();
-		Iterator<double[]> entry = buffer.ordered();
-		while (entry.hasNext()) {
-			double[] data = entry.next();
-			map.data2Phase(data, point);
-			export.append(Formatter.format(data[0], 8))
-					.append(", ")
-					.append(Formatter.format(point.getX(), 8))
-					.append(", ")
-					.append(Formatter.format(point.getY(), 8))
-					.append("\n");
-		}
+		map.data2Phase(entry, point);
+		return new double[] { point.getX(), point.getY() };
 	}
 }

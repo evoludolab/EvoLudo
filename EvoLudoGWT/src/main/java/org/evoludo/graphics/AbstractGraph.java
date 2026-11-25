@@ -32,6 +32,7 @@ package org.evoludo.graphics;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 
 import org.evoludo.geom.Node2D;
@@ -159,8 +160,6 @@ import com.google.gwt.user.client.ui.RequiresResize;
  * <li>HasLogScaleY — marker for graphs that may support logarithmic Y
  * scaling; the graph will enable/disable the log-y context menu item
  * appropriately.</li>
- * <li>HasTrajectory — marker for graphs that can export trajectories; such
- * graphs should implement an exportTrajectory(StringBuilder) routine.</li>
  * </ul>
  *
  * <h2>Lifecycle</h2>
@@ -398,20 +397,6 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	 * interface.
 	 */
 	public interface HasLogScaleY {
-	}
-
-	/**
-	 * Graphs that show trajectories and support exporting their data should
-	 * implement this interface.
-	 */
-	public interface HasTrajectory {
-
-		/**
-		 * Export the trajectory of the graph to {@code export}.
-		 * 
-		 * @param export the string builder to export the trajectory
-		 */
-		public void exportTrajectory(StringBuilder export);
 	}
 
 	/**
@@ -1086,6 +1071,56 @@ public abstract class AbstractGraph<B> extends FocusPanel
 		}
 		newSeries = false;
 		return isNew;
+	}
+
+	/**
+	 * Export the history of {@code double[]} entries as comma separated values to
+	 * {@code export}: the label of the graph, if any, the names of the columns
+	 * and one line per entry with the time followed by
+	 * {@link #exportValues(double[])}. Separators of series are lines of
+	 * {@code NaN}s.
+	 *
+	 * @param export the string builder to export the history
+	 */
+	public void exportHistory(StringBuilder export) {
+		if (buffer == null || buffer.isEmpty() || !(buffer.last() instanceof double[]))
+			return;
+		if (style.label != null)
+			export.append("# ").append(style.label).append("\n");
+		export.append("# time");
+		for (String name : exportNames())
+			export.append(", ").append(name);
+		export.append("\n");
+		Iterator<B> it = buffer.ordered();
+		while (it.hasNext()) {
+			double[] entry = (double[]) it.next();
+			export.append(Formatter.format(entry[0], 8));
+			for (double value : exportValues(entry))
+				export.append(", ").append(Formatter.format(value, 8));
+			export.append("\n");
+		}
+	}
+
+	/**
+	 * Get the names of the columns exported by {@link #exportValues(double[])}.
+	 * The default has no names.
+	 *
+	 * @return the names of the columns
+	 */
+	protected String[] exportNames() {
+		return new String[0];
+	}
+
+	/**
+	 * Get the values of {@code entry} exported by
+	 * {@link #exportHistory(StringBuilder)}, excluding the time. The default
+	 * exports all values.
+	 *
+	 * @param entry the entry of the history (time first)
+	 * @return the values to export
+	 */
+	protected double[] exportValues(double[] entry) {
+		return Arrays.copyOfRange(entry, 1, entry.length);
 	}
 
 	/**

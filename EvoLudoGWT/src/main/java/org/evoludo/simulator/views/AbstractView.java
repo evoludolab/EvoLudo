@@ -32,12 +32,10 @@ package org.evoludo.simulator.views;
 
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.Iterator;
 import java.util.List;
 import java.util.function.Consumer;
 
 import org.evoludo.graphics.AbstractGraph;
-import org.evoludo.graphics.AbstractGraph.HasTrajectory;
 import org.evoludo.graphics.AbstractGraph.MyContext2d;
 import org.evoludo.graphics.GenericPopGraph;
 import org.evoludo.graphics.GraphStyle;
@@ -57,7 +55,6 @@ import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.ContextMenuCheckBoxItem;
 import org.evoludo.ui.ContextMenuItem;
 import org.evoludo.ui.ContextMenuRadioItem;
-import org.evoludo.util.Formatter;
 import org.evoludo.util.NativeJS;
 import org.evoludo.util.RingBuffer;
 
@@ -1328,10 +1325,10 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 				exportStatData();
 				break;
 			case CSV_MEAN:
-				exportMeanData();
+				exportHistories("evoludo_mean.csv");
 				break;
 			case CSV_TRAJ:
-				exportTrajData();
+				exportHistories("evoludo_traj.csv");
 				break;
 			case STATE:
 				engine.exportState();
@@ -1432,63 +1429,20 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 	}
 
 	/**
-	 * Export the mean data. By default this returns the buffer data as a comma
-	 * separated list.
+	 * Export the histories of all graphs as comma separated values to the file
+	 * {@code filename}, see {@link AbstractGraph#exportHistory(StringBuilder)}.
+	 * 
+	 * @param filename the name of the file
 	 * 
 	 * @see #exportTypes()
 	 */
-	@SuppressWarnings("unchecked")
-	protected void exportMeanData() {
+	protected void exportHistories(String filename) {
 		StringBuilder export = exportDataHeader();
 		int header = export.length();
-		// focus on Mean for now
-		RingBuffer<double[]> buffer = null;
-		for (G graph : graphs) {
-			RingBuffer<?> newbuffer = graph.getBuffer();
-			if (newbuffer == null || newbuffer.isEmpty() ||
-					newbuffer == buffer || !(newbuffer.first() instanceof double[]))
-				continue;
-			// cast is safe because of the instanceof check
-			buffer = (RingBuffer<double[]>) newbuffer;
-			String name = graph.getStyle().label;
-			if (name != null)
-				export.append("# ")
-						.append(name)
-						.append("\n");
-			StringBuilder legend = new StringBuilder("time");
-			for (int i = 0; i < buffer.getDepth() - 1; i++) {
-				legend.append(", ")
-						.append(model.getMeanName(i));
-			}
-			export.append("# ")
-					.append(legend)
-					.append("\n");
-			Iterator<double[]> entry = buffer.ordered();
-			while (entry.hasNext()) {
-				export.append(Formatter.format(entry.next(), 8))
-						.append("\n");
-			}
-		}
+		for (G graph : graphs)
+			graph.exportHistory(export);
 		if (export.length() > header)
-			exportCSV(export, "evoludo_mean.csv");
-	}
-
-	/**
-	 * Export the trajectories. By default this returns the buffer data as a comma
-	 * separated list.
-	 * 
-	 * @see #exportTypes()
-	 */
-	protected void exportTrajData() {
-		StringBuilder export = exportDataHeader();
-		int header = export.length();
-		for (G graph : graphs) {
-			if (!(graph instanceof HasTrajectory))
-				continue;
-			((HasTrajectory) graph).exportTrajectory(export);
-		}
-		if (export.length() > header)
-			exportCSV(export, "evoludo_traj.csv");
+			exportCSV(export, filename);
 	}
 
 	/**
