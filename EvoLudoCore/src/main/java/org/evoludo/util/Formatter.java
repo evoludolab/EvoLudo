@@ -101,7 +101,8 @@ public class Formatter {
 	 * Array of percentage formatters with fixed number of digits ranging from 0 to
 	 * 12.
 	 */
-	private static final DecimalFormat[] myPercentFixFormatters = { new DecimalFormat("##0%"), new DecimalFormat("##0.0%"),
+	private static final DecimalFormat[] myPercentFixFormatters = { new DecimalFormat("##0%"),
+			new DecimalFormat("##0.0%"),
 			new DecimalFormat("##0.00%"), new DecimalFormat("##0.000%"), new DecimalFormat("##0.0000%"),
 			new DecimalFormat("##0.00000%"), new DecimalFormat("##0.000000%"), new DecimalFormat("##0.0000000%"),
 			new DecimalFormat("##0.00000000%"), new DecimalFormat("##0.000000000%"),
@@ -447,7 +448,7 @@ public class Formatter {
 	 * digits. For absolute values between the upper and lower bound fixed
 	 * formatting is used, otherwise scientific formatting is applied.
 	 */
-	private static final double[][] prettyThresholds = new double[][] {
+	private static final double[][] prettyThresholds = {
 			/* 0 */ { 1.0, 1e3 },
 			/* 1 */ { 1.0, 1e3 },
 			/* 2 */ { 1.0, 1e3 },

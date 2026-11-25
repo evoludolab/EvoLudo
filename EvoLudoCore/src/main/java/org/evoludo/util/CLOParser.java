@@ -171,7 +171,7 @@ public class CLOParser {
 		for (CLOProvider provider : providers)
 			provider.adjustCLO(this);
 		// sort options
-		Collections.sort(options);
+		options.sort(null);
 	}
 
 	/**

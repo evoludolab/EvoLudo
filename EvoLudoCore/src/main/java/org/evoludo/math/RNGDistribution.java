@@ -411,12 +411,12 @@ public abstract class RNGDistribution {
 		/**
 		 * Lower bound of uniform interval (inclusive).
 		 */
-		private double min;
+		private final double min;
 
 		/**
 		 * Width of interval of uniform random numbers, <code>max-min</code>.
 		 */
-		private double range;
+		private final double range;
 
 		/**
 		 * Creates uniform random distribution in interval <code>[0,1)</code> with new
@@ -628,7 +628,7 @@ public abstract class RNGDistribution {
 		/**
 		 * The mean of exponential distribution.
 		 */
-		private double mean;
+		private final double mean;
 
 		/**
 		 * Creates exponential distribution with <code>mean==1</code> and a new instance
@@ -819,12 +819,12 @@ public abstract class RNGDistribution {
 		/**
 		 * The mean of the Normal distribution.
 		 */
-		private double mean;
+		private final double mean;
 
 		/**
 		 * The standard deviation of the Normal distribution.
 		 */
-		private double stdev;
+		private final double stdev;
 
 		/**
 		 * Creates a standard Normal distribution with <code>mean==0</code> and standard

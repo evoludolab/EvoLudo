@@ -52,7 +52,7 @@ public class Functions {
 	public static double round(double value) {
 		int magnitude = magnitude(value);
 		if (magnitude == 0)
-			return Math.round(value);
+			return (double) Math.round(value);
 		double factor = Combinatorics.pow(10.0, magnitude - 1);
 		return Math.round(value / factor) * factor;
 	}

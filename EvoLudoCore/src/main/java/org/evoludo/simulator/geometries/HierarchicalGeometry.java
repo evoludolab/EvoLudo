@@ -274,26 +274,48 @@ public class HierarchicalGeometry extends AbstractLattice {
 			case SQUARE_NEUMANN_2ND:
 			case SQUARE_MOORE:
 			case SQUARE:
-				int side = (int) Math.sqrt(size);
-				int hskip = 1;
-				for (int dd = level + 1; dd < hierarchy.length; dd++)
-					hskip *= (int) Math.sqrt(hierarchy[dd]);
-				int hside = (int) Math.sqrt(hierarchy[level]);
-				for (int i = 0; i < hside; i++)
-					for (int j = 0; j < hside; j++)
-						initHierarchy(level + 1, start + (i + j * side) * hskip);
+				initSquareLevel(level, start);
 				break;
 			case WELLMIXED:
 			case COMPLETE:
 			default:
-				hskip = 1;
-				for (int dd = level + 1; dd < hierarchy.length; dd++)
-					hskip *= hierarchy[dd];
-				int skip = start;
-				for (int d = 0; d < hierarchy[level]; d++) {
-					initHierarchy(level + 1, skip);
-					skip += hskip;
-				}
+				initDemeLevel(level, start);
+		}
+	}
+
+	/**
+	 * Initialize the units of hierarchical level {@code level} of square lattices,
+	 * which are arranged as square blocks of the lattice.
+	 *
+	 * @param level the hierarchical level
+	 * @param start the index of the first node of the level
+	 */
+	private void initSquareLevel(int level, int start) {
+		int side = (int) Math.sqrt(size);
+		int hskip = 1;
+		for (int dd = level + 1; dd < hierarchy.length; dd++)
+			hskip *= (int) Math.sqrt(hierarchy[dd]);
+		int hside = (int) Math.sqrt(hierarchy[level]);
+		for (int i = 0; i < hside; i++)
+			for (int j = 0; j < hside; j++)
+				initHierarchy(level + 1, start + (i + j * side) * hskip);
+	}
+
+	/**
+	 * Initialize the units of hierarchical level {@code level} of unstructured
+	 * demes, which occupy consecutive nodes.
+	 *
+	 * @param level the hierarchical level
+	 * @param start the index of the first node of the level
+	 */
+	private void initDemeLevel(int level, int start) {
+		int hskip = 1;
+		for (int dd = level + 1; dd < hierarchy.length; dd++)
+			hskip *= hierarchy[dd];
+		int skip = start;
+		for (int d = 0; d < hierarchy[level]; d++) {
+			initHierarchy(level + 1, skip);
+			skip += hskip;
 		}
 	}
 

@@ -103,26 +103,27 @@ public class Rectangle2D {
 	 * @param height the height of rectangle
 	 */
 	public Rectangle2D(double x, double y, double width, double height) {
-		initialize(this, x, y, width, height);
+		init(x, y, width, height);
 	}
 
 	/**
-	 * Helper method to prevent {@code this-escape} warnings.
-	 * 
-	 * @param self   the rectangle to initialize
+	 * Set the lower left corner of the rectangle to {@code (x, y)} and its size to
+	 * {@code width} by {@code height}. Private, such that constructors can use it
+	 * without {@code this} escaping to overriding methods.
+	 *
 	 * @param x      the x-coordinate of the lower left corner
 	 * @param y      the y-coordinate of the lower left corner
 	 * @param width  the width of the rectangle
 	 * @param height the height of the rectangle
 	 */
-	protected static void initialize(Rectangle2D self, double x, double y, double width, double height) {
-		self.right = new Segment2D(x + width, y, x + width, y + height);
-		self.top = new Segment2D(x, y + height, x + width, y + height);
-		self.left = new Segment2D(x, y, x, y + height);
-		self.bottom = new Segment2D(x, y, x + width, y);
-		self.origin = self.bottom.p1;
-		self.width = width;
-		self.height = height;
+	private void init(double x, double y, double width, double height) {
+		right = new Segment2D(x + width, y, x + width, y + height);
+		top = new Segment2D(x, y + height, x + width, y + height);
+		left = new Segment2D(x, y, x, y + height);
+		bottom = new Segment2D(x, y, x + width, y);
+		origin = bottom.p1;
+		this.width = width;
+		this.height = height;
 	}
 
 	/**
@@ -136,7 +137,7 @@ public class Rectangle2D {
 	 * @return the new rectangle
 	 */
 	public Rectangle2D set(double x, double y, double width, double height) {
-		initialize(this, x, y, width, height);
+		init(x, y, width, height);
 		return this;
 	}
 

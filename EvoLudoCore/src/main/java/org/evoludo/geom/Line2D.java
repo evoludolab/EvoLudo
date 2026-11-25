@@ -59,7 +59,7 @@ public class Line2D {
 	 * (corresponding to the <code>x</code>-axis).
 	 */
 	public Line2D() {
-		initialize(this, 0, 0);
+		this(0, 0);
 	}
 
 	/**
@@ -68,7 +68,7 @@ public class Line2D {
 	 * @param l the 2D line to copy
 	 */
 	public Line2D(Line2D l) {
-		initialize(this, l.m, l.b);
+		this(l.m, l.b);
 	}
 
 	/**
@@ -79,7 +79,8 @@ public class Line2D {
 	 * @param b the <code>y</code>-intercept
 	 */
 	public Line2D(double m, double b) {
-		initialize(this, m, b);
+		this.m = m;
+		this.b = b;
 	}
 
 	/**
@@ -89,20 +90,7 @@ public class Line2D {
 	 * @param p2 the second point
 	 */
 	public Line2D(Point2D p1, Point2D p2) {
-		initialize(this, getSlope(p1, p2), getYIntercept(p1, p2));
-	}
-
-	/**
-	 * Initialize the line with the given slope and y-intercept. Helper method to
-	 * prevent {@code this-escape} warnings.
-	 * 
-	 * @param line the line to initialize
-	 * @param m    the slope
-	 * @param b    the y-intercept
-	 */
-	protected static void initialize(Line2D line, double m, double b) {
-		line.m = m;
-		line.b = b;
+		this(getSlope(p1, p2), getYIntercept(p1, p2));
 	}
 
 	/**
@@ -182,7 +170,8 @@ public class Line2D {
 	 * @param b the <code>y</code>-intercept
 	 */
 	public void set(double m, double b) {
-		initialize(this, m, b);
+		this.m = m;
+		this.b = b;
 	}
 
 	/**

@@ -1234,7 +1234,7 @@ public class CLOption implements Comparable<CLOption> {
 	@Override
 	public int compareTo(CLOption opt) {
 		int cmp = Integer.compare(priority, opt.priority);
-		return cmp != 0 ? cmp : name.compareTo(opt.getName());
+		return cmp == 0 ? name.compareTo(opt.getName()) : cmp;
 	}
 
 	@Override

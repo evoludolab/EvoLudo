@@ -74,38 +74,46 @@ public class XMLCoder {
 		}
 
 		StringBuilder result = new StringBuilder();
+		int i = 0;
+		while (i < string.length())
+			i += encodeAt(string, i, result);
+		return result.toString();
+	}
 
-		for (int i = 0; i < string.length(); i++) {
-			char ch = string.charAt(i);
-
-			// check if this starts an HTML entity that should be converted to UTF-8
-			if (ch == '&') {
-				int semicolon = string.indexOf(';', i);
-				if (semicolon > i) {
-					String entity = string.substring(i, semicolon + 1);
-					Character utf8 = HTMLDecode.get(entity);
-					if (utf8 != null) {
-						// Replace HTML entity with UTF-8 character
-						result.append(utf8);
-						i = semicolon; // Skip past the entity
-						continue;
-					}
+	/**
+	 * Encode the character at index {@code i} of {@code string}, or the HTML entity
+	 * starting there, and append the result to {@code result}.
+	 * 
+	 * @param string the string to encode
+	 * @param i      the index of the character to encode
+	 * @param result the builder for the encoded string
+	 * @return the number of characters of {@code string} consumed
+	 */
+	private static int encodeAt(String string, int i, StringBuilder result) {
+		char ch = string.charAt(i);
+		// check if this starts an HTML entity that should be converted to UTF-8
+		if (ch == '&') {
+			int semicolon = string.indexOf(';', i);
+			if (semicolon > i) {
+				Character utf8 = HTMLDecode.get(string.substring(i, semicolon + 1));
+				if (utf8 != null) {
+					// replace HTML entity with UTF-8 character
+					result.append(utf8);
+					return semicolon + 1 - i;
 				}
 			}
-
-			// check if character needs XML encoding
-			String xmlEntity = XMLEncode.get(ch);
-			if (xmlEntity != null) {
-				result.append(xmlEntity);
-			} else if (ch > 0x7F) {
-				// Encode non-ASCII characters as numeric entities
-				result.append("&#").append((int) ch).append(";");
-			} else {
-				result.append(ch);
-			}
 		}
-
-		return result.toString();
+		// check if character needs XML encoding
+		String xmlEntity = XMLEncode.get(ch);
+		if (xmlEntity != null) {
+			result.append(xmlEntity);
+		} else if (ch > 0x7F) {
+			// encode non-ASCII characters as numeric entities
+			result.append("&#").append((int) ch).append(";");
+		} else {
+			result.append(ch);
+		}
+		return 1;
 	}
 
 	/**

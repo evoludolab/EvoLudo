@@ -32,6 +32,7 @@ package org.evoludo.util;
 
 import java.util.Iterator;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
 /**
  * Iterator over tags in <code>plist</code>-string.
@@ -113,10 +114,8 @@ public class PlistReader implements Iterator<PlistTag> {
 	 * @param string input <code>plist</code>-string
 	 * @throws NullPointerException if <code>null</code> string provided
 	 */
-	public PlistReader(String string) throws NullPointerException {
-		if (string == null)
-			throw new NullPointerException("no plist as input provided.");
-		line = string;
+	public PlistReader(String string) {
+		line = Objects.requireNonNull(string, "no plist as input provided.");
 		read = 0;
 	}
 

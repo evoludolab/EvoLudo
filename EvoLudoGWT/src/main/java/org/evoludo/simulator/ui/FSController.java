@@ -99,8 +99,6 @@ public class FSController implements FullscreenChangeHandler {
 	 * @param engine the owning EvoLudoGWT instance
 	 * @param widget widget whose size/fullscreen state should be managed
 	 */
-	// GWT 2.12.2 is unable to handle HandlerRegistration with lambda here
-	@SuppressWarnings("java:S1604")
 	public FSController(EvoLudoGWT engine, Widget widget) {
 		this.engine = engine;
 		this.fullscreenWidget = widget;
@@ -112,12 +110,7 @@ public class FSController implements FullscreenChangeHandler {
 		if (eventname == null)
 			return;
 		NativeJS.addFullscreenChangeHandler(eventname, this);
-		fullscreenHandler = new HandlerRegistration() {
-			@Override
-			public void removeHandler() {
-				NativeJS.removeFullscreenChangeHandler(eventname, FSController.this);
-			}
-		};
+		fullscreenHandler = () -> NativeJS.removeFullscreenChangeHandler(eventname, this);
 	}
 
 	/**
