@@ -933,7 +933,6 @@ public class IBSMCPopulation extends IBSPopulation<Continuous, IBSMCPopulation> 
 		// clear bins
 		Arrays.fill(bins, 0.0);
 		int nBins = bins.length;
-		double scale = (nBins - 1);
 		// fill bins
 		for (int n = trait; n < nPopulation * nTraits; n += nTraits) {
 			double aTrait = traits[n];
@@ -941,7 +940,7 @@ public class IBSMCPopulation extends IBSPopulation<Continuous, IBSMCPopulation> 
 			if (Double.isNaN(aTrait))
 				continue;
 			// continuous traits are stored in normalized form
-			bins[(int) (aTrait * scale + 0.5)]++;
+			bins[traitBin(aTrait, nBins)]++;
 		}
 		// note: with vacant sites the histogram is normalized by the number of
 		// sites rather than the population size (cf. fitness histograms)
@@ -968,26 +967,37 @@ public class IBSMCPopulation extends IBSPopulation<Continuous, IBSMCPopulation> 
 		if (nTraits == 1) {
 			// ignore trait1 and trait2
 			int size = bins.length;
-			double scale = (size - 1);
 			for (int n = 0; n < nPopulation; n++) {
 				// skip vacant sites
 				if (Double.isNaN(traits[n]))
 					continue;
 				// continuous traits are stored in normalized form
-				bins[(int) (traits[n] * scale + 0.5)] += incr;
+				bins[traitBin(traits[n], size)] += incr;
 			}
 		} else {
 			int size = (int) Math.sqrt(bins.length);
-			double scale = (size - 1);
 			// fill bins
 			for (int n = 0; n < nPopulation * nTraits; n += nTraits) {
 				// skip vacant sites
 				if (Double.isNaN(traits[n]))
 					continue;
-				bins[(int) (traits[n + trait2] * scale + 0.5) * size
-						+ (int) (traits[n + trait1] * scale + 0.5)] += incr;
+				bins[traitBin(traits[n + trait2], size) * size + traitBin(traits[n + trait1], size)] += incr;
 			}
 		}
+	}
+
+	/**
+	 * Get the index of the bin for the normalized trait {@code trait} in a
+	 * histogram with {@code nBins} bins of equal width spanning {@code [0, 1]}.
+	 * Bins include their lower end but not their upper end, except the last bin,
+	 * which also includes the maximum.
+	 *
+	 * @param trait the normalized trait
+	 * @param nBins the number of bins
+	 * @return the index of the bin
+	 */
+	protected static int traitBin(double trait, int nBins) {
+		return Math.max(0, Math.min(nBins - 1, (int) (trait * nBins)));
 	}
 
 	/**
