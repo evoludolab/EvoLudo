@@ -32,6 +32,7 @@ package org.evoludo.simulator.views;
 
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -342,9 +343,6 @@ public class Mean extends AbstractView<LineGraph> implements Shifter, Zoomer {
 		double newtime = model.getUpdates();
 		// graphs replace the most recent sample if time has not changed, e.g.
 		// after the initial configuration was changed
-		double realTime = model.getTime();
-		if (realTime == Double.POSITIVE_INFINITY)
-			realTime = Double.NaN;
 		Module<?> module = null;
 		int idx = 0;
 		for (LineGraph graph : graphs) {
@@ -365,8 +363,7 @@ public class Mean extends AbstractView<LineGraph> implements Shifter, Zoomer {
 				}
 				data = model.isContinuous() ? updateCTraitGraph(nState, idx++) : updateDTraitGraph(nState);
 			}
-			data[0] = newtime;
-			graph.addData(data, realTime);
+			graph.addData(newtime, data, false);
 		}
 	}
 
@@ -383,12 +380,10 @@ public class Mean extends AbstractView<LineGraph> implements Shifter, Zoomer {
 	 * Build the data array for a discrete-trait graph.
 	 * 
 	 * @param nState number of traits
-	 * @return data array (time slot left unassigned)
+	 * @return data array
 	 */
 	private double[] updateDTraitGraph(int nState) {
-		double[] data = new double[nState + 1];
-		System.arraycopy(state, 0, data, 1, nState);
-		return data;
+		return Arrays.copyOf(state, nState);
 	}
 
 	/**
@@ -396,45 +391,35 @@ public class Mean extends AbstractView<LineGraph> implements Shifter, Zoomer {
 	 * 
 	 * @param nState number of traits
 	 * @param idx    state offset of the current trait
-	 * @return data array (time slot left unassigned)
+	 * @return data array
 	 */
 	private double[] updateCTraitGraph(int nState, int idx) {
-		double[] data = new double[4];
 		double m = state[idx];
 		double s = state[idx + nState];
-		data[1] = m;
-		data[2] = m - s;
-		data[3] = m + s;
-		return data;
+		return new double[] { m, m - s, m + s };
 	}
 
 	/**
 	 * Build the data array for discrete fitness graphs.
 	 * 
 	 * @param nState number of traits
-	 * @return data array (time slot left unassigned)
+	 * @return data array
 	 */
 	private double[] updateDFitGraph(int nState) {
-		// +1 for time, +1 for average
-		double[] data = new double[nState + 1 + 1];
-		System.arraycopy(state, 0, data, 1, nState + 1);
-		return data;
+		// +1 for average
+		return Arrays.copyOf(state, nState + 1);
 	}
 
 	/**
 	 * Build the data array for continuous fitness graphs (mean +/- stddev).
 	 * 
-	 * @return data array (time slot left unassigned)
+	 * @return data array
 	 */
 	private double[] updateCFitGraph() {
 		// fitness graph has only a single panel
-		double[] data = new double[4];
 		double m = state[0];
 		double s = state[1];
-		data[1] = m;
-		data[2] = m - s;
-		data[3] = m + s;
-		return data;
+		return new double[] { m, m - s, m + s };
 	}
 
 	@Override

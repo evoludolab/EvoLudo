@@ -40,7 +40,6 @@ import org.evoludo.graphics.AbstractGraph.HasTrajectory;
 import org.evoludo.graphics.AbstractGraph.Shifting;
 import org.evoludo.graphics.AbstractGraph.Zooming;
 import org.evoludo.simulator.ColorMapCSS;
-import org.evoludo.simulator.models.Model;
 import org.evoludo.simulator.modules.Module;
 import org.evoludo.simulator.views.HasS3;
 import org.evoludo.simulator.views.S3;
@@ -169,11 +168,6 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 		DoubleClickHandler {
 
 	/**
-	 * The starting point of the most recent trajectory.
-	 */
-	double[] init;
-
-	/**
 	 * The lower left corner of the simplex.
 	 */
 	Point2D e0 = new Point2D();
@@ -229,6 +223,8 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 	public S3Graph(S3 view, Module<?> module, int role) {
 		super(view, module);
 		this.role = role;
+		buffer = new RingBuffer<double[]>(DEFAULT_BUFFER_SIZE);
+		thinning = new Thinning.Trajectory();
 	}
 
 	@Override
@@ -264,54 +260,15 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 		return map;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The time is prepended to a copy of the data.
+	 */
 	@Override
-	public void reset() {
-		super.reset();
-		if (buffer == null || buffer.getCapacity() < MIN_BUFFER_SIZE)
-			buffer = new RingBuffer<double[]>(DEFAULT_BUFFER_SIZE);
-		colors = ColorMapCSS.Color2Css(map.getColors());
+	protected double[] toEntry(double time, double[] data) {
+		return prependTime2Data(time, data);
 	}
-
-	/**
-	 * Add data to the graph. The time {@code t} is prepended to the data as the
-	 * first element.
-	 * 
-	 * @evoludo.impl
-	 *               <ul>
-	 *               <li>The data array is cloned and the time prepended before
-	 *               adding it to the buffer.
-	 *               <li>In order to conserve memory the trajectory is thinned,
-	 *               i.e. the data replaces the most recent data unless required
-	 *               to represent the trajectory, or {@code force == true}.
-	 *               </ul>
-	 *
-	 * @param t     the time of the data
-	 * @param data  the data to add
-	 * @param force <code>true</code> to force adding the data
-	 *
-	 * @see Thinning
-	 */
-	public void addData(double t, double[] data, boolean force) {
-		double[] entry = prependTime2Data(t, data);
-		if (buffer.isEmpty() || Double.isNaN(t)) {
-			// new starting point, replaces a preceding starting point
-			if (!buffer.isEmpty() && Double.isNaN(buffer.last()[0]))
-				buffer.replace(entry);
-			else
-				buffer.append(entry);
-			init = Arrays.copyOf(entry, entry.length);
-			thinning.reset(entry);
-		} else if (Math.abs(t - buffer.last()[0]) < Model.EPS) {
-			buffer.replace(entry);
-			System.arraycopy(data, 0, init, 1, data.length);
-		} else
-			thinning.add(buffer, entry, force);
-	}
-
-	/**
-	 * The thinning of the trajectory to conserve memory.
-	 */
-	private final Thinning thinning = new Thinning.Trajectory();
 
 	@Override
 	public boolean paint(boolean force) {
@@ -356,24 +313,22 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 		g.setStrokeStyle(tC);
 		// increase line width for trajectories with transparency
 		g.setLineWidth((tC.startsWith("rgba") ? 1.25 * style.lineWidth : style.lineWidth));
-		Iterator<double[]> i = buffer.iterator();
-		if (i.hasNext()) {
-			double[] current = i.next();
-			double ct = current[0];
-			map.data2S3(current, currPt);
-			currPt.scale(w, h);
-			while (i.hasNext()) {
-				double[] prev = i.next();
-				double pt = prev[0];
-				map.data2S3(prev, prevPt);
-				prevPt.scale(w, h);
-				if (!Double.isNaN(ct))
-					strokeLine(prevPt, currPt);
-				ct = pt;
-				Point2D swap = currPt;
-				currPt = prevPt;
-				prevPt = swap;
+		// iterate from the most recent point backwards; separators break the
+		// trajectory
+		boolean connect = false;
+		for (double[] entry : buffer) {
+			if (Double.isNaN(entry[0])) {
+				connect = false;
+				continue;
 			}
+			map.data2S3(entry, prevPt);
+			prevPt.scale(w, h);
+			if (connect)
+				strokeLine(prevPt, currPt);
+			connect = true;
+			Point2D swap = currPt;
+			currPt = prevPt;
+			prevPt = swap;
 		}
 	}
 
@@ -387,7 +342,7 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 		Point2D prevPt = new Point2D();
 		Point2D currPt = new Point2D();
 		g.setFillStyle(style.startColor);
-		map.data2S3(init, prevPt);
+		map.data2S3(start, prevPt);
 		fillCircle(prevPt.scale(w, h), style.markerSize);
 		if (!buffer.isEmpty()) {
 			g.setFillStyle(style.endColor);
@@ -604,6 +559,7 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 			yshift += 12.5;
 		setFont(style.labelFont);
 		int[] order = map.getOrder();
+		String[] colors = ColorMapCSS.Color2Css(map.getColors());
 		for (int k = HasS3.CORNER_LEFT; k <= HasS3.CORNER_TOP; k++) {
 			String label = map.getName(k);
 			g.setFillStyle(colors[order[k]]);

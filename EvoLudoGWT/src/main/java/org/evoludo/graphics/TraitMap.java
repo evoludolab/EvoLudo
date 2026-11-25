@@ -181,6 +181,9 @@ public class TraitMap implements Data2Phase {
 		for (double[] data : buffer) {
 			if (data == lastData)
 				break;
+			// skip separators of trajectories
+			if (Double.isNaN(data[0]))
+				continue;
 			double x = sum(data, stateX);
 			double y = sum(data, stateY);
 			minX = Math.min(minX, x);

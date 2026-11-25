@@ -618,6 +618,40 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	private double timestamp = Double.NaN;
 
 	/**
+	 * The flag to indicate whether the next entry starts a new series in the
+	 * history, e.g. a new trajectory or time series after the model was
+	 * initialized.
+	 *
+	 * @see #init()
+	 */
+	private boolean newSeries = false;
+
+	/**
+	 * The first entry of the most recent series in the history, e.g. the starting
+	 * point of a trajectory.
+	 */
+	protected B start;
+
+	/**
+	 * The model time of {@link #start}.
+	 */
+	private double startTime;
+
+	/**
+	 * The direction of time in the most recent series: {@code 1} forward,
+	 * {@code -1} backward and {@code 0} if not yet known.
+	 */
+	private int direction;
+
+	/**
+	 * The thinning of the history to conserve memory, or {@code null} to keep all
+	 * entries. Requires entries of type {@code double[]}.
+	 *
+	 * @see #addData(double, Object, boolean)
+	 */
+	Thinning thinning;
+
+	/**
 	 * The minimum buffer size.
 	 */
 	protected static final int MIN_BUFFER_SIZE = 5000;
@@ -868,10 +902,12 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	/**
 	 * Initialize the graph, e.g. for a new run. Do not clear graph. Marks the
 	 * data as outdated such that the view reads the state of the re-initialized
-	 * model, even if the model time has not changed.
+	 * model, even if the model time has not changed, and the next entry in the
+	 * history starts a new series.
 	 */
 	public void init() {
 		timestamp = Double.NaN;
+		newSeries = true;
 	}
 
 	/**
@@ -980,7 +1016,87 @@ public abstract class AbstractGraph<B> extends FocusPanel
 		if (buffer != null)
 			buffer.clear();
 		timestamp = Double.NaN;
+		start = null;
+		if (thinning != null)
+			thinning.reset(null);
 	}
+
+	/**
+	 * Add {@code data} for the model time {@code time} to the history, see
+	 * {@link #toEntry(double, Object)}.
+	 * <ul>
+	 * <li>Data of the same time replaces the most recent entry.
+	 * <li>After {@link #init()} the data starts a new series. Series of
+	 * {@code double[]} entries are separated by an entry of {@code NaN}s. If the
+	 * current series consists
+	 * only of its first entry at the same time, e.g. while the initial
+	 * configuration is changed, the data replaces it instead.
+	 * <li>With {@link #thinning} the data replaces the most recent entry unless
+	 * that is required to represent the series, the direction of time changed or
+	 * {@code force} is {@code true}.
+	 * </ul>
+	 *
+	 * @param time  the model time of the data
+	 * @param data  the data to add
+	 * @param force {@code true} to keep the data for good
+	 * @return {@code true} if the data is for a new time, see
+	 *         {@link #setTimestamp(double)}
+	 */
+	@SuppressWarnings("unchecked")
+	public boolean addData(double time, B data, boolean force) {
+		B entry = toEntry(time, data);
+		double prev = timestamp;
+		boolean isNew = setTimestamp(time);
+		B last = (buffer.isEmpty() ? null : buffer.last());
+		boolean atStart = (last != null && last == start && Math.abs(time - startTime) < Model.EPS);
+		if (last == null || newSeries && !atStart) {
+			if (last != null && entry instanceof double[]) {
+				double[] gap = new double[((double[]) entry).length];
+				Arrays.fill(gap, Double.NaN);
+				buffer.append((B) gap);
+			}
+			buffer.append(entry);
+			start = entry;
+			startTime = time;
+			direction = 0;
+			if (thinning != null)
+				thinning.reset((double[]) entry);
+		} else if (atStart || !isNew) {
+			buffer.replace(entry);
+			if (last == start) {
+				start = entry;
+				if (thinning != null)
+					thinning.reset((double[]) entry);
+			}
+			isNew = false;
+		} else if (thinning == null) {
+			buffer.append(entry);
+		} else {
+			// retain the turning point and the first entry in the new direction
+			int dir = (time > prev ? 1 : -1);
+			boolean reversal = (direction != 0 && dir != direction);
+			direction = dir;
+			if (reversal)
+				thinning.commit();
+			thinning.add((RingBuffer<double[]>) buffer, (double[]) entry, force || reversal);
+		}
+		newSeries = false;
+		return isNew;
+	}
+
+	/**
+	 * Create the entry stored in the history for {@code data} at the model time
+	 * {@code time}. The default stores {@code data} itself, which then must not
+	 * be modified by the caller.
+	 *
+	 * @param time the model time of the data
+	 * @param data the data
+	 * @return the entry for the history
+	 */
+	protected B toEntry(double time, B data) {
+		return data;
+	}
+
 
 	/**
 	 * Record the model time {@code time} of the data most recently added to the

@@ -37,7 +37,6 @@ import org.evoludo.geom.Point2D;
 import org.evoludo.graphics.AbstractGraph.HasTrajectory;
 import org.evoludo.graphics.AbstractGraph.Shifting;
 import org.evoludo.graphics.AbstractGraph.Zooming;
-import org.evoludo.simulator.models.Model;
 import org.evoludo.simulator.modules.Module;
 import org.evoludo.simulator.views.BasicTooltipProvider;
 import org.evoludo.simulator.views.Phase2D;
@@ -110,9 +109,8 @@ import com.google.gwt.event.dom.client.DoubleClickHandler;
  * <ul>
  * <li>Sample retention uses a display-agnostic heuristic based on normalized
  * state-space distance and local curvature.</li>
- * <li>Initial trajectory starting point is stored in {@code init} and updated
- * whenever the buffer begins a new segment (empty buffer) or when a NaN time
- * indicates a new starting point.</li>
+ * <li>A new trajectory starts after {@link #init()}, see
+ * {@link #addData(double, double[], boolean)}.</li>
  * </ul>
  *
  * <h3>Usage notes:</h3>
@@ -139,11 +137,6 @@ public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shift
 		DoubleClickHandler {
 
 	/**
-	 * The starting point of the most recent trajectory.
-	 */
-	double[] init;
-
-	/**
 	 * The map for converting data to phase plane coordinates.
 	 */
 	Data2Phase map;
@@ -157,13 +150,14 @@ public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shift
 	 */
 	public ParaGraph(Phase2D view, Module<?> module) {
 		super(view, module);
+		buffer = new RingBuffer<double[]>(DEFAULT_BUFFER_SIZE);
+		thinning = new Thinning.Trajectory();
 	}
 
 	@Override
 	protected void onLoad() {
 		super.onLoad();
 		setStylePrimaryName("evoludo-ParaGraph");
-		buffer = new RingBuffer<double[]>(Math.max((int) bounds.getWidth(), DEFAULT_BUFFER_SIZE));
 	}
 
 	@Override
@@ -198,46 +192,26 @@ public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shift
 	}
 
 	/**
-	 * Add data to the graph. The time {@code t} is prepended to the data as the
-	 * first element.
-	 * 
-	 * @evoludo.impl
-	 *               <ul>
-	 *               <li>The data array is cloned and the time prepended before
-	 *               adding it to the buffer.
-	 *               <li>In order to conserve memory the trajectory is thinned,
-	 *               i.e. the data replaces the most recent data unless required
-	 *               to represent the trajectory, or {@code force == true}.
-	 *               </ul>
-	 *
-	 * @param t     the time of the data
-	 * @param data  the data to add
-	 * @param force <code>true</code> to force adding the data
-	 *
-	 * @see Thinning
+	 * {@inheritDoc}
+	 * <p>
+	 * The time is prepended to a copy of the data.
 	 */
-	public void addData(double t, double[] data, boolean force) {
-		double[] entry = prependTime2Data(t, data);
-		if (buffer.isEmpty() || Double.isNaN(t)) {
-			// new starting point, replaces a preceding starting point
-			if (!buffer.isEmpty() && Double.isNaN(buffer.last()[0]))
-				buffer.replace(entry);
-			else
-				buffer.append(entry);
-			init = Arrays.copyOf(entry, entry.length);
-			thinning.reset(entry);
-		} else if (Math.abs(t - buffer.last()[0]) < Model.EPS) {
-			buffer.replace(entry);
-			System.arraycopy(data, 0, init, 1, data.length);
-		} else
-			thinning.add(buffer, entry, force);
-		updateAutoscale();
+	@Override
+	protected double[] toEntry(double time, double[] data) {
+		return prependTime2Data(time, data);
 	}
 
 	/**
-	 * The thinning of the trajectory to conserve memory.
+	 * {@inheritDoc}
+	 * <p>
+	 * The axes track the extent of the trajectory if autoscaling is enabled.
 	 */
-	private final Thinning thinning = new Thinning.Trajectory();
+	@Override
+	public boolean addData(double time, double[] data, boolean force) {
+		boolean isNew = super.addData(time, data, force);
+		updateAutoscale();
+		return isNew;
+	}
 
 	@Override
 	public boolean paint(boolean force) {
@@ -287,24 +261,20 @@ public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shift
 	 * @param yScale the y-axis scale
 	 */
 	private void drawTrajectory(Point2D currPt, Point2D nextPt, double xScale, double yScale) {
-		Iterator<double[]> i = buffer.iterator();
-		if (!i.hasNext())
-			return;
-
-		double[] current = i.next();
-		double ct = current[0];
-		// current is last point added to buffer
-		map.data2Phase(current, currPt);
-
-		while (i.hasNext()) {
-			double[] prev = i.next();
-			double pt = prev[0];
-			map.data2Phase(prev, nextPt);
-			if (!Double.isNaN(ct)) {
+		// iterate from the most recent point backwards; separators break the
+		// trajectory
+		boolean connect = false;
+		for (double[] entry : buffer) {
+			if (Double.isNaN(entry[0])) {
+				connect = false;
+				continue;
+			}
+			map.data2Phase(entry, nextPt);
+			if (connect) {
 				strokeLine((nextPt.getX() - style.xMin) * xScale, (style.yMax - nextPt.getY()) * yScale, //
 						(currPt.getX() - style.xMin) * xScale, (style.yMax - currPt.getY()) * yScale);
 			}
-			ct = pt;
+			connect = true;
 			Point2D swap = currPt;
 			currPt = nextPt;
 			nextPt = swap;
@@ -320,7 +290,7 @@ public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shift
 	 */
 	private void drawStartEndMarkers(Point2D aPt, double xScale, double yScale) {
 		// mark start point
-		map.data2Phase(init, aPt);
+		map.data2Phase(start, aPt);
 		g.setFillStyle(style.startColor);
 		drawMarkerCircle(aPt, xScale, yScale, true, style.markerSize);
 

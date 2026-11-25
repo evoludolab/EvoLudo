@@ -35,7 +35,6 @@ import static org.evoludo.simulator.views.BasicTooltipProvider.tableRowColor;
 import static org.evoludo.simulator.views.BasicTooltipProvider.tableRowRight;
 
 import java.awt.Color;
-import java.util.Arrays;
 import java.util.Iterator;
 
 import org.evoludo.graphics.AbstractGraph.HasLogScaleY;
@@ -247,6 +246,9 @@ public class LineGraph extends AbstractGraph<double[]>
 		mean = view;
 		// show a window of the recent history by default, see parse(String)
 		style.autoscaleX = false;
+		buffer = new RingBuffer<double[]>(DEFAULT_BUFFER_SIZE);
+		// only the plotted values are considered, i.e. neither updates nor real time
+		thinning = new Thinning.TimeSeries(() -> nLines, () -> style.logScaleY);
 	}
 
 	@Override
@@ -417,132 +419,30 @@ public class LineGraph extends AbstractGraph<double[]>
 		return nLines;
 	}
 
-	/**
-	 * Flag indicating that the next sample starts a new time series because the
-	 * model was re-initialized.
-	 */
-	private boolean newTimeseries = false;
-
-	/**
-	 * The time value used to separate distinct time series in the history buffer.
-	 */
-	private static final double TIME_SERIES_BREAK = Double.NaN;
-
-	/**
-	 * The thinning of the time series to conserve memory. Only the plotted values
-	 * are considered, i.e. neither updates nor real time.
-	 */
-	private final Thinning thinning = new Thinning.TimeSeries(() -> nLines, () -> style.logScaleY);
-
 	@Override
 	public void reset() {
-		thinning.reset(null);
-		newTimeseries = false;
 		super.reset();
 		// after clearing the history: otherwise y-range adjustments for log
 		// scale would be derived from stale data
 		setLogY(style.logScaleY);
-		if (buffer == null || buffer.getCapacity() < MIN_BUFFER_SIZE)
-			buffer = new RingBuffer<double[]>(Math.max((int) bounds.getWidth(), DEFAULT_BUFFER_SIZE));
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The time is prepended to a copy of the data and the real time of the model
+	 * appended, such that either can be selected as the {@code x}-axis. The real
+	 * time is {@code NaN} if not available for this run.
+	 */
 	@Override
-	public void init() {
-		super.init();
-		newTimeseries = true;
-	}
-
-	/**
-	 * Add data to the graph. The time {@code t} is prepended to the data as the
-	 * first element.
-	 *
-	 * @evoludo.impl The data array is cloned and the time prepended before adding
-	 *               it to the buffer.
-	 *
-	 * @param t        the time (updates) of the data
-	 * @param data     the data to add
-	 * @param realTime the real time of the data, or {@code Double.NaN} if not
-	 *                 available for this run
-	 */
-	public void addData(double t, double[] data, double realTime) {
-		addData(prependTime2Data(t, data), realTime);
-	}
-
-	/**
-	 * Add data to the graph. Real time is appended as the last element of the
-	 * stored sample, alongside updates prepended as the first element, so that
-	 * either can be selected as the x-axis without maintaining a second, separately
-	 * synchronized buffer.
-	 *
-	 * @evoludo.impl Model initialization inserts a separator and starts a new
-	 *               buffered time series. In order to conserve memory the time
-	 *               series is thinned, i.e. the data replaces the most recent
-	 *               sample unless required to represent the time series. Changes
-	 *               in the direction of time are always retained. It is the
-	 *               caller's responsibility to ensure that the first entry
-	 *               represents updates and the data remains unmodified.
-	 *
-	 * @param data     the data to add (updates prepended)
-	 * @param realTime the real time of the data, or {@code Double.NaN} if not
-	 *                 available for this run
-	 *
-	 * @see Thinning
-	 */
-	public void addData(double[] data, double realTime) {
-		double[] extended = Arrays.copyOf(data, data.length + 1);
-		extended[data.length] = realTime;
-		data = extended;
-		if (newTimeseries) {
-			newTimeseries = false;
-			if (!buffer.isEmpty())
-				appendSeparator(data.length);
-		}
-		if (buffer.isEmpty() || !Double.isFinite(buffer.last()[0])) {
-			// first sample of a new time series
-			buffer.append(data);
-			thinning.reset(data);
-			return;
-		}
-		double[] last = buffer.last();
-		double dt = data[0] - last[0];
-		if (Math.abs(dt) < Model.EPS) {
-			System.arraycopy(data, 0, last, 0, last.length);
-			return;
-		}
-		int direction = dt > 0.0 ? 1 : -1;
-		int recentDirection = 0;
-		Iterator<double[]> iter = buffer.iterator();
-		if (iter.hasNext()) {
-			iter.next();
-			while (iter.hasNext()) {
-				double[] previous = iter.next();
-				double step = last[0] - previous[0];
-				if (!Double.isFinite(step))
-					break;
-				if (Math.abs(step) >= Model.EPS) {
-					recentDirection = step > 0.0 ? 1 : -1;
-					break;
-				}
-			}
-		}
-		// retain the turning point and the first sample in the new direction
-		boolean reversal = recentDirection != 0 && direction != recentDirection;
-		if (reversal)
-			thinning.commit();
-		thinning.add(buffer, data, reversal);
-	}
-
-	/**
-	 * Append an in-buffer separator that marks the beginning of a new time series.
-	 *
-	 * @param length the length of the separator sample (including the trailing
-	 *               real-time column)
-	 */
-	private void appendSeparator(int length) {
-		double[] separator = new double[length];
-		Arrays.fill(separator, Double.NaN);
-		separator[0] = TIME_SERIES_BREAK;
-		buffer.append(separator);
+	protected double[] toEntry(double time, double[] data) {
+		int len = data.length;
+		double[] entry = new double[len + 2];
+		entry[0] = time;
+		System.arraycopy(data, 0, entry, 1, len);
+		double realTime = view.getModel().getTime();
+		entry[len + 1] = (realTime == Double.POSITIVE_INFINITY ? Double.NaN : realTime);
+		return entry;
 	}
 
 	/**

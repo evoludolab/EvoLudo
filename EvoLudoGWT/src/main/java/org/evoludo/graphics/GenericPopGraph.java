@@ -398,23 +398,26 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	}
 
 	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The history stores copies of the data.
+	 */
+	@Override
+	protected T[] toEntry(double time, T[] data) {
+		return Arrays.copyOf(data, data.length);
+	}
+
+	/**
 	 * Update the graph with the data of the model at time {@code time}. The
 	 * data must already be in place, see {@link #getData()}. Graphs with a
-	 * history add a copy of the data if {@code time} is new and otherwise
-	 * replace the most recent entry. The layout is redone if it was invalidated
-	 * or, for dynamic geometries, if {@code time} is new.
+	 * history add a copy of the data, see
+	 * {@link #addData(double, Object, boolean)}. The layout is redone if it
+	 * was invalidated or, for dynamic geometries, if {@code time} is new.
 	 * 
 	 * @param time the model time of the data
 	 */
 	public void update(double time) {
-		boolean isNew = setTimestamp(time);
-		if (buffer != null) {
-			T[] copy = Arrays.copyOf(data, data.length);
-			if (isNew || buffer.isEmpty())
-				buffer.append(copy);
-			else
-				buffer.replace(copy);
-		}
+		boolean isNew = (buffer == null ? setTimestamp(time) : addData(time, data, false));
 		if (!view.isActive() || hasMessage())
 			return;
 		if (!invalidated && !(isNew && geometry.isType(GeometryType.DYNAMIC)))
