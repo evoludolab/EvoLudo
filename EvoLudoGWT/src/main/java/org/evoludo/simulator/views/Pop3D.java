@@ -147,7 +147,6 @@ import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
  * @see EvoLudoGWT
  * @see Network3DGWT
  */
-@SuppressWarnings("java:S110")
 public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGraph3D>
 		implements HasDebugMenu {
 

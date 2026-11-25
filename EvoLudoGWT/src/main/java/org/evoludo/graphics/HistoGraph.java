@@ -151,7 +151,6 @@ import org.evoludo.ui.ContextMenuItem;
  * @see #addData(double)
  * @see #addMarker(double, String, String)
  */
-@SuppressWarnings("java:S110")
 public class HistoGraph extends AbstractGraph<double[]> implements BasicTooltipProvider {
 
 	/**

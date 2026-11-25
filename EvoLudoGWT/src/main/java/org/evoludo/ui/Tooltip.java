@@ -85,7 +85,6 @@ import com.google.gwt.user.client.ui.HTML;
  * 
  * @author Christoph Hauert
  */
-@SuppressWarnings("java:S110")
 public class Tooltip extends HTML implements MouseOverHandler, MouseOutHandler, MouseMoveHandler, MouseWheelHandler,
 		TouchStartHandler, TouchMoveHandler, TouchEndHandler, FullscreenChangeHandler, HasFullscreenChangeHandlers {
 

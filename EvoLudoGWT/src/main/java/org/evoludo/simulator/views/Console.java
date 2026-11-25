@@ -59,7 +59,6 @@ public class Console extends AbstractView<AbstractGraph<?>> implements ContextMe
 	 * messages are discarded. If the buffer capacity is set to {@code 0} the number
 	 * of messsages is unlimited. The buffer is displayed in a HTML widget.
 	 */
-	@SuppressWarnings("java:S110")
 	public static class Log extends HTML implements ContextMenu.Listener {
 
 		/**

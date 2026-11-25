@@ -29,19 +29,25 @@
         // Enable automatic analysis on file open/save
         "sonar.scanner.autoAnalysis": "true",
         // Ignore customized rule sets
-        "sonar.issue.ignore.multicriteria": "code,complexity,loopcontrol",
+        "sonar.issue.ignore.multicriteria": "code,loopcontrol,gwttime,gwtdepth",
         // Allow commented-out code (S125) - check if really working... 
         // attempts to disable parametrized logging S2629 failed (GWT doesn't implement String.format)
         "sonar.issue.ignore.multicriteria.code.ruleKey": "java:S125",
         "sonar.issue.ignore.multicriteria.code.resourceKey": "**/*.java",
-        // Raise cognitive complexity threshold (S3776) - verified, working
-        "sonar.issue.ignore.multicriteria.complexity.ruleKey": "java:S3776",
-        "sonar.issue.ignore.multicriteria.complexity.resourceKey": "**/*.java",
-        "sonar.java.S3776.threshold": "20",
+        // Cognitive complexity threshold (S3776) of 20 instead of 15: rule parameters are only read from
+        // the user settings, add "sonarlint.rules": { "java:S3776": { "level": "on",
+        // "parameters": { "Threshold": "20" } } }
         // Allow multiple break/continue statements in loops 
         // S135 - "Loops should not contain more than a single break or continue statement"
         "sonar.issue.ignore.multicriteria.loopcontrol.ruleKey": "java:S135",
-        "sonar.issue.ignore.multicriteria.loopcontrol.resourceKey": "**/*.java"
+        "sonar.issue.ignore.multicriteria.loopcontrol.resourceKey": "**/*.java",
+        // Allow java.util.Date in GWT client code (S2143) - GWT has no java.time emulation
+        "sonar.issue.ignore.multicriteria.gwttime.ruleKey": "java:S2143",
+        "sonar.issue.ignore.multicriteria.gwttime.resourceKey": "EvoLudoGWT*/**/*.java",
+        // Allow deep inheritance (S110) in GWT client code - GWT widgets alone contribute up to 5 parents
+        // (raising the limit requires "sonarlint.rules" in the user settings, which are ignored here)
+        "sonar.issue.ignore.multicriteria.gwtdepth.ruleKey": "java:S110",
+        "sonar.issue.ignore.multicriteria.gwtdepth.resourceKey": "EvoLudoGWT*/**/*.java"
     },
     "[java]": {
         "editor.defaultFormatter": "redhat.java",

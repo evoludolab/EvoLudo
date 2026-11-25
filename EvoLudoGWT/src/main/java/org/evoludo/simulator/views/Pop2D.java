@@ -154,7 +154,6 @@ import org.evoludo.simulator.modules.Module;
  * @see ColorMap
  * @see EvoLudoGWT
  */
-@SuppressWarnings("java:S110")
 public class Pop2D extends GenericPop<String, Network2D, PopGraph2D> implements HasDebugMenu {
 
 	/**

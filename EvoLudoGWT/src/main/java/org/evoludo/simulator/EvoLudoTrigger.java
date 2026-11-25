@@ -59,7 +59,6 @@ import com.google.gwt.user.client.ui.SimplePanel;
  * 
  * @author Christoph Hauert
  */
-@SuppressWarnings("java:S110")
 public class EvoLudoTrigger extends PushButton {
 
 	/**

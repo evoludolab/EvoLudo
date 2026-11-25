@@ -53,7 +53,6 @@ import com.google.gwt.user.client.ui.Widget;
  *
  * @see ContextMenu
  */
-@SuppressWarnings("java:S110")
 public class ContextMenuRadioItem extends ContextMenuItem {
 
 	/**

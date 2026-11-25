@@ -100,7 +100,6 @@ import com.google.gwt.user.client.ui.Widget;
  * 
  * @author Christoph Hauert
  */
-@SuppressWarnings("java:S110")
 public class ContextMenu extends FlowPanel
 		implements ContextMenuHandler, MouseOverHandler, MouseOutHandler, TouchStartHandler, TouchEndHandler,
 		TouchMoveHandler, TouchCancelHandler, FullscreenChangeHandler, HasFullscreenChangeHandlers {

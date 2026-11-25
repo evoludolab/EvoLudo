@@ -300,7 +300,6 @@ import com.google.gwt.user.client.ui.RequiresResize;
  * @see AbstractGraph.Zooming
  * @see AbstractGraph.Zoomer
  */
-@SuppressWarnings("java:S110")
 public abstract class AbstractGraph<B> extends FocusPanel
 		implements MouseWheelHandler, MouseDownHandler, MouseUpHandler, MouseMoveHandler, //
 		TouchStartHandler, TouchEndHandler, TouchMoveHandler, TouchCancelHandler, //

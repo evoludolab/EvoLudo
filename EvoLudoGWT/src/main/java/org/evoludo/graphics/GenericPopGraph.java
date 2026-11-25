@@ -161,7 +161,6 @@ import com.google.gwt.user.client.ui.Label;
  * 
  * @author Christoph Hauert
  */
-@SuppressWarnings("java:S110")
 public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractGraph<T[]>
 		implements Network.LayoutListener, Zooming, DoubleClickHandler {
 

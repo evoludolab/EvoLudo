@@ -160,7 +160,6 @@ import com.google.gwt.event.dom.client.DoubleClickHandler;
  * 
  * @author Christoph Hauert
  */
-@SuppressWarnings("java:S110")
 public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shifting, //
 		DoubleClickHandler {
 
