@@ -617,11 +617,14 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 		IBSPopulation<?, ?> opppop = opponent.getIBSPopulation();
 		AbstractGeometry oppGeom = competition ? opppop.getCompetitionGeometry() : opppop.getInteractionGeometry();
 		for (G oppGraph : graphs) {
-			// XXX this should work but somehow the pointers are different even though the
-			// objects appear to be the same...
-			// if (oppModule == opponent && oppGraph.getGeometry() == oppGeom)
-			if (oppGraph != graph && oppGraph.getModule() == opponent
-					&& oppGraph.getGeometry().getName().equals(oppGeom.getName()))
+			if (oppGraph == graph || oppGraph.getModule() != opponent)
+				continue;
+			// with the same interaction and competition geometries, the opponent shows
+			// only its interaction geometry. for inter-species interactions the
+			// competition geometry is then a copy derived from it, without self-links,
+			// see AbstractGeometry#deriveCompetitionGeometry()
+			AbstractGeometry shown = oppGraph.getGeometry();
+			if (shown == oppGeom || oppGeom.isDerivedFrom(shown))
 				return oppGraph;
 		}
 		return null;
