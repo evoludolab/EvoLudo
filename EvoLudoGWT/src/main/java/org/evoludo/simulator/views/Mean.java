@@ -338,11 +338,6 @@ public class Mean extends AbstractView<LineGraph> implements Shifter, Zoomer {
 	}
 
 	@Override
-	protected void onModelDidInit() {
-		update(true);
-	}
-
-	@Override
 	protected void updateData() {
 		double newtime = model.getUpdates();
 		// graphs replace the most recent sample if time has not changed, e.g.

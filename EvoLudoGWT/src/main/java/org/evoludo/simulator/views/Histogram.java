@@ -110,9 +110,8 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 	protected abstract boolean applyStyle(HistoGraph graph);
 
 	/**
-	 * Retrieve the current data from the model. Called by {@link #updateData()}
-	 * if time has advanced. Statistics that accumulate samples elsewhere do
-	 * nothing here.
+	 * Retrieve the current data from the model. Called by {@link #updateData()}.
+	 * Statistics that accumulate samples elsewhere do nothing here.
 	 */
 	protected void updateGraphs() {
 	}
@@ -120,18 +119,12 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 	/**
 	 * {@inheritDoc}
 	 * <p>
-	 * Graphs of the same species share their data, hence all graphs are updated
-	 * together, unless all of them are up to date.
+	 * Snapshots of the current state are retrieved whenever they are displayed,
+	 * such that changes without the model time advancing are shown as well.
 	 */
 	@Override
 	protected void updateData() {
-		if (!isActive)
-			return;
-		double newtime = model.getUpdates();
-		boolean isNew = false;
-		for (HistoGraph graph : graphs)
-			isNew |= graph.setTimestamp(newtime);
-		if (isNew)
+		if (isActive)
 			updateGraphs();
 	}
 
@@ -408,6 +401,7 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 			for (HistoGraph graph : graphs)
 				graph.reset();
 		}
+		updateData();
 		update(hard);
 	}
 
@@ -419,15 +413,9 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 	}
 
 	@Override
-	protected void onModelDidInit() {
-		update();
-	}
-
-	@Override
 	public void update(boolean force) {
 		if (!isActive)
 			return;
-		updateData();
 		for (HistoGraph graph : graphs)
 			graph.paint(force);
 	}

@@ -113,8 +113,19 @@ public class StationaryHistogram extends Histogram {
 		return true;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Counts the state once for every model time.
+	 */
 	@Override
 	protected void updateGraphs() {
+		double newtime = model.getUpdates();
+		boolean isNew = false;
+		for (HistoGraph graph : graphs)
+			isNew |= graph.setTimestamp(newtime);
+		if (!isNew)
+			return;
 		double[] state = new double[model.getNMean()];
 		model.getMeanTraits(state);
 		int idx = 0;

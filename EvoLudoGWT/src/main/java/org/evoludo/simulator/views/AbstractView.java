@@ -520,9 +520,12 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 	 * Called after {@link #modelDidInit()} has verified that {@link #reset}
 	 * has completed at least once and initialized all graphs, see
 	 * {@link AbstractGraph#init()}. Override to react to the model's state
-	 * having been (re-)initialized.
+	 * having been (re-)initialized. The default reads and displays the state of
+	 * the model.
 	 */
 	protected void onModelDidInit() {
+		updateData(true);
+		update(true);
 	}
 
 	/**

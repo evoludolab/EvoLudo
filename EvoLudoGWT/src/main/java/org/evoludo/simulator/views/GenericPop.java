@@ -252,12 +252,6 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	}
 
 	@Override
-	protected void onModelDidInit() {
-		updateData(true);
-		update();
-	}
-
-	@Override
 	protected void updateData(boolean force) {
 		// force intentionally ignored; update policy depends on active/history state.
 		if (!(model.isIBS() || model.isPDE()))

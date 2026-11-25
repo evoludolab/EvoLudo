@@ -248,13 +248,6 @@ public class Phase2D extends AbstractView<ParaGraph> {
 	}
 
 	@Override
-	protected void onModelDidInit() {
-		model.getMeanTraits(state);
-		graph.addData(Double.NaN, state, true);
-		graph.paint(true);
-	}
-
-	@Override
 	protected void updateData(boolean force) {
 		double newtime = model.getUpdates();
 		// the graph replaces the most recent point if time has not changed, e.g.

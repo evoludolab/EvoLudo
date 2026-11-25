@@ -159,18 +159,10 @@ public class S3 extends AbstractView<S3Graph> {
 			graph.getStyle().trajColor = ColorMapCSS.Color2Css(module.getTrajectoryColor());
 			map.setNames(module.getTraitNames());
 			map.setColors(module.getTraitColors());
-			graph.reset();
+			if (hard)
+				graph.reset();
 		}
 		update(hard);
-	}
-
-	@Override
-	protected void onModelDidInit() {
-		for (S3Graph graph : graphs) {
-			model.getMeanTraits(graph.getModule().getId(), state);
-			graph.addData(Double.NaN, state, true);
-			graph.paint(true);
-		}
 	}
 
 	@Override

@@ -312,12 +312,6 @@ public class Distribution extends AbstractView<PopGraph2D> implements TooltipPro
 	}
 
 	@Override
-	protected void onModelDidInit() {
-		updateData(true);
-		update();
-	}
-
-	@Override
 	protected void updateData(boolean force) {
 		// force intentionally ignored; update policy depends on active/history state.
 		// always read data - some nodes may have changed due to user actions
