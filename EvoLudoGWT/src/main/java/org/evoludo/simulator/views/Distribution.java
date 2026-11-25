@@ -247,6 +247,10 @@ public class Distribution extends AbstractView<PopGraph2D> implements TooltipPro
 		super.reset(hard);
 		for (PopGraph2D graph : graphs)
 			resetTrait(graph, hard);
+		// a model reset only triggers modelDidReset (not modelDidInit); read the
+		// initial configuration now, otherwise it is never displayed. Graphs that
+		// kept their history replace their most recent row instead.
+		updateData(true);
 		update(hard);
 	}
 
