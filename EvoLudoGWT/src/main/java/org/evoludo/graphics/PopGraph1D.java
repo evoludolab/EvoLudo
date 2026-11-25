@@ -95,16 +95,6 @@ public class PopGraph1D extends PopGraph2D {
 	}
 
 	@Override
-	public void update(boolean isNext) {
-		String[] copy = Arrays.copyOf(data, data.length);
-		if (isNext || buffer.isEmpty())
-			buffer.append(copy);
-		else
-			buffer.replace(copy);
-		super.update(isNext);
-	}
-
-	@Override
 	public String getTooltipAt(int x, int y) {
 		String tip = super.getTooltipAt(x, y);
 		element.removeClassName(EVOLUDO_CURSOR_NODE);

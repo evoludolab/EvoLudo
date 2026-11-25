@@ -46,7 +46,6 @@ import org.evoludo.simulator.ColorMap;
 import org.evoludo.simulator.ColorMapCSS;
 import org.evoludo.simulator.EvoLudoGWT;
 import org.evoludo.simulator.models.DModel;
-import org.evoludo.simulator.models.Model;
 import org.evoludo.simulator.modules.Module;
 import org.evoludo.util.CLOption;
 
@@ -340,42 +339,39 @@ public class Mean extends AbstractView<LineGraph> implements Shifter, Zoomer {
 
 	@Override
 	protected void onModelDidInit() {
-		for (LineGraph graph : graphs)
-			graph.init();
 		update(true);
 	}
 
 	@Override
 	protected void updateData() {
 		double newtime = model.getUpdates();
-		if (Math.abs(timestamp - newtime) > Model.EPS) {
-			double realTime = model.getTime();
-			if (realTime == Double.POSITIVE_INFINITY)
-				realTime = Double.NaN;
-			Module<?> module = null;
-			int idx = 0;
-			for (LineGraph graph : graphs) {
-				Module<?> nod = graph.getModule();
-				boolean newmod = module != nod;
-				module = nod;
-				int id = module.getId();
-				int nState = model.getNMean(id);
-				double[] data;
-				if (isFitness) {
-					if (newmod)
-						model.getMeanFitness(id, state);
-					data = model.isContinuous() ? updateCFitGraph() : updateDFitGraph(nState);
-				} else {
-					if (newmod) {
-						model.getMeanTraits(id, state);
-						idx = 0;
-					}
-					data = model.isContinuous() ? updateCTraitGraph(nState, idx++) : updateDTraitGraph(nState);
+		// graphs replace the most recent sample if time has not changed, e.g.
+		// after the initial configuration was changed
+		double realTime = model.getTime();
+		if (realTime == Double.POSITIVE_INFINITY)
+			realTime = Double.NaN;
+		Module<?> module = null;
+		int idx = 0;
+		for (LineGraph graph : graphs) {
+			Module<?> nod = graph.getModule();
+			boolean newmod = module != nod;
+			module = nod;
+			int id = module.getId();
+			int nState = model.getNMean(id);
+			double[] data;
+			if (isFitness) {
+				if (newmod)
+					model.getMeanFitness(id, state);
+				data = model.isContinuous() ? updateCFitGraph() : updateDFitGraph(nState);
+			} else {
+				if (newmod) {
+					model.getMeanTraits(id, state);
+					idx = 0;
 				}
-				data[0] = newtime;
-				graph.addData(data, realTime);
+				data = model.isContinuous() ? updateCTraitGraph(nState, idx++) : updateDTraitGraph(nState);
 			}
-			timestamp = newtime;
+			data[0] = newtime;
+			graph.addData(data, realTime);
 		}
 	}
 

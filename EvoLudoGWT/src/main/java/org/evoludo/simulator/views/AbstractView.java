@@ -147,11 +147,6 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 	boolean isReset = false;
 
 	/**
-	 * The timestamp of model at the last update of this view.
-	 */
-	protected double timestamp;
-
-	/**
 	 * Time of last GUI update
 	 */
 	double updatetimeView;
@@ -464,7 +459,7 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 
 	@Override
 	public void moduleRestored() {
-		resetTimestamps();
+		resetUpdateTimes();
 		for (G graph : graphs)
 			graph.reset();
 	}
@@ -479,11 +474,15 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 	/**
 	 * Called when a module has been reset. All graphs of the view are reset and
 	 * updated if needed, unless {@code hard} is {@code false}.
+	 * <p>
+	 * <strong>Note:</strong> graphs that retain their history replace their
+	 * most recent data if the model time has not changed, such that the current
+	 * state is not added again.
 	 * 
 	 * @param hard the flag to indicate whether to do a hard reset
 	 */
 	public void reset(boolean hard) {
-		resetTimestamps();
+		resetUpdateTimes();
 		if (allocateGraphs()) {
 			// graphs were recreated - new graphs of an active view need their
 			// mouse and touch handlers
@@ -509,25 +508,27 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 	 */
 	@Override
 	public final void modelDidInit() {
-		resetTimestamps();
+		resetUpdateTimes();
 		if (!isReset)
 			return;
+		for (G graph : graphs)
+			graph.init();
 		onModelDidInit();
 	}
 
 	/**
 	 * Called after {@link #modelDidInit()} has verified that {@link #reset}
-	 * has completed at least once. Override to react to the model's state
+	 * has completed at least once and initialized all graphs, see
+	 * {@link AbstractGraph#init()}. Override to react to the model's state
 	 * having been (re-)initialized.
 	 */
 	protected void onModelDidInit() {
 	}
 
 	/**
-	 * Reset the timestamps used for throttling view and status updates.
+	 * Reset the times used for throttling view and status updates.
 	 */
-	private void resetTimestamps() {
-		timestamp = -Double.MAX_VALUE;
+	private void resetUpdateTimes() {
 		updatetimeView = -1.0;
 		updatetimeStatus = -1.0;
 	}
@@ -585,24 +586,51 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 		return true;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Views with a history process every update, see {@link #hasHistory()}. All
+	 * others only process the updates that are displayed, which are throttled to
+	 * at most one every {@link #MIN_MSEC_BETWEEN_UPDATES} milliseconds.
+	 */
 	@Override
 	public void modelChanged(PendingAction action) {
 		if (action != PendingAction.NONE || !isReset)
 			return;
-		updateData(false);
-		if (!doUpdateView(false))
-			return;
-		update(false);
+		boolean display = doUpdateView(false);
+		if (display || hasHistory())
+			updateData(false);
+		if (display)
+			update(false);
 	}
 
 	/**
-	 * Update view-specific data even when GUI rendering is throttled.
+	 * Check whether the view needs to process every update of the model, as
+	 * opposed to only the updates that are displayed. By default this is the
+	 * case if any graph keeps a history, see {@link AbstractGraph#hasHistory()}.
+	 *
+	 * @return {@code true} if the view processes every update
+	 */
+	protected boolean hasHistory() {
+		for (G graph : graphs) {
+			if (graph.hasHistory())
+				return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Update view-specific data. Called for every update of the model if the
+	 * view has a history and otherwise only for displayed updates.
+	 *
+	 * @see #hasHistory()
 	 */
 	protected void updateData() {
 	}
 
 	/**
-	 * Update view-specific data even when GUI rendering is throttled.
+	 * Update view-specific data. Called for every update of the model if the
+	 * view has a history and otherwise only for displayed updates.
 	 *
 	 * @param force whether the update was explicitly forced
 	 */

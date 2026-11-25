@@ -535,17 +535,6 @@ public class HistoGraph extends AbstractGraph<double[]> implements BasicTooltipP
 	}
 
 	/**
-	 * Clear the histrogram data.
-	 */
-	public void clearData() {
-		if (data == null)
-			return;
-		for (double[] entry : data)
-			Arrays.fill(entry, 0.0);
-		nSamples = 0.0;
-	}
-
-	/**
 	 * Double the range of the histogram by lowering the minimum value.
 	 * 
 	 * @evoludo.impl The number of bins needs to be even!
@@ -602,9 +591,14 @@ public class HistoGraph extends AbstractGraph<double[]> implements BasicTooltipP
 		return x;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Histograms clear their bins, including the normalization, if any.
+	 */
 	@Override
-	public void reset() {
-		super.reset();
+	public void clearHistory() {
+		super.clearHistory();
 		nSamples = 0.0;
 		if (data == null)
 			return;

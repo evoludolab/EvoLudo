@@ -610,6 +610,14 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	protected RingBuffer<B> buffer;
 
 	/**
+	 * The model time of the data most recently added to this graph, or
+	 * {@code NaN} if there is none, e.g. for new, cleared or initialized graphs.
+	 *
+	 * @see #setTimestamp(double)
+	 */
+	private double timestamp = Double.NaN;
+
+	/**
 	 * The minimum buffer size.
 	 */
 	protected static final int MIN_BUFFER_SIZE = 5000;
@@ -858,11 +866,12 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	}
 
 	/**
-	 * Initialize the graph, e.g. for a new run. Do not clear graph. The default
-	 * does nothing.
+	 * Initialize the graph, e.g. for a new run. Do not clear graph. Marks the
+	 * data as outdated such that the view reads the state of the re-initialized
+	 * model, even if the model time has not changed.
 	 */
 	public void init() {
-		// nothing to initialize by default
+		timestamp = Double.NaN;
 	}
 
 	/**
@@ -963,11 +972,30 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	}
 
 	/**
-	 * Clear the history of the graph (if there is one).
+	 * Clear the history of the graph (if there is one). Overriding methods must
+	 * call {@code super.clearHistory()} such that the next data counts as new,
+	 * see {@link #setTimestamp(double)}.
 	 */
 	public void clearHistory() {
 		if (buffer != null)
 			buffer.clear();
+		timestamp = Double.NaN;
+	}
+
+	/**
+	 * Record the model time {@code time} of the data most recently added to the
+	 * graph.
+	 *
+	 * @param time the model time of the data
+	 * @return {@code true} if the data is new, i.e. {@code time} differs from the
+	 *         time of the previous data or the graph has been cleared or
+	 *         initialized since; {@code false} if the data replaces that of the
+	 *         same time
+	 */
+	public boolean setTimestamp(double time) {
+		boolean isNew = Double.isNaN(timestamp) || Math.abs(timestamp - time) > Model.EPS;
+		timestamp = time;
+		return isNew;
 	}
 
 	/**

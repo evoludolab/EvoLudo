@@ -50,7 +50,6 @@ import org.evoludo.simulator.geometries.AbstractGeometry;
 import org.evoludo.simulator.geometries.GeometryType;
 import org.evoludo.simulator.models.IBS;
 import org.evoludo.simulator.models.IBSPopulation;
-import org.evoludo.simulator.models.Model;
 import org.evoludo.simulator.models.PDE;
 import org.evoludo.simulator.modules.Features.Payoffs;
 import org.evoludo.simulator.modules.Map2Fitness;
@@ -254,8 +253,6 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 
 	@Override
 	protected void onModelDidInit() {
-		for (G graph : graphs)
-			graph.init();
 		updateData(true);
 		update();
 	}
@@ -267,8 +264,6 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 			return;
 		// always read data for the selected graph set
 		double newtime = model.getUpdates();
-		boolean isNext = (Math.abs(timestamp - newtime) > Model.EPS);
-		boolean updated = false;
 		for (G graph : graphs) {
 			boolean doUpdate = (isActive || graph.hasHistory());
 			if (!doUpdate)
@@ -282,11 +277,8 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 						(ColorMap.Gradient1D<T>) graph.getColorMap());
 			else
 				model.getTraitData(graph.getModule().getId(), graph.getData(), graph.getColorMap());
-			graph.update(isNext);
-			updated = true;
+			graph.update(newtime);
 		}
-		if (updated)
-			timestamp = newtime;
 	}
 
 	@Override

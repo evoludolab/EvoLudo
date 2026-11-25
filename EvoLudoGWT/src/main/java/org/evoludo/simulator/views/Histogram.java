@@ -38,7 +38,6 @@ import org.evoludo.graphics.GraphStyle;
 import org.evoludo.graphics.HistoGraph;
 import org.evoludo.simulator.ColorMapCSS;
 import org.evoludo.simulator.EvoLudoGWT;
-import org.evoludo.simulator.models.Model;
 import org.evoludo.simulator.modules.Module;
 import org.evoludo.util.Formatter;
 
@@ -111,10 +110,29 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 	protected abstract boolean applyStyle(HistoGraph graph);
 
 	/**
-	 * Retrieve the current data from the model. Called by {@link #update(boolean)}
-	 * if time has advanced. Statistics that accumulate samples do nothing here.
+	 * Retrieve the current data from the model. Called by {@link #updateData()}
+	 * if time has advanced. Statistics that accumulate samples elsewhere do
+	 * nothing here.
 	 */
 	protected void updateGraphs() {
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Graphs of the same species share their data, hence all graphs are updated
+	 * together, unless all of them are up to date.
+	 */
+	@Override
+	protected void updateData() {
+		if (!isActive)
+			return;
+		double newtime = model.getUpdates();
+		boolean isNew = false;
+		for (HistoGraph graph : graphs)
+			isNew |= graph.setTimestamp(newtime);
+		if (isNew)
+			updateGraphs();
 	}
 
 	/**
@@ -402,8 +420,6 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 
 	@Override
 	protected void onModelDidInit() {
-		for (HistoGraph graph : graphs)
-			graph.init();
 		update();
 	}
 
@@ -411,11 +427,7 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 	public void update(boolean force) {
 		if (!isActive)
 			return;
-		double newtime = model.getUpdates();
-		if (Math.abs(timestamp - newtime) > Model.EPS) {
-			timestamp = newtime;
-			updateGraphs();
-		}
+		updateData();
 		for (HistoGraph graph : graphs)
 			graph.paint(force);
 	}

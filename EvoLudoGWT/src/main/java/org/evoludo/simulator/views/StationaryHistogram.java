@@ -34,7 +34,6 @@ import org.evoludo.graphics.GraphStyle;
 import org.evoludo.graphics.HistoGraph;
 import org.evoludo.simulator.EvoLudoGWT;
 import org.evoludo.simulator.models.Mode;
-import org.evoludo.simulator.models.Model;
 import org.evoludo.simulator.modules.Module;
 import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.ContextMenuItem;
@@ -104,15 +103,14 @@ public class StationaryHistogram extends Histogram {
 		return false;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The stationary distribution accumulates the states of every update.
+	 */
 	@Override
-	protected void updateData() {
-		if (!isActive)
-			return;
-		double newtime = model.getUpdates();
-		if (Math.abs(timestamp - newtime) > Model.EPS) {
-			timestamp = newtime;
-			updateGraphs();
-		}
+	protected boolean hasHistory() {
+		return true;
 	}
 
 	@Override
@@ -147,8 +145,7 @@ public class StationaryHistogram extends Histogram {
 		menu.addSeparator();
 		menu.add(new ContextMenuItem("Clear", () -> {
 			for (HistoGraph graph : graphs)
-				graph.clearData();
-			timestamp = -1.0;
+				graph.clearHistory();
 			update();
 		}));
 		super.populateContextMenu(menu);

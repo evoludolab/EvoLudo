@@ -295,7 +295,8 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 		if (!wasBlocked || hasMessage || geometry == null)
 			return;
 		if (invalidated && !hasStaticLayout()) {
-			update(true);
+			if (view.isActive())
+				layoutNetwork();
 			return;
 		}
 		paint(true);

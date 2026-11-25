@@ -35,7 +35,6 @@ import org.evoludo.graphics.S3Graph;
 import org.evoludo.simulator.ColorMapCSS;
 import org.evoludo.simulator.EvoLudoGWT;
 import org.evoludo.simulator.models.DModel;
-import org.evoludo.simulator.models.Model;
 import org.evoludo.simulator.modules.Discrete;
 import org.evoludo.simulator.modules.Module;
 
@@ -177,15 +176,12 @@ public class S3 extends AbstractView<S3Graph> {
 	@Override
 	protected void updateData(boolean force) {
 		double newtime = model.getUpdates();
-		boolean isNext = (Math.abs(timestamp - newtime) > Model.EPS);
+		// graphs replace the most recent point if time has not changed, e.g. after
+		// the initial configuration was changed
 		for (S3Graph graph : graphs) {
-			if (isNext) {
-				model.getMeanTraits(graph.getModule().getId(), state);
-				graph.addData(newtime, state, force);
-			}
+			model.getMeanTraits(graph.getModule().getId(), state);
+			graph.addData(newtime, state, force);
 		}
-		if (isNext)
-			timestamp = newtime;
 	}
 
 	@Override
