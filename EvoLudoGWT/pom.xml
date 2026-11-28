@@ -44,6 +44,13 @@
   <artifactId>EvoLudoGWT</artifactId>
   <packaging>gwt-app</packaging>
 
+  <properties>
+    <!-- Directory of the compiled web application. Devmode writes its bootstrap
+         stub here, hence deployment scripts override it to compile a deployable
+         application without disturbing a running devmode session. -->
+    <evoludo.gwtWebappDirectory>${project.build.directory}/${project.build.finalName}</evoludo.gwtWebappDirectory>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>${project.groupId}</groupId>
@@ -106,7 +113,7 @@
             <arg>-optimize</arg>
             <arg>${gwt.optimize}</arg>
           </compilerArgs>
-          <webappDirectory>${project.build.directory}/${project.build.finalName}</webappDirectory>
+          <webappDirectory>${evoludo.gwtWebappDirectory}</webappDirectory>
         </configuration>
         <executions>
           <execution>
@@ -149,7 +156,7 @@
               <goal>copy-resources</goal>
             </goals>
             <configuration>
-              <outputDirectory>${project.build.directory}/${project.build.finalName}</outputDirectory>
+              <outputDirectory>${evoludo.gwtWebappDirectory}</outputDirectory>
               <resources>
                 <resource>
                   <directory>${evoludo.webappDirectory}</directory>

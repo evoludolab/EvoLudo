@@ -33,7 +33,7 @@
 //
 // Feed the command line options of the EvoLudo test generators to the GUI
 // running in a browser and save the resulting states. Driven by playwright,
-// launched from scripts/runGUItests.sh, which also takes care of comparing
+// launched by 'scripts/runtests.sh --gui', which also takes care of comparing
 // the exported states to the reference files.
 //
 // For every option set the browser loads TestEvoLudo.html with the options
