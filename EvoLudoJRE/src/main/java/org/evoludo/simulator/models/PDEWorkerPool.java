@@ -112,12 +112,13 @@ final class PDEWorkerPool {
 	 * @param factory     factory creating the worker for its start/end indices
 	 * @param <W>         the worker type
 	 */
+	@SuppressWarnings("java:S6885") // Math.clamp throws if max < min, i.e. for nUnits < minWorkload
 	static <W extends Runnable & WorkerControl> void hireWorkers(EvoLudo engine, List<W> workers, int nUnits,
 			int minWorkload, BiFunction<Integer, Integer, W> factory) {
 		int nWorkers = Runtime.getRuntime().availableProcessors();
 		if (nWorkers > 2 && !GraphicsEnvironment.isHeadless())
 			nWorkers--;
-		nWorkers = Math.clamp(nWorkers, 1, nUnits / minWorkload);
+		nWorkers = Math.max(1, Math.min(nWorkers, nUnits / minWorkload));
 		logWorkers(engine, nWorkers, nUnits);
 		int end = 0;
 		int incr = nUnits / nWorkers;

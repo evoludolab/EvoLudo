@@ -185,7 +185,15 @@ public class EvoLudoPanel extends JPanel implements ItemListener {
 		setView(bestIdx);
 	}
 
+	/**
+	 * Advance the active view by {@code increment}, wrapping around at either end.
+	 * Does nothing if there are no views.
+	 *
+	 * @param increment the number of views to advance
+	 */
 	public void changeView(int increment) {
+		if (count <= 0)
+			return;
 		setView((count + active + increment) % count);
 	}
 
@@ -193,7 +201,15 @@ public class EvoLudoPanel extends JPanel implements ItemListener {
 		return (String) viewChoice.getSelectedItem();
 	}
 
+	/**
+	 * Set the active view. The index is limited to the range of available views.
+	 * Does nothing if there are no views.
+	 *
+	 * @param idx the index of the view
+	 */
 	public void setView(int idx) {
+		if (views.isEmpty())
+			return;
 		if (activeView != null) {
 			if (idx == active)
 				return;
