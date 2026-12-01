@@ -266,6 +266,12 @@ public class PDE extends ODE {
 	}
 
 	/**
+	 * {@code true} if {@link #space} has been initialized for the current settings.
+	 * Structures with random elements are only generated in {@link #reset()}.
+	 */
+	private boolean isSpaceReady = false;
+
+	/**
 	 * Gets the geometry representing the spatial structure of this PDE.
 	 *
 	 * @return the geometry of the PDE
@@ -277,6 +283,7 @@ public class PDE extends ODE {
 	@Override
 	public void load() {
 		super.load();
+		isSpaceReady = false;
 		module = engine.getModule();
 		sorting = (o1, o2) -> Double.compare(o1[0], o2[0]);
 	}
@@ -306,10 +313,16 @@ public class PDE extends ODE {
 			engine.loadModel(ModelType.ODE);
 			return true;
 		}
-		doReset |= space.setSize(discretization);
-		doReset |= space.check();
-		if (doReset)
+		if (space.updateSize(discretization)) {
+			doReset = true;
+			isSpaceReady = false;
+		}
+		// unique structures are generated in reset(). lattices may have been rewired by
+		// IBS and need to be restored before checking their features.
+		if (!isSpaceReady && (space.getType().isLattice() || !space.isUnique())) {
 			space.init();
+			isSpaceReady = true;
+		}
 		// some initialization types make only sense on lattices
 		if (!space.isLattice() && (initType == PDEInitialize.Type.CIRCLE || initType == PDEInitialize.Type.SQUARE
 				|| initType == PDEInitialize.Type.GAUSSIAN
@@ -323,7 +336,8 @@ public class PDE extends ODE {
 		// shortcut since this is only single species - at least for now
 		dependent = dependents[0];
 		// some careful checking for suitable time steps is required!
-		checkDt();
+		if (isSpaceReady)
+			checkDt();
 		// check if diffusion can and should preserve symmetry
 		// only makes sense on lattices but regardless of boundary conditions
 		// note: here we can only check geometry parameters, features such as
@@ -334,12 +348,24 @@ public class PDE extends ODE {
 		return doReset;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * If the spatial structure includes random elements, e.g. random regular
+	 * graphs, a new structure is generated.
+	 */
 	@Override
 	public void reset() {
 		super.reset();
 		if (space.isType(GeometryType.WELLMIXED))
 			return;
 
+		if (space.isUnique()) {
+			space.init();
+			isSpaceReady = true;
+			// the degrees of the new structure may require smaller time steps
+			checkDt();
+		}
 		int nodeCount = space.getSize();
 		if (density == null || density.length != nodeCount || density[0].length != nDim) {
 			density = new double[nodeCount][nDim];

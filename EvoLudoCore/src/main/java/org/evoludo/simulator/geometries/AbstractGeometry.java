@@ -1886,15 +1886,25 @@ public abstract class AbstractGeometry {
 	/**
 	 * Update this geometry to the requested population size if this changes its
 	 * effective structure.
+	 * <p>
+	 * <strong>Note:</strong> {@link #check()} reports every adjustment of the
+	 * requested settings. This includes rounding {@code populationSize} to the
+	 * size the geometry already has, which neither requires a reset nor invalidates
+	 * the network. Hence, the settings before and after are compared instead.
 	 *
 	 * @param populationSize the requested population size
 	 * @return {@code true} if the geometry changed and a reset is required
+	 *
+	 * @see #similar(AbstractGeometry)
 	 */
 	public boolean updateSize(int populationSize) {
 		AbstractGeometry previous = cloneConfig();
 		setSize(populationSize);
-		boolean doReset = check();
-		return doReset || !previous.similar(this);
+		check();
+		if (!previous.similar(this))
+			return true;
+		isValid = previous.isValid;
+		return false;
 	}
 
 	/**
