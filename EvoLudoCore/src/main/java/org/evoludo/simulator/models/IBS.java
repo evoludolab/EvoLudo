@@ -222,10 +222,19 @@ public abstract class IBS extends Model {
 		super.unload();
 	}
 
+	/**
+	 * {@code true} if at least one geometry is unique, i.e. includes random elements
+	 * or random links added or rewired. Such geometries are regenerated for
+	 * statistics.
+	 * 
+	 * @see Statistics#resetInterval
+	 */
+	private boolean anyUnique = false;
+
 	@Override
 	public boolean check() {
 		boolean doReset = super.check();
-		boolean anyUnique = false;
+		anyUnique = false;
 		isSynchronous = false;
 		nTotal = 0;
 		for (Module<?> mod : species) {
@@ -236,10 +245,11 @@ public abstract class IBS extends Model {
 			if (anyUnique)
 				continue;
 			AbstractGeometry geom = pop.interaction;
-			anyUnique |= geom.isUnique();
+			// note: links are rewired on reset, hence also check for pending requests
+			anyUnique |= geom.isUnique() || geom.getRewire() > 0.0 || geom.getAddwire() > 0.0;
 			if (!geom.isSingle()) {
 				geom = pop.competition;
-				anyUnique |= geom.isUnique();
+				anyUnique |= geom.isUnique() || geom.getRewire() > 0.0 || geom.getAddwire() > 0.0;
 			}
 		}
 		// make sure all populations use same update scheme
@@ -270,10 +280,6 @@ public abstract class IBS extends Model {
 				converged &= pop.checkConvergence();
 			}
 		}
-		// if no geometries are unique no need to reset model for statistics (init is
-		// sufficient)
-		if (!anyUnique)
-			statisticsSettings.resetInterval = 0;
 		return doReset;
 	}
 
@@ -412,7 +418,8 @@ public abstract class IBS extends Model {
 	public boolean next(double step) {
 		// start new statistics sample if required
 		if (mode == Mode.STATISTICS_SAMPLE && statisticsSampleNew && !isRelaxing) {
-			if (statisticsSettings.resetInterval > 0 &&
+			// if no geometries are unique no need to reset model (init is sufficient)
+			if (anyUnique && statisticsSettings.resetInterval > 0 &&
 					nStatisticsSamples % statisticsSettings.resetInterval == 0)
 				reset();
 			init();
