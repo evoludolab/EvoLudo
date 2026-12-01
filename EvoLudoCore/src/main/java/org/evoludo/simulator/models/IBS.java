@@ -1562,6 +1562,8 @@ public abstract class IBS extends Model {
 					for (Module<?> mod : species) {
 						IBSPopulation<?, ?> pop = mod.getIBSPopulation();
 						double[] rewire = CLOParser.parseVector(rewireargs[n++ % rewireargs.length]);
+						if (rewire.length == 0)
+							return false;
 						pop.setRewire(rewire);
 					}
 					return true;
@@ -1596,6 +1598,8 @@ public abstract class IBS extends Model {
 					for (Module<?> mod : species) {
 						IBSPopulation<?, ?> pop = mod.getIBSPopulation();
 						double[] add = CLOParser.parseVector(addargs[n++ % addargs.length]);
+						if (add.length == 0)
+							return false;
 						pop.setAddwire(add);
 					}
 					return true;
