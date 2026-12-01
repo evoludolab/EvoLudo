@@ -1906,8 +1906,29 @@ public abstract class AbstractGeometry {
 	 * @see #similar(AbstractGeometry)
 	 */
 	public boolean updateSize(int populationSize) {
+		return updateSize(populationSize, pRewire, pAddwire);
+	}
+
+	/**
+	 * Update this geometry to the requested population size and probabilities for
+	 * rewiring and adding links if this changes its effective structure.
+	 * <p>
+	 * <strong>Note:</strong> geometries may reject rewiring or adding links. In
+	 * order to not mistake every rejection for a change, the probabilities must be
+	 * set together with the size.
+	 *
+	 * @param populationSize the requested population size
+	 * @param rewire         the requested probability for rewiring links
+	 * @param addwire        the requested probability for adding links
+	 * @return {@code true} if the geometry changed and a reset is required
+	 *
+	 * @see #updateSize(int)
+	 */
+	public boolean updateSize(int populationSize, double rewire, double addwire) {
 		AbstractGeometry previous = cloneConfig();
 		setSize(populationSize);
+		setRewire(rewire);
+		setAddwire(addwire);
 		check();
 		if (!previous.similar(this))
 			return true;

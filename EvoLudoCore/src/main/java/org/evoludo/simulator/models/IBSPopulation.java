@@ -3936,9 +3936,6 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 		interGroup.setGeometry(interaction);
 		compGroup.setGeometry(competition);
 
-		// rewire geometries if requested
-		doReset |= checkGeometryRewire();
-
 		// set names of geometries
 		setGeometryNames();
 
@@ -3952,7 +3949,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 				if (common != nPopulation && module.cloNPopulation.isSet())
 					engine.logWarning("interaction and competition geometries require size " + common + "!");
 				nPopulation = common;
-				doReset |= competition.updateSize(nPopulation);
+				doReset |= updateGeometry(competition, 1);
 			} else {
 				engine.logWarning("interaction and competition geometries '" + interaction.getType().getTitle()
 						+ "' and '" + competition.getType().getTitle()
@@ -3964,7 +3961,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 				doReset = true;
 			}
 		}
-		doReset |= interaction.updateSize(nPopulation);
+		doReset |= updateGeometry(interaction, 0);
 		// population structure may require special population sizes
 		module.setNPopulation(interaction.getSize());
 		nPopulation = interaction.getSize(); // keep local copy in sync
@@ -3978,41 +3975,22 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 		return doReset;
 	}
 
-
 	/**
-	 * Rewire the interaction and competition geometries if requested.
-	 * 
-	 * @return {@code true} if rewiring changed
+	 * Update the size of {@code geometry} as well as its probabilities for rewiring
+	 * and adding links, if requested.
+	 *
+	 * @param geometry the geometry to update
+	 * @param idx      the index of the probabilities, {@code 0} for interaction and
+	 *                 {@code 1} for competition
+	 * @return {@code true} if the geometry changed
+	 *
+	 * @see #pRewire
+	 * @see #pAddwire
 	 */
-	boolean checkGeometryRewire() {
-		boolean doReset = false;
-		// set adding of links to geometries
-		if (pAddwire != null) {
-			double next = pAddwire[0];
-			double prev = interaction.getAddwire();
-			interaction.setAddwire(next);
-			doReset |= (Math.abs(prev - next) > Model.EPS);
-			if (!interaction.isSingle()) {
-				next = pAddwire[1];
-				prev = competition.getAddwire();
-				competition.setAddwire(next);
-				doReset |= (Math.abs(prev - next) > Model.EPS);
-			}
-		}
-		// set rewiring of links in geometries
-		if (pRewire != null) {
-			double next = pRewire[0];
-			double prev = interaction.getRewire();
-			interaction.setRewire(next);
-			doReset |= (Math.abs(prev - next) > Model.EPS);
-			if (!interaction.isSingle()) {
-				next = pRewire[1];
-				prev = competition.getRewire();
-				competition.setRewire(next);
-				doReset |= (Math.abs(prev - next) > Model.EPS);
-			}
-		}
-		return doReset;
+	private boolean updateGeometry(AbstractGeometry geometry, int idx) {
+		return geometry.updateSize(nPopulation,
+				pRewire == null ? geometry.getRewire() : pRewire[idx],
+				pAddwire == null ? geometry.getAddwire() : pAddwire[idx]);
 	}
 
 	/**
