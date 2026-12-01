@@ -69,7 +69,7 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 		isRegular = false;
 		clear();
 		RNGDistribution rng = engine.getRNG();
-		int unit13 = Math.max(5, (int) Math.pow(size * 0.25, 1.0 / 3.0));
+		int unit13 = getUnit();
 		int unit23 = unit13 * unit13;
 		int unit = unit23 * unit13;
 		int nU = unit;
@@ -98,14 +98,42 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 
 	@Override
 	protected boolean checkSettings() {
-		int unit13 = Math.max(5, (int) Math.pow(size / 4.0, 1.0 / 3.0));
+		return enforceSize(requiredSize(getUnit()));
+	}
+
+	/**
+	 * Determine the unit \(n\geq 5\) of the strong amplifier with the size closest
+	 * to the size of this geometry. In particular, the size of a strong amplifier
+	 * maps back to its own unit.
+	 *
+	 * @return the unit \(n\)
+	 */
+	private int getUnit() {
+		int unit13 = 5;
+		int lower = requiredSize(unit13);
+		while (true) {
+			int upper = requiredSize(unit13 + 1);
+			if (upper - size >= size - lower)
+				return unit13;
+			lower = upper;
+			unit13++;
+		}
+	}
+
+	/**
+	 * Calculate the size \(N=n^3+(1+a)n^2\) of the strong amplifier with unit
+	 * \(n\).
+	 *
+	 * @param unit13 the unit \(n\)
+	 * @return the size \(N\)
+	 */
+	private static int requiredSize(int unit13) {
 		int unit23 = unit13 * unit13;
 		int unit = unit23 * unit13;
 		double lnunit = 3.0 * Math.log(unit13);
 		double epsilon = lnunit / unit13;
 		double alpha = 3.0 * lnunit / Math.log(1.0 + epsilon);
-		int required = (int) (unit + (1 + alpha) * unit23 + 0.5);
-		return enforceSize(required);
+		return (int) (unit + (1 + alpha) * unit23 + 0.5);
 	}
 
 	/**
