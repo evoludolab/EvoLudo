@@ -3943,22 +3943,28 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 		setGeometryNames();
 
 		// check geometries
-		// Warning: there is a small chance that the interaction and competition
-		// geometries require different population sizes, which does not make sense
-		// and would most likely result in a never ending initialization loop...
-		doReset |= interaction.updateSize(nPopulation);
+		// Note: interaction and competition geometries may require different population
+		// sizes. Settle on a common size first such that the geometries change at most
+		// once and only if the common size does.
 		if (!interaction.isSingle()) {
-			module.setNPopulation(interaction.getSize());
-			nPopulation = interaction.getSize(); // keep local copy in sync
-			doReset |= competition.updateSize(nPopulation);
-			if (competition.getSize() != nPopulation) {
-				// try checking interaction geometry again
-				doReset |= interaction.updateSize(competition.getSize());
-				if (interaction.getSize() != competition.getSize()) {
-					engine.logError("incompatible interaction and competition geometries!");
-				}
+			int common = interaction.commonSize(competition, nPopulation);
+			if (common > 0) {
+				if (common != nPopulation && module.cloNPopulation.isSet())
+					engine.logWarning("interaction and competition geometries require size " + common + "!");
+				nPopulation = common;
+				doReset |= competition.updateSize(nPopulation);
+			} else {
+				engine.logWarning("interaction and competition geometries '" + interaction.getType().getTitle()
+						+ "' and '" + competition.getType().getTitle()
+						+ "' have no common size - using interaction geometry for competition!");
+				competition = interaction;
+				interaction.setSingle(true);
+				compGroup.setGeometry(competition);
+				setGeometryNames();
+				doReset = true;
 			}
 		}
+		doReset |= interaction.updateSize(nPopulation);
 		// population structure may require special population sizes
 		module.setNPopulation(interaction.getSize());
 		nPopulation = interaction.getSize(); // keep local copy in sync

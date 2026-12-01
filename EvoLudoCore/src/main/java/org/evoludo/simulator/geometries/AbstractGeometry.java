@@ -291,6 +291,13 @@ public abstract class AbstractGeometry {
 	boolean isRegular = false;
 
 	/**
+	 * {@code true} to suppress warnings while probing sizes.
+	 *
+	 * @see #probeSize(int)
+	 */
+	private boolean isProbe = false;
+
+	/**
 	 * {@code true} if rewiring should be applied.
 	 */
 	boolean isRewired = false;
@@ -787,6 +794,8 @@ public abstract class AbstractGeometry {
 	 * @param message the message to log
 	 */
 	protected void warn(String message) {
+		if (isProbe)
+			return;
 		engine.logWarning(getLabel() + message);
 	}
 
@@ -1905,6 +1914,64 @@ public abstract class AbstractGeometry {
 			return true;
 		isValid = previous.isValid;
 		return false;
+	}
+
+	/**
+	 * Determine the size this geometry adopts if {@code populationSize} is
+	 * requested. Neither changes this geometry nor emits warnings.
+	 *
+	 * @param populationSize the requested population size
+	 * @return the resulting size of the geometry
+	 */
+	private int probeSize(int populationSize) {
+		AbstractGeometry probe = cloneConfig();
+		probe.isProbe = true;
+		probe.setSize(populationSize);
+		probe.checkSettings();
+		return probe.size;
+	}
+
+	/**
+	 * Check whether both this and the {@code other} geometry support
+	 * {@code populationSize} without adjustments.
+	 *
+	 * @param other          the other geometry
+	 * @param populationSize the population size
+	 * @return {@code true} if both geometries support the size
+	 */
+	private boolean isCommonSize(AbstractGeometry other, int populationSize) {
+		return probeSize(populationSize) == populationSize && other.probeSize(populationSize) == populationSize;
+	}
+
+	/**
+	 * Find a size that is supported by this and the {@code other} geometry, see
+	 * {@link #probeSize(int)}. Prefers the size that results from adjusting the
+	 * size of one geometry to the other. If those remain incompatible, the closest
+	 * size is returned that lies within a factor of two of {@code populationSize}.
+	 *
+	 * @param other          the other geometry
+	 * @param populationSize the requested population size
+	 * @return the common size or {@code -1} if none was found
+	 */
+	public int commonSize(AbstractGeometry other, int populationSize) {
+		int common = other.probeSize(probeSize(populationSize));
+		if (isCommonSize(other, common))
+			return common;
+		common = probeSize(common);
+		if (isCommonSize(other, common))
+			return common;
+		int min = Math.max(1, populationSize / 2);
+		int max = 2 * populationSize;
+		// no need to search if the size of one geometry is fixed
+		if (probeSize(min) == probeSize(max) || other.probeSize(min) == other.probeSize(max))
+			return -1;
+		for (int d = 1; d <= populationSize; d++) {
+			if (populationSize - d >= min && isCommonSize(other, populationSize - d))
+				return populationSize - d;
+			if (isCommonSize(other, populationSize + d))
+				return populationSize + d;
+		}
+		return -1;
 	}
 
 	/**
