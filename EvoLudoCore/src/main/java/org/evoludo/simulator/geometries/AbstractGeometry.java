@@ -32,7 +32,6 @@ package org.evoludo.simulator.geometries;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 
@@ -2074,10 +2073,16 @@ public abstract class AbstractGeometry {
 		if (isUnique()) {
 			// encode geometry
 			plist.append("<key>Graph</key>\n<dict>\n");
-			// note: in[] and kin[] will be reconstructed on restore
 			for (int n = 0; n < size; n++)
 				plist.append(Plist.encodeKey(Integer.toString(n), out[n], kout[n]));
 			plist.append("</dict>\n");
+			// note: in[] and kin[] can be reconstructed on restore if same as out[], kout[]
+			if (!isInOrder()) {
+				plist.append("<key>Inlinks</key>\n<dict>\n");
+				for (int n = 0; n < size; n++)
+					plist.append(Plist.encodeKey(Integer.toString(n), in[n], kin[n]));
+				plist.append("</dict>\n");
+			}
 		}
 		return plist.toString();
 	}
@@ -2099,25 +2104,82 @@ public abstract class AbstractGeometry {
 			return;
 		// decode geometry
 		Plist graph = (Plist) plist.get("Graph");
+		if (graph == null) {
+			engine.logWarning(getLabel() + "structure missing in state - keeping current one.");
+			return;
+		}
+		decodeLinks(graph, out, kout);
+		Plist inlinks = (Plist) plist.get("Inlinks");
+		if (inlinks == null)
+			reconstructInlinks();
+		else
+			decodeLinks(inlinks, in, kin);
+		features = null;
+	}
+
+	/**
+	 * Decode the links of all nodes.
+	 *
+	 * @param plist  the plist with the array of neighbours for each node
+	 * @param links  the array for storing the neighbours of each node
+	 * @param counts the array for storing the number of neighbours of each node
+	 */
+	private static void decodeLinks(Plist plist, int[][] links, int[] counts) {
+		for (String idxs : plist.keySet()) {
+			int idx = Integer.parseInt(idxs);
+			@SuppressWarnings("unchecked")
+			List<Integer> neighs = (List<Integer>) plist.get(idxs);
+			links[idx] = Plist.list2int(neighs);
+			counts[idx] = links[idx].length;
+		}
+	}
+
+	/**
+	 * Reconstruct the incoming links based on the outgoing links. If every link is
+	 * reciprocated, the order of the incoming links matches the outgoing ones. The
+	 * order matters because random neighbours are drawn based on their position.
+	 *
+	 * @see #isInOrder()
+	 */
+	private void reconstructInlinks() {
 		// every inlink is an outlink elsewhere
 		ArrayList<ArrayList<Integer>> inlinks = new ArrayList<>(size);
 		for (int n = 0; n < size; n++)
 			inlinks.add(new ArrayList<>());
-		for (Iterator<String> i = graph.keySet().iterator(); i.hasNext();) {
-			String idxs = i.next();
-			int idx = Integer.parseInt(idxs);
-			@SuppressWarnings("unchecked")
-			List<Integer> neighs = (List<Integer>) graph.get(idxs);
-			out[idx] = Plist.list2int(neighs);
-			kout[idx] = out[idx].length;
-			// each outlink is someone else's inlink; process links from i to j
-			for (Iterator<Integer> j = neighs.iterator(); j.hasNext();)
-				inlinks.get(j.next()).add(idx);
-		}
-		// outlinks already in place; finish inlinks
+		for (int n = 0; n < size; n++)
+			for (int i = 0; i < kout[n]; i++)
+				inlinks.get(out[n][i]).add(n);
+		boolean reciprocal = true;
 		for (int n = 0; n < size; n++) {
 			in[n] = Plist.list2int(inlinks.get(n));
 			kin[n] = in[n].length;
+			if (reciprocal) {
+				// inlinks are sorted because nodes are processed in sequence
+				int[] sorted = Arrays.copyOf(out[n], kout[n]);
+				Arrays.sort(sorted);
+				reciprocal = Arrays.equals(sorted, in[n]);
+			}
 		}
+		if (!reciprocal)
+			return;
+		for (int n = 0; n < size; n++)
+			in[n] = Arrays.copyOf(out[n], kout[n]);
+	}
+
+	/**
+	 * Check whether incoming and outgoing links of all nodes are the same and in the
+	 * same order.
+	 *
+	 * @return {@code true} if incoming and outgoing links are identical
+	 */
+	private boolean isInOrder() {
+		for (int n = 0; n < size; n++) {
+			if (kin[n] != kout[n])
+				return false;
+			for (int i = 0; i < kin[n]; i++)
+				if (in[n][i] != out[n][i])
+					return false;
+		}
+		return true;
 	}
 }

@@ -5593,7 +5593,8 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 			return false;
 		interaction.decodeGeometry(igeo);
 		if (interaction.isSingle()) {
-			competition = interaction.deriveCompetitionGeometry();
+			// same as in reset()
+			competition = (opponent != this ? interaction.deriveCompetitionGeometry() : interaction);
 			compGroup.setGeometry(competition);
 			return true;
 		}
