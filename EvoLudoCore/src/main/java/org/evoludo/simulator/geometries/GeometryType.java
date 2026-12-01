@@ -495,11 +495,11 @@ public enum GeometryType implements CLOption.Key {
 			case DODEKAHEDRON: // Dodekahedron graph
 			case DESARGUES: // Desargues graph
 			case ICOSAHEDRON: // Icosahedron graph
-				// some suppressors are non-unique
 				// some amplifiers are non-unique
 			case STAR: // star
 			case WHEEL: // wheel - cycle (k=2) with single hub (k=N-1)
 			case SUPER_STAR: // super-star
+			case STRONG_SUPPRESSOR: // strong suppressor
 				return false;
 
 			// hierarchies of random regular graphs or similar would be unique
@@ -512,7 +512,6 @@ public enum GeometryType implements CLOption.Key {
 			case RANDOM_GRAPH: // random graph
 			case RANDOM_GRAPH_DIRECTED: // random graph directed
 			case STRONG_AMPLIFIER: // strong amplifier
-			case STRONG_SUPPRESSOR: // strong suppressor
 			case SCALEFREE_BA: // scale-free network - barabasi & albert
 			case SCALEFREE_KLEMM: // scale-free network - klemm
 			case SCALEFREE: // scale-free network - uncorrelated, from degree distribution
