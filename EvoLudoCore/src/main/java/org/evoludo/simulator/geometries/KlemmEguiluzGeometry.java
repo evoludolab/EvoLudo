@@ -183,7 +183,7 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 			}
 			throw new IllegalStateException("Emergency in Klemm-Eguiluz network creation.");
 		}
-		rewireUndirected(pSmallWorld);
+		rewireUndirected(pSmallWorld, true);
 		isValid = true;
 	}
 

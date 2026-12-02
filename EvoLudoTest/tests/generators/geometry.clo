@@ -68,14 +68,22 @@
 --module Moran --model IBS --geometry D4 --popsize 1024 --timestop 0 --export rgd.k4.plist
 
 # rewired and added links (unique variants of otherwise non-unique geometries)
---module Moran --model IBS --geometry n --rewire 0.2 --popsize 1024 --timestop 0 --export lattice.square.k4.rewire.plist
+# rewiring with fixed degrees
+--module Moran --model IBS --geometry n --rewire 0.2f --popsize 1024 --timestop 0 --export lattice.square.k4.rewire.plist
 --module Moran --model IBS --geometry n --addwire 0.2 --popsize 1024 --timestop 0 --export lattice.square.k4.addwire.plist
---module Moran --model IBS --geometry r4 --rewire 0.2 --popsize 1024 --timestop 0 --export rrg.k4.rewire.plist
---module Moran --model IBS --geometry D4 --rewire 0.2 --addwire 0.2 --popsize 1024 --timestop 0 --export rgd.k4.rewire.addwire.plist
+--module Moran --model IBS --geometry r4 --rewire 0.2f --popsize 1024 --timestop 0 --export rrg.k4.rewire.plist
+--module Moran --model IBS --geometry D4 --rewire 0.2f --addwire 0.2 --popsize 1024 --timestop 0 --export rgd.k4.rewire.addwire.plist
+# rewiring following Watts-Strogatz (default); ring lattice is the original small-world network
+--module Moran --model IBS --geometry l 4 --rewire 0.1 --popsize 1000 --timestop 0 --export lattice.linear.k4.ws.plist
+--module Moran --model IBS --geometry l 2 --rewire 0.2 --popsize 1000 --timestop 0 --export lattice.linear.k2.ws.plist
+--module Moran --model IBS --geometry n --rewire 0.2 --popsize 1024 --timestop 0 --export lattice.square.k4.ws.plist
+--module Moran --model IBS --geometry r4 --rewire 0.2 --popsize 1024 --timestop 0 --export rrg.k4.ws.plist
+--module Moran --model IBS --geometry D4 --rewire 0.2 --popsize 1024 --timestop 0 --export rgd.k4.ws.plist
 
 # dynamics on structures where the order of incoming links matters for sampling
 --module Moran --model IBS --geometry D4 --popsize 1024 --playerupdate thermal 0.1 --init frequency 1,1 --fitness 1,1.1 --timestep 1 --timestop 20 --export rgd.k4.dynamics.plist
---module Moran --model IBS --geometry n --rewire 0.2 --popsize 1024 --playerupdate thermal 0.1 --init frequency 1,1 --fitness 1,1.1 --timestep 1 --timestop 20 --export lattice.square.k4.rewire.dynamics.plist
+--module Moran --model IBS --geometry n --rewire 0.2f --popsize 1024 --playerupdate thermal 0.1 --init frequency 1,1 --fitness 1,1.1 --timestep 1 --timestop 20 --export lattice.square.k4.rewire.dynamics.plist
+--module Moran --model IBS --geometry n --rewire 0.2 --popsize 1024 --playerupdate thermal 0.1 --init frequency 1,1 --fitness 1,1.1 --timestep 1 --timestop 20 --export lattice.square.k4.ws.dynamics.plist
 
 # dynamical network: links are added and removed during the run
 --module NG --model IBS --popsize 100 --timestep 1 --timestop 20 --export dynamic.netgames.plist

@@ -294,7 +294,7 @@ public abstract class AbstractGeometry {
 	 * Warnings collected while updating the geometry, or {@code null} if warnings
 	 * are logged immediately.
 	 *
-	 * @see #updateSize(int, double, double)
+	 * @see #updateSize(int, double, boolean, double)
 	 */
 	private List<String> deferredWarnings = null;
 
@@ -305,7 +305,7 @@ public abstract class AbstractGeometry {
 	 * connectivity is excluded because it is derived from the specification,
 	 * {@link #specs}, and possibly limited by the size.
 	 *
-	 * @see #updateSize(int, double, double)
+	 * @see #updateSize(int, double, boolean, double)
 	 */
 	private String warnedRequest = null;
 
@@ -313,7 +313,7 @@ public abstract class AbstractGeometry {
 	 * The warnings logged for {@link #warnedRequest}. The same warnings for the
 	 * same request are not repeated, e.g. when re-applying the same options.
 	 *
-	 * @see #updateSize(int, double, double)
+	 * @see #updateSize(int, double, boolean, double)
 	 */
 	private List<String> warned = null;
 
@@ -359,8 +359,18 @@ public abstract class AbstractGeometry {
 
 	/**
 	 * Probability for rewiring.
+	 *
+	 * @see #isRewireFixed
 	 */
 	double pRewire = -1.0;
+
+	/**
+	 * {@code true} if rewiring preserves the degrees of all nodes. Otherwise links
+	 * are rewired following Watts and Strogatz (1998), which changes degrees.
+	 *
+	 * @see #rewire()
+	 */
+	boolean isRewireFixed = false;
 
 	/**
 	 * Probability for adding new links.
@@ -686,6 +696,29 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
+	 * Sets whether rewiring preserves the degrees of all nodes.
+	 *
+	 * @param fixed {@code true} to preserve degrees, {@code false} for rewiring
+	 *              following Watts and Strogatz (1998)
+	 *
+	 * @see #rewire()
+	 */
+	public void setRewireFixed(boolean fixed) {
+		isRewireFixed = fixed;
+	}
+
+	/**
+	 * Check whether rewiring preserves the degrees of all nodes.
+	 *
+	 * @return {@code true} if rewiring preserves degrees
+	 *
+	 * @see #rewire()
+	 */
+	public boolean isRewireFixed() {
+		return isRewireFixed;
+	}
+
+	/**
 	 * Sets the probability for adding links to the network.
 	 *
 	 * @param probability link-addition probability
@@ -883,8 +916,10 @@ public abstract class AbstractGeometry {
 				pRewire = 0.0;
 				break;
 			case 2:
-				warn("consider higher connectivity for rewiring (should be >3 instead of "
-						+ Formatter.format(connectivity, 2) + ")");
+				// degree preserving swaps mostly disconnect graphs with connectivity 2
+				if (isRewireFixed)
+					warn("consider higher connectivity for rewiring with fixed degrees (should be >3 instead of "
+							+ Formatter.format(connectivity, 2) + ")");
 				break;
 			default:
 		}
@@ -1047,35 +1082,19 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Check if graph is connected.
+	 * Check if graph is connected, i.e. whether all nodes can be reached from node
+	 * {@code 0} along outgoing links.
+	 *
+	 * <h3>Requirements/notes:</h3>
+	 * The breadth-first search is iterative and requires \(O(N+L)\) time for
+	 * \(N\) nodes and \(L\) links.
 	 *
 	 * @return {@code true} if graph is connected
 	 */
 	public boolean isGraphConnected() {
-		if (out == null || kout == null)
+		if (out == null || kout == null || size <= 1)
 			return true;
-		boolean[] check = new boolean[size];
-		Arrays.fill(check, false);
-		return isGraphConnected(0, check);
-	}
-
-	/**
-	 * Depth-first traversal helper used to determine connectivity.
-	 *
-	 * @param node  node to visit
-	 * @param check bookkeeping array marking visited nodes
-	 * @return {@code true} if all nodes have been visited
-	 */
-	private boolean isGraphConnected(int node, boolean[] check) {
-		check[node] = true;
-		int[] neighs = out[node];
-		int len = kout[node];
-		for (int i = 0; i < len; i++) {
-			int nn = neighs[i];
-			if (!check[nn])
-				isGraphConnected(nn, check);
-		}
-		return ArrayMath.max(check);
+		return countReachable(0, -1) == size;
 	}
 
 	/**
@@ -1100,16 +1119,26 @@ public abstract class AbstractGeometry {
 	 * Add/rewire directed and undirected random links.
 	 *
 	 * <h3>Requirements/notes:</h3>
-	 * None.
+	 * <ol>
+	 * <li>By default links are rewired following Watts and Strogatz (1998): each
+	 * link is rewired with probability {@code pRewire} by keeping one end and
+	 * reconnecting the other to a random node, which changes degrees. For example,
+	 * a ring lattice rewired this way results in the original small-world
+	 * network.</li>
+	 * <li>If {@link #isRewireFixed} is set, rewiring preserves the degrees of all
+	 * nodes instead.</li>
+	 * </ol>
 	 * 
-	 * @see #rewireUndirected(double)
-	 * @see #rewireDirected()
+	 * @see #rewireUndirected(double, boolean)
+	 * @see #rewireDirected(double, boolean)
 	 */
 	public void rewire() {
 
 		if (isUndirected) {
 			if (pRewire > 0.0) {
-				rewireUndirected(pRewire);
+				rewireUndirected(pRewire, isRewireFixed);
+				if (!isRewireFixed)
+					isRegular = false;
 				isRewired = true;
 			}
 			if (pAddwire > 0.0) {
@@ -1120,7 +1149,9 @@ public abstract class AbstractGeometry {
 		} else {
 			// graph is directed
 			if (pRewire > 0.0) {
-				rewireDirected();
+				rewireDirected(pRewire, isRewireFixed);
+				if (!isRewireFixed)
+					isRegular = false;
 				isRewired = true;
 			}
 			if (pAddwire > 0.0) {
@@ -1165,30 +1196,198 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Rewire undirected links.
+	 * Draw a node uniformly at random that is neither {@code node} itself nor
+	 * one of its (outgoing) neighbours.
+	 *
+	 * <h3>Requirements/notes:</h3>
+	 * {@code node} must not be linked to all other nodes.
+	 *
+	 * @param rng  the shared random number generator
+	 * @param node the node
+	 * @return the drawn node
+	 */
+	private int drawNonNeighbor(RNGDistribution rng, int node) {
+		int t;
+		do {
+			t = rng.random0n(size - 1);
+			if (t >= node)
+				t++;
+		} while (isNeighborOf(node, t));
+		return t;
+	}
+
+	/**
+	 * The marks of nodes visited by {@link #countReachable(int, int)}. Nodes
+	 * visited
+	 * in the current search are marked with {@link #reachStamp}, which avoids
+	 * clearing the marks for every search.
+	 */
+	private int[] reachMarks = null;
+
+	/**
+	 * The mark of nodes visited by the current search of
+	 * {@link #countReachable(int, int)}.
+	 */
+	private int reachStamp = 0;
+
+	/**
+	 * The queue of nodes to visit in {@link #countReachable(int, int)}.
+	 */
+	private int[] reachQueue = null;
+
+	/**
+	 * Check whether node {@code to} can be reached from node {@code from} along
+	 * outgoing links. The breadth-first search stops as soon as {@code to} is
+	 * found, which is typically fast if both nodes are close.
+	 * <p>
+	 * After rewiring a single link {@code from->to} of a (strongly) connected
+	 * graph, the graph remains connected if and only if {@code from} can still
+	 * reach {@code to}. For undirected graphs this applies to either end of the
+	 * link.
+	 *
+	 * @param from the node to start from
+	 * @param to   the node to reach
+	 * @return {@code true} if {@code to} is reachable from {@code from}
+	 */
+	private boolean isReachable(int from, int to) {
+		return from == to || countReachable(from, to) < 0;
+	}
+
+	/**
+	 * Breadth-first search along outgoing links starting at node {@code from}.
+	 * The search stops early if node {@code to} is found.
+	 *
+	 * @param from the node to start from
+	 * @param to   the node to look for, or {@code -1} to visit all reachable
+	 *             nodes
+	 * @return {@code -1} if {@code to} was found, otherwise the number of nodes
+	 *         reachable from {@code from}, including {@code from}
+	 */
+	private int countReachable(int from, int to) {
+		if (reachMarks == null || reachMarks.length != size) {
+			reachMarks = new int[size];
+			reachQueue = new int[size];
+			reachStamp = 0;
+		}
+		if (++reachStamp == Integer.MAX_VALUE) {
+			Arrays.fill(reachMarks, 0);
+			reachStamp = 1;
+		}
+		int stamp = reachStamp;
+		int head = 0;
+		int tail = 0;
+		reachQueue[tail++] = from;
+		reachMarks[from] = stamp;
+		while (head < tail) {
+			int node = reachQueue[head++];
+			int[] neighs = out[node];
+			int k = kout[node];
+			for (int i = 0; i < k; i++) {
+				int n = neighs[i];
+				if (n == to)
+					return -1;
+				if (reachMarks[n] != stamp) {
+					reachMarks[n] = stamp;
+					reachQueue[tail++] = n;
+				}
+			}
+		}
+		return tail;
+	}
+
+	/**
+	 * Rewire undirected links. By default, links are rewired following Watts and
+	 * Strogatz (1998), which changes degrees. With {@code fixed} the degrees of all
+	 * nodes are preserved instead.
 	 *
 	 * <h3>Requirements/notes:</h3>
 	 * <ol>
-	 * <li>Requires an undirected graph.
-	 * <li>Rewiring preserves connectivity of all nodes.
-	 * <li>Resulting graph obviously remains undirected.
-	 * <li>The number of rewired links is \(N_\text{rewired}=\min {N_\text{links},
-	 * N_\text{links} \log(1-p_\text{undir})}\), i.e. at most the number undirected
-	 * links in the graph. Thus, the expected fraction of original links rewired at
-	 * most an \(1-1/e\) (or \(~63%\)).
-	 * <li>Any rewiring attempts that disconnect the graph are reverted (but still
-	 * count towards the number of rewired links to prevent deadlocks in graphs with
-	 * low connectivity).
+	 * <li>Requires an undirected graph. The resulting graph remains
+	 * undirected.</li>
+	 * <li>Any rewiring that disconnects the graph is reverted.</li>
+	 * </ol>
+	 * <h3>Watts-Strogatz:</h3>
+	 * <ol>
+	 * <li>Every link is considered once and rewired with probability
+	 * {@code prob}: one end is kept and the other is reconnected to a node drawn
+	 * uniformly at random, see {@link #rewireEdgeAt(int, int, int)}.</li>
+	 * <li>Each link is owned by its end with the lower index, which is the end
+	 * that is kept. For lattices this mostly corresponds to the original
+	 * procedure, where nodes keep their links to, e.g., clockwise neighbours on a
+	 * ring; only links across periodic boundaries are owned by the other
+	 * end.</li>
+	 * <li>Self-connections and double links are avoided. Nodes that are already
+	 * linked to all others are skipped.</li>
+	 * <li>Degrees change, i.e. the resulting graph is heterogeneous, while the
+	 * number of links is preserved.</li>
+	 * <li>Unlike the original procedure, reverting rewiring that disconnects the
+	 * graph keeps it connected.</li>
+	 * </ol>
+	 * <h3>Fixed degrees:</h3>
+	 * <ol>
+	 * <li>Pairs of links swap their ends, see
+	 * {@link #swapEdges(int, int, int, int)}, which preserves the degrees of all
+	 * nodes.</li>
+	 * <li>Links are swapped until a fraction {@code prob} of the original links is
+	 * rewired, i.e. no longer present. Links that are swapped back into their
+	 * original place no longer count as rewired. The fraction is capped at the
+	 * level of a random graph, see {@link #maxRewiredFraction()}, i.e.
+	 * {@code prob=1} results in a random graph with the same degrees.</li>
+	 * <li>Swaps that disconnect the graph are reverted and do not count.</li>
+	 * <li>Rewiring stops with a warning if the fraction {@code prob} cannot be
+	 * reached within a maximum number of attempts, which may happen e.g. in graphs
+	 * with low connectivity, see {@link #maxRewiringAttempts(int)}.</li>
 	 * </ol>
 	 * 
-	 * @param prob the probability of rewiring an undirected link
+	 * @param prob  the probability of rewiring an undirected link
+	 * @param fixed {@code true} to preserve the degrees of all nodes
 	 */
-	protected void rewireUndirected(double prob) {
+	protected void rewireUndirected(double prob, boolean fixed) {
+		// retrieve the shared RNG to ensure reproducibility of results
 		RNGDistribution rng = engine.getRNG();
-		int nLinks = (int) Math
-				.floor(ArrayMath.norm(kout) * 0.5 * Math.min(1.0, -Math.log(1.0 - prob)) + 0.5);
-		long done = 0;
-		while (done < nLinks) {
+		if (!fixed) {
+			// links in the original graph owned by each node
+			int[][] owned = new int[size][];
+			for (int a = 0; a < size; a++) {
+				int[] neighs = out[a];
+				int k = kout[a];
+				int n = 0;
+				for (int i = 0; i < k; i++)
+					if (neighs[i] > a)
+						n++;
+				int[] own = new int[n];
+				n = 0;
+				for (int i = 0; i < k; i++)
+					if (neighs[i] > a)
+						own[n++] = neighs[i];
+				owned[a] = own;
+			}
+			// only the owner rewires a link, hence all owned links still exist when
+			// it is their turn
+			for (int a = 0; a < size; a++) {
+				for (int b : owned[a]) {
+					if (rng.random01() >= prob || kout[a] >= size - 1)
+						continue;
+					int t = drawNonNeighbor(rng, a);
+					rewireEdgeAt(a, t, b);
+					if (!isReachable(b, a))
+						// revert, graph got disconnected
+						rewireEdgeAt(a, b, t);
+				}
+			}
+			return;
+		}
+		int[][] original = copyLinks();
+		int nLinks = ArrayMath.norm(kout) / 2;
+		int target = (int) Math.floor(Math.min(prob, maxRewiredFraction()) * nLinks + 0.5);
+		long maxAttempts = maxRewiringAttempts(nLinks);
+		long attempts = 0;
+		int rewired = 0;
+		while (rewired < target) {
+			if (attempts++ >= maxAttempts) {
+				warnRewiring(rewired, nLinks, prob);
+				break;
+			}
 			int first;
 			int len;
 			do {
@@ -1211,9 +1410,97 @@ public abstract class AbstractGeometry {
 				// revert swap if graph got disconnected: now first-secondneigh and
 				// second-firstneigh are linked
 				swapEdges(first, secondneigh, second, firstneigh);
+				continue;
 			}
-			done += 2;
+			// removed original links count as rewired, restored ones no longer do
+			rewired += isLinked(original, first, firstneigh) + isLinked(original, second, secondneigh)
+					- isLinked(original, first, secondneigh) - isLinked(original, second, firstneigh);
 		}
+	}
+
+	/**
+	 * Copy the links of all nodes. The copies of the outgoing links of each node
+	 * are sorted to permit binary searches, see
+	 * {@link #isLinked(int[][], int, int)}.
+	 *
+	 * @return the sorted outgoing links of all nodes
+	 */
+	private int[][] copyLinks() {
+		int[][] links = new int[size][];
+		for (int a = 0; a < size; a++) {
+			links[a] = Arrays.copyOf(out[a], kout[a]);
+			Arrays.sort(links[a]);
+		}
+		return links;
+	}
+
+	/**
+	 * Check whether the link {@code from -> to} is present in {@code links}.
+	 *
+	 * @param links the sorted outgoing links of all nodes, see {@link #copyLinks()}
+	 * @param from  the source of the link
+	 * @param to    the destination of the link
+	 * @return {@code 1} if the link is present and {@code 0} otherwise
+	 */
+	private static int isLinked(int[][] links, int from, int to) {
+		return Arrays.binarySearch(links[from], to) >= 0 ? 1 : 0;
+	}
+
+	/**
+	 * Get the maximum number of attempts for rewiring with fixed degrees, which
+	 * prevents endless loops if the desired fraction of rewired links cannot be
+	 * reached. In each attempt a random link is rewired. Rewiring all
+	 * {@code nLinks} original links requires on the order of
+	 * {@code nLinks log(nLinks)} attempts (coupon collector), which the maximum
+	 * exceeds by a comfortable margin.
+	 *
+	 * @param nLinks the number of links
+	 * @return the maximum number of attempts
+	 */
+	private static long maxRewiringAttempts(int nLinks) {
+		return (long) (nLinks * (Math.log(nLinks + 1.0) + 10.0)) + 100L;
+	}
+
+	/**
+	 * Get the maximum fraction of rewired links for rewiring with fixed degrees.
+	 * Even in a random graph with the same degrees some of the original links are
+	 * present by chance: the link {@code a -> b} exists with probability
+	 * \(k^\text{out}_a k^\text{in}_b / L\), where \(L\) denotes the number of
+	 * (directed) links. Averaged over all original links this yields the expected
+	 * fraction of original links that are present in a random graph. Rewiring
+	 * cannot reliably exceed the remaining fraction, which is approximately
+	 * \(1-k/N\) for regular graphs with degree \(k\) and \(N\) nodes. The same
+	 * holds for undirected graphs, where each link counts in both directions.
+	 *
+	 * @return the maximum fraction of rewired links
+	 */
+	private double maxRewiredFraction() {
+		double nLinks = 0.0;
+		double present = 0.0;
+		for (int a = 0; a < size; a++) {
+			int ka = kout[a];
+			nLinks += ka;
+			int[] neighs = out[a];
+			for (int i = 0; i < ka; i++)
+				present += (double) ka * kin[neighs[i]];
+		}
+		if (nLinks <= 0.0)
+			return 0.0;
+		return 1.0 - present / (nLinks * nLinks);
+	}
+
+	/**
+	 * Log a warning that rewiring with fixed degrees stopped before the desired
+	 * fraction of links was rewired.
+	 *
+	 * @param rewired the number of rewired links
+	 * @param nLinks  the number of links
+	 * @param prob    the desired fraction of rewired links
+	 */
+	private void warnRewiring(int rewired, int nLinks, double prob) {
+		warn("rewiring with fixed degrees stopped at fraction "
+				+ Formatter.format((double) rewired / nLinks, 3) + " instead of "
+				+ Formatter.format(prob, 3) + ".");
 	}
 
 	/**
@@ -1323,109 +1610,173 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Rewire directed links.
+	 * Rewire directed links. By default, links are rewired following Watts and
+	 * Strogatz (1998), which changes in-degrees. With {@code fixed} the in- and
+	 * out-degrees of all nodes are preserved instead.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h3>Watts-Strogatz:</h3>
+	 * <ol>
+	 * <li>Every link is considered once and rewired with probability
+	 * {@code prob}: the source is kept and the link is redirected to a node drawn
+	 * uniformly at random, see {@link #rewireLinkAt(int, int, int)}.</li>
+	 * <li>Self-connections and double links are avoided. Nodes that are already
+	 * linked to all others are skipped.</li>
+	 * <li>Out-degrees are preserved but in-degrees change.</li>
+	 * <li>Unlike the original procedure, rewiring that breaks strong connectivity
+	 * is reverted, i.e. every node remains reachable from all others along
+	 * directed links if this holds for the original graph.</li>
+	 * </ol>
+	 * <h3>Fixed degrees:</h3>
 	 * <ol>
 	 * <li>Only undirected graphs are guaranteed to remain connected.
 	 * <li>Resulting graph is obviously directed (even if original was undirected).
 	 * <li>Rewiring preserves connectivity of all nodes (both inlinks
 	 * and outlinks).
-	 * <li>The number of rewired links is \(N_\text{rewired}=\min {N_\text{links},
-	 * N_\text{links} \log(1-p_\text{dir})}\), i.e. at most the number directed
-	 * links in the graph. Thus, at most an expected fraction of \(1-1/e\) (or
-	 * \(~63%\)) of original links get rewired.
-	 * <li>The implementation follows the same idea as
-	 * {@link #rewireUndirected(double)}
-	 * but keeps the directionality constraints intact.
+	 * <li>Links are rewired in chains: redirecting a link to node {@code to}
+	 * leaves {@code to} with one inlink too many, hence another inlink of
+	 * {@code to} is redirected next, and so on. Chains end when they return to
+	 * their first node or are closed by redirecting a link to it.
+	 * <li>Links are rewired until a fraction {@code prob} of the original links is
+	 * rewired, i.e. no longer present. Links that return to their original place
+	 * no longer count as rewired. Closing the last chain may change the fraction
+	 * by one link. The fraction is capped at the level of a random graph, see
+	 * {@link #maxRewiredFraction()}, i.e. {@code prob=1} results in a random graph
+	 * with the same degrees.
+	 * <li>Rewiring stops with a warning if the fraction {@code prob} cannot be
+	 * reached within a maximum number of attempts, see
+	 * {@link #maxRewiringAttempts(int)}.
 	 * </ol>
 	 * 
+	 * @param prob  the probability of rewiring a directed link
+	 * @param fixed {@code true} to preserve the in- and out-degrees of all nodes
 	 * @return {@code true} if rewiring succeeded
 	 */
-	public boolean rewireDirected() {
-		// retrieve the shared RNG to ensure reproducibility of structures
+	public boolean rewireDirected(double prob, boolean fixed) {
+		// retrieve the shared RNG to ensure reproducibility of results
 		RNGDistribution rng = engine.getRNG();
-		double avgOut = getFeatures().avgOut;
-
-		// make sure the right fraction of original links is replaced!
-		// rewire at most the number of directed links present in the system
-		// (corresponds to a fraction of 1-1/e (~63%) of links rewired)
-		int nLinks = (int) Math.floor((int) (avgOut * size + 0.5) * Math.min(1.0, -Math.log(1.0 - pRewire)) + 0.5);
-		int done = 0;
+		if (!fixed) {
+			// links in the original graph
+			int[][] original = new int[size][];
+			for (int a = 0; a < size; a++)
+				original[a] = Arrays.copyOf(out[a], kout[a]);
+			// only the source rewires a link, hence all original links still exist when
+			// it is their turn
+			for (int a = 0; a < size; a++) {
+				for (int b : original[a]) {
+					if (rng.random01() >= prob || kout[a] >= size - 1)
+						continue;
+					int t = drawNonNeighbor(rng, a);
+					rewireLinkAt(a, t, b);
+					if (!isReachable(a, b))
+						// revert, b no longer reachable from a: graph got disconnected
+						rewireLinkAt(a, b, t);
+				}
+			}
+			return true;
+		}
+		int[][] original = copyLinks();
+		int nLinks = ArrayMath.norm(kout);
+		int target = (int) Math.floor(Math.min(prob, maxRewiredFraction()) * nLinks + 0.5);
+		long maxAttempts = maxRewiringAttempts(nLinks);
+		long attempts = 0;
+		int rewired = 0;
 		int last = -1;
-		int prev;
-		int from;
+		int from = -1;
 		int to = -1;
-		int len;
-		int neigh;
 		isUndirected = false;
-		do {
-			// draw first node - avoid sources (nodes without inlinks) and fully connected
-			// nodes
+		// rewire chains of links: the first link 'from' -> 'last' is redirected to
+		// 'from' -> 'to'. now 'to' has one inlink too many and 'last' one too few.
+		// next, an inlink of 'to' is redirected and so on until the chain returns
+		// to 'last' or enough links are rewired.
+		while (rewired < target) {
+			if (attempts >= maxAttempts) {
+				warnRewiring(rewired, nLinks, prob);
+				break;
+			}
+			// draw first node - avoid sources (nodes without inlinks) and fully
+			// connected nodes
 			last = drawRewiringStart(rng);
-			len = kin[last];
-			neigh = len == 1 ? 0 : rng.random0n(len);
-			from = in[last][neigh]; // link used to come from here
-			// note that 'from' must have at least one outlink to 'last'.
+			to = last;
+			from = in[last][rng.random0n(kin[last])];
+			attempts++;
 			if (kout[from] == size - 1)
 				continue; // already linked to everybody else
-			// draw random node 'to' that is not a neighbor of 'from' (avoid double
-			// connections)
-			// in addition, 'to' must not be a source
-			to = drawRewiringTarget(rng, from);
 			// 'from' -> 'last' rewired to 'from' -> 'to'
-			rewireLinkAt(from, to, last);
-			done++;
-
-			// rewiring is tricky if there are few highly connected hubs and many nodes with
-			// few (single) connections
-			// the following may still get stuck...
-			while (done < nLinks) {
-				// 'to' just got a new inlink -> len>1
-				len = kin[to];
-				// draw random neighbor of 'to' but exclude newly drawn link
-				neigh = (len - 1) == 1 ? 0 : rng.random0n(len - 1);
-				from = in[to][neigh]; // link used to come from here
-				from = selectRewiringSource(to, len, from);
-				prev = to;
-				// draw random node 'to' that is not a neighbor of 'from' (avoid double
-				// connections)
-				// in addition, 'to' must not be a source
+			to = drawRewiringTarget(rng, from);
+			rewired += rewireLinkCounted(original, from, to, last);
+			while (to != last && rewired < target && attempts < maxAttempts) {
+				int prev = to;
+				from = drawChainSource(rng, prev, from);
 				to = drawRewiringTarget(rng, from);
 				// 'from' -> 'prev' rewired to 'from' -> 'to'
-				rewireLinkAt(from, to, prev);
-				done++;
-				if (to == last)
-					break;
+				rewired += rewireLinkCounted(original, from, to, prev);
+				attempts++;
 			}
-		} while (nLinks - done > 1); // this accounts for the last link(s)
-
-		// if 'from' happens to be the origin we are done
+		}
+		// chain closed (or never opened), degrees preserved
 		if (to == last)
 			return true;
 
-		// draw last link from origin to next, if they are already neighbors,
-		// then rewire additional links to preserve connectivity
-		while (isNeighborOf(last, to)) {
-			// 'to' just got a new inlink -> len>1
-			len = kin[to];
-			// draw random neighbor of 'to' but exclude newly drawn link
-			neigh = (len - 1) == 1 ? 0 : rng.random0n(len - 1);
-			from = in[to][neigh]; // link used to come from here
-			from = selectRewiringSource(to, len, from);
-			prev = to;
-			// draw random node 'to' that is not a neighbor of 'from' (avoid double
-			// connections)
-			// in addition, 'to' must not be a source
+		// 'to' has one inlink too many and 'last' one too few: redirect an inlink
+		// 'src' -> 'to' to 'src' -> 'last'. if no suitable 'src' exists, extend the
+		// chain until one does (or the chain returns to 'last')
+		int src;
+		while ((src = drawClosingSource(rng, to, last)) < 0) {
+			int prev = to;
+			from = drawChainSource(rng, prev, from);
 			to = drawRewiringTarget(rng, from);
 			rewireLinkAt(from, to, prev);
+			if (to == last)
+				return true;
 		}
-		// 'to' just got a new inlink -> len>1
-		len = kin[to];
-		// draw random neighbor of 'to' but exclude last drawn link
-		neigh = (len - 1) == 1 ? 0 : rng.random0n(len - 1);
-		rewireLinkAt(to, last, in[to][neigh]);
+		rewireLinkAt(src, last, to);
 		return true;
+	}
+
+	/**
+	 * Rewire the directed link {@code from -> prev} to {@code from -> to} and
+	 * return the change in the number of rewired links, i.e. links of the
+	 * original graph, {@code original}, that are no longer present.
+	 *
+	 * @param original the sorted links of the original graph, see
+	 *                 {@link #copyLinks()}
+	 * @param from     the source of the link
+	 * @param to       the new destination of the link
+	 * @param prev     the old destination of the link
+	 * @return the change in the number of rewired links ({@code -1}, {@code 0}
+	 *         or {@code 1})
+	 */
+	private int rewireLinkCounted(int[][] original, int from, int to, int prev) {
+		rewireLinkAt(from, to, prev);
+		return isLinked(original, from, prev) - isLinked(original, from, to);
+	}
+
+	/**
+	 * Draw the source of the link that closes a chain of directed rewirings,
+	 * where node {@code to} has one inlink too many and node {@code last} one too
+	 * few. The source is drawn uniformly at random among the nodes that link to
+	 * {@code to} and can be redirected to {@code last}, i.e. excluding
+	 * {@code last} itself (no self-connections) and nodes that already link to
+	 * {@code last} (no double links).
+	 *
+	 * @param rng  the shared random number generator
+	 * @param to   the node with an excess inlink
+	 * @param last the node missing an inlink
+	 * @return the source node or {@code -1} if no suitable node exists
+	 */
+	private int drawClosingSource(RNGDistribution rng, int to, int last) {
+		int selected = -1;
+		int seen = 0;
+		int[] sources = in[to];
+		for (int n = 0; n < kin[to]; n++) {
+			int candidate = sources[n];
+			if (candidate == last || isNeighborOf(candidate, last))
+				continue;
+			seen++;
+			if (rng.random0n(seen) == 0)
+				selected = candidate;
+		}
+		return selected;
 	}
 
 	/**
@@ -1497,24 +1848,35 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Resolve the predecessor used for the next rewiring step.
+	 * Draw the source of the next link in a chain of directed rewirings. Node
+	 * {@code to} just received the new link from {@code newest} and the source is
+	 * drawn uniformly at random among its other inlinks, excluding nodes that are
+	 * already linked to all others. Only if no such inlink exists is
+	 * {@code newest} returned.
 	 *
-	 * @param to   the current node being rewired through
-	 * @param len  the number of valid in-neighbours of {@code to}
-	 * @param from the initially selected predecessor of {@code to}
-	 * @return a predecessor that still has room for one more outgoing link
+	 * @param rng    the shared random number generator
+	 * @param to     the node with an excess inlink
+	 * @param newest the source of the link that {@code to} just received
+	 * @return the source of the link to rewire next
+	 * @throws IllegalStateException if all sources are linked to all others
 	 */
-	private int selectRewiringSource(int to, int len, int from) {
-		if (kout[from] < size - 1)
-			return from;
-		for (int n = 0; n < len - 1; n++) {
-			int candidate = in[to][n];
-			if (kout[candidate] < size - 1)
-				return candidate;
+	private int drawChainSource(RNGDistribution rng, int to, int newest) {
+		int selected = -1;
+		int seen = 0;
+		int[] sources = in[to];
+		for (int n = 0; n < kin[to]; n++) {
+			int candidate = sources[n];
+			if (candidate == newest || kout[candidate] >= size - 1)
+				continue;
+			seen++;
+			if (rng.random0n(seen) == 0)
+				selected = candidate;
 		}
-		if (kout[in[to][len - 1]] == size - 1)
-			throw new IllegalStateException("Rewiring troubles - giving up...");
-		return in[to][len - 1];
+		if (selected >= 0)
+			return selected;
+		if (kout[newest] < size - 1)
+			return newest;
+		throw new IllegalStateException("Rewiring troubles - giving up...");
 	}
 
 	/**
@@ -2050,6 +2412,7 @@ public abstract class AbstractGeometry {
 		clone.features = features == null ? null : new GeometryFeatures(features);
 		clone.connectivity = connectivity;
 		clone.pRewire = pRewire;
+		clone.isRewireFixed = isRewireFixed;
 		clone.pAddwire = pAddwire;
 		clone.isUndirected = isUndirected;
 		clone.isRewired = isRewired;
@@ -2063,13 +2426,13 @@ public abstract class AbstractGeometry {
 
 	/**
 	 * Update this geometry to the requested size if this changes its effective
-	 * structure, see {@link #updateSize(int, double, double)}.
+	 * structure, see {@link #updateSize(int, double, boolean, double)}.
 	 *
 	 * @param request the requested size
 	 * @return {@code true} if the geometry changed and a reset is required
 	 */
 	public boolean updateSize(int request) {
-		return updateSize(request, pRewire, pAddwire);
+		return updateSize(request, pRewire, isRewireFixed, pAddwire);
 	}
 
 	/**
@@ -2094,17 +2457,20 @@ public abstract class AbstractGeometry {
 	 *
 	 * @param request the requested size
 	 * @param rewire  the requested probability for rewiring links
+	 * @param fixed   {@code true} if rewiring preserves degrees
 	 * @param addwire the requested probability for adding links
 	 * @return {@code true} if the geometry changed and a reset is required
 	 *
 	 * @see #similar(AbstractGeometry)
 	 */
-	public boolean updateSize(int request, double rewire, double addwire) {
+	public boolean updateSize(int request, double rewire, boolean fixed, double addwire) {
 		AbstractGeometry previous = cloneConfig();
 		setSize(request);
 		setRewire(rewire);
+		setRewireFixed(fixed);
 		setAddwire(addwire);
-		String requested = getCLOArg() + "|" + pRewire + "|" + pAddwire + "|" + isInterspecies;
+		String requested = getCLOArg() + "|" + pRewire + "|" + isRewireFixed + "|" + pAddwire + "|"
+				+ isInterspecies;
 		deferredWarnings = new ArrayList<>();
 		try {
 			check();
@@ -2175,7 +2541,7 @@ public abstract class AbstractGeometry {
 	@Override
 	public final int hashCode() {
 		int result = Objects.hash(specs, type, size, isUndirected, isRegular, isRewired,
-				isInterspecies, isSingle, connectivity, pRewire, pAddwire);
+				isInterspecies, isSingle, connectivity, pRewire, isRewireFixed, pAddwire);
 		result = 31 * result + hashParameters();
 		result = 31 * result + Objects.hash(engine, name, isValid, features);
 		result = 31 * result + Arrays.hashCode(kin);
@@ -2225,6 +2591,7 @@ public abstract class AbstractGeometry {
 				&& isSingle == other.isSingle
 				&& Double.doubleToLongBits(connectivity) == Double.doubleToLongBits(other.connectivity)
 				&& Double.doubleToLongBits(pRewire) == Double.doubleToLongBits(other.pRewire)
+				&& isRewireFixed == other.isRewireFixed
 				&& Double.doubleToLongBits(pAddwire) == Double.doubleToLongBits(other.pAddwire)
 				&& Objects.equals(specs, other.specs) && type == other.type
 				&& equalParameters(other);

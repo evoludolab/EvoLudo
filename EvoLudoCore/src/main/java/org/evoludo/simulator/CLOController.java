@@ -223,7 +223,7 @@ public class CLOController {
 	 * Replacement command line option for serious parsing failures to display help
 	 * screen.
 	 */
-	public final String[] helpCLO = new String[] { cloHelp.getName() };
+	public final String[] helpCLO = { cloHelp.getName() };
 
 	/**
 	 * Create a controller bound to the supplied engine.

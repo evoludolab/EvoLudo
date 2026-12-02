@@ -1542,13 +1542,18 @@ public abstract class IBS extends Model {
 			});
 
 	/**
-	 * Command line option to set the fraction of links to rewire. If graph is
-	 * undirected it is preserved and if graph is directed, rewiring is done for
-	 * directed links (where undirected links count as two directed links), which
-	 * potentially breaks undirected ones.
+	 * Command line option to set the fraction of links to rewire. By default,
+	 * links are rewired following Watts and Strogatz (1998), which changes the
+	 * degrees of nodes. For example, {@code --geometry l 4 --rewire 0.1} results in
+	 * the original small-world network. A trailing {@value #REWIRE_FIXED} preserves
+	 * the degrees of all nodes instead. Undirected graphs remain undirected and
+	 * directed graphs remain directed.
+	 *
+	 * @see AbstractGeometry#rewire()
 	 */
 	public final CLOption cloGeometryRewire = new CLOption("rewire", "0", CLOCategory.Model,
-			"--rewire <i[,c]>  rewire fraction of links (interaction/competition)",
+			"--rewire <i[f][,c[f]]>  rewire fraction of links (interaction/competition)\n"
+					+ "                following Watts-Strogatz; f: fixed degrees",
 			new CLODelegate() {
 
 				/**
@@ -1559,21 +1564,26 @@ public abstract class IBS extends Model {
 				 * by {@value CLOParser#VECTOR_DELIMITER}. {@code arg} can be a single
 				 * value or an array of values with the separator
 				 * {@value CLOParser#SPECIES_DELIMITER}. The parser cycles through {@code arg}
-				 * until all populations/species have the rewiring set. The fractions are
-				 * applied only if all are valid.
+				 * until all populations/species have the rewiring set. A trailing
+				 * {@value #REWIRE_FIXED} after a fraction preserves the degrees of all nodes
+				 * when rewiring the respective graph. The fractions are applied only if all
+				 * are valid.
 				 * 
 				 * @param arg the (array of) rewiring fraction(s)
 				 * 
-				 * @see #parseWiring(String)
+				 * @see #parseWiring(String, boolean[][])
 				 */
 				@Override
 				public boolean parse(String arg) {
-					double[][] rewire = parseWiring(arg);
+					boolean[][] fixed = new boolean[species.size()][];
+					double[][] rewire = parseWiring(arg, fixed);
 					if (rewire == null)
 						return false;
 					int n = 0;
-					for (Module<?> mod : species)
-						mod.getIBSPopulation().setRewire(rewire[n++]);
+					for (Module<?> mod : species) {
+						mod.getIBSPopulation().setRewire(rewire[n], fixed[n]);
+						n++;
+					}
 					return true;
 				}
 			});
@@ -1600,11 +1610,11 @@ public abstract class IBS extends Model {
 				 * 
 				 * @param arg the (array of) fraction(s) of links to add
 				 * 
-				 * @see #parseWiring(String)
+				 * @see #parseWiring(String, boolean[][])
 				 */
 				@Override
 				public boolean parse(String arg) {
-					double[][] add = parseWiring(arg);
+					double[][] add = parseWiring(arg, null);
 					if (add == null)
 						return false;
 					int n = 0;
@@ -1615,29 +1625,57 @@ public abstract class IBS extends Model {
 			});
 
 	/**
+	 * The suffix of rewiring fractions to preserve the degrees of all nodes, see
+	 * {@link #cloGeometryRewire}.
+	 */
+	public static final String REWIRE_FIXED = "f";
+
+	/**
 	 * Parse the fractions of links to rewire or add for all species, see
 	 * {@link #cloGeometryRewire} and {@link #cloGeometryAddwire}. The species
 	 * entries in {@code arg} are separated by {@value CLOParser#SPECIES_DELIMITER}
 	 * and the parser cycles through them until all species are set. Each entry is
 	 * either a single value for both the interaction and competition graphs or two
-	 * values separated by {@value CLOParser#VECTOR_DELIMITER}.
+	 * values separated by {@value CLOParser#VECTOR_DELIMITER}. If {@code fixed} is
+	 * not {@code null}, each value may carry the suffix {@value #REWIRE_FIXED},
+	 * which is recorded in {@code fixed}; otherwise suffixes are invalid.
 	 * <p>
 	 * All entries are parsed before any is applied, which ensures that an invalid
 	 * entry for one species does not leave the other species with new values.
 	 *
-	 * @param arg the (array of) fraction(s)
+	 * @param arg   the (array of) fraction(s)
+	 * @param fixed the array to store the suffix flags for each species, or
+	 *              {@code null} if suffixes are not permitted
 	 * @return the fractions for each species or {@code null} if any entry is
 	 *         empty or invalid
 	 */
-	private double[][] parseWiring(String arg) {
+	private double[][] parseWiring(String arg, boolean[][] fixed) {
 		String[] args = arg.split(CLOParser.SPECIES_DELIMITER);
 		int nSpec = species.size();
 		double[][] wiring = new double[nSpec][];
 		for (int n = 0; n < nSpec; n++) {
-			double[] fractions = CLOParser.parseVector(args[n % args.length]);
-			if (fractions.length == 0)
-				return null;
+			String[] values = args[n % args.length].split(CLOParser.VECTOR_DELIMITER);
+			double[] fractions = new double[values.length];
+			boolean[] flags = new boolean[values.length];
+			for (int i = 0; i < values.length; i++) {
+				String value = values[i].trim();
+				if (fixed != null && value.endsWith(REWIRE_FIXED)) {
+					flags[i] = true;
+					value = value.substring(0, value.length() - REWIRE_FIXED.length()).trim();
+				}
+				// note: Double.parseDouble accepts type suffixes such as 'f' or 'd' in Java
+				// (but not in GWT), require a number instead
+				if (value.isEmpty() || !(Character.isDigit(value.charAt(value.length() - 1))
+						|| value.endsWith(".")))
+					return null;
+				double[] fraction = CLOParser.parseVector(value);
+				if (fraction.length != 1)
+					return null;
+				fractions[i] = fraction[0];
+			}
 			wiring[n] = fractions;
+			if (fixed != null)
+				fixed[n] = flags;
 		}
 		return wiring;
 	}

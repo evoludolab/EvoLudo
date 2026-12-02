@@ -163,8 +163,10 @@ public class LinearGeometry extends AbstractLattice {
 		// interspecies geometries add a self-loop on top of the spatial neighbours,
 		// unless spatial==1 already means "self only" (see #init())
 		connectivity = (interspecies && k > 1.0 + RNGDistribution.EPS) ? k + 1 : k;
-		if (pRewire > 0.0 && connectivity < 2.0 + 1.0 / size) {
-			warn("cannot rewire links for '" + type + "' - ignored!");
+		// degree preserving swaps disconnect rings with connectivity 2, while
+		// rewiring following Watts-Strogatz keeps them connected
+		if (pRewire > 0.0 && isRewireFixed && connectivity < 2.0 + 1.0 / size) {
+			warn("cannot rewire links with fixed degrees for '" + type + "' - ignored!");
 			pRewire = 0.0;
 		}
 		return doReset;
