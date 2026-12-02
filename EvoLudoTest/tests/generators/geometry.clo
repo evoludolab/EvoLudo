@@ -57,11 +57,11 @@
 --module Moran --model IBS --geometry F2 --popsize 1024 --timestop 0 --export sf.ke2.plist
 --module Moran --model IBS --geometry F2,0.5 --popsize 1024 --timestop 0 --export sf.ke2-5.plist
 --module Moran --model IBS --geometry F7,0.05 --popsize 1024 --timestop 0 --export sf.ke7-05.plist
-# has some issues during generation but result is reproducible
---module Moran --model IBS --geometry p4,-1 --popsize 1024 --timestop 0 --export sf.k4-1.plist
-# fails to generate network - keeps trying and failing; exclude for now
-#--module Moran --model IBS --geometry p7,-2 --popsize 1024 --timestop 0 --export sf.k7-2.plist
-#--module Moran --model IBS --geometry p11,-3 --popsize 1024 --timestop 0 --export sf.k11-3.plist
+# power-law degree distributions p<e[,k]>: exponent e, minimum degree k (default 1)
+--module Moran --model IBS --geometry p-2 --popsize 1024 --timestop 0 --export sf.e2.k1.plist
+--module Moran --model IBS --geometry p-2,2 --popsize 1024 --timestop 0 --export sf.e2.k2.plist
+--module Moran --model IBS --geometry p-2.5,2 --popsize 1024 --timestop 0 --export sf.e25.k2.plist
+--module Moran --model IBS --geometry p-3,4 --popsize 1024 --timestop 0 --export sf.e3.k4.plist
 
 
 # directed random graphs (incoming links in canonical, ascending order)

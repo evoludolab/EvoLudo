@@ -320,14 +320,14 @@ public enum GeometryType implements CLOption.Key {
 			"D<d> directed random graph, d degree [2]"),
 
 	/**
-	 * Scale-free network. {@code p<n[,e]>} scale-free network with average degree
-	 * {@code n} and degree distribution following a power law with exponent
-	 * {@code e <= 0}.
-	 * 
-	 * @see ScalefreeGeometry#init()
+	 * Scale-free network. {@code p<e[,k]>} scale-free network with degree
+	 * distribution following a power law with exponent {@code e <= 0} and minimum
+	 * degree {@code k}.
+	 *
+	 * @see ScalefreeGeometry
 	 */
-	SCALEFREE("p", "scale-free graph", "p<n[,e]> scale-free graph\n" +
-			"                avg. degree n [2], exponent e<=0 [-2]"),
+	SCALEFREE("p", "scale-free graph", "p<e[,k]> scale-free graph, power law\n" +
+			"                exponent e<=0 [-2], min. degree k [1]"),
 
 	/**
 	 * Scale-free network. {@code f<d>} scale-free network with degree {@code d}.
@@ -497,7 +497,7 @@ public enum GeometryType implements CLOption.Key {
 			case DODEKAHEDRON: // Dodekahedron graph
 			case DESARGUES: // Desargues graph
 			case ICOSAHEDRON: // Icosahedron graph
-				// some amplifiers are non-unique
+				// amplifiers and suppressors without random elements
 			case STAR: // star
 			case WHEEL: // wheel - cycle (k=2) with single hub (k=N-1)
 			case SUPER_STAR: // super-star
@@ -516,7 +516,7 @@ public enum GeometryType implements CLOption.Key {
 			case STRONG_AMPLIFIER: // strong amplifier
 			case SCALEFREE_BA: // scale-free network - barabasi & albert
 			case SCALEFREE_KLEMM: // scale-free network - klemm
-			case SCALEFREE: // scale-free network - uncorrelated, from degree distribution
+			case SCALEFREE: // scale-free network - from power-law degree distribution
 				// for unknown graphs simply assume is unique
 			default:
 				return true;
