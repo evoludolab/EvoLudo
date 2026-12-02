@@ -495,9 +495,9 @@ public class EvoLudoLab extends JFrame
 		int parsingIssues = engine.parseCLO();
 		Module<?> module = engine.getModule();
 		setTitle(module.getTitle());
-		// reset is required if module and/or model changed
-		if (module != oldModule || engine.getModel() != oldModel) {
-			engine.modelReset();
+		// reset is required if module and/or model changed or to restore a state
+		if (module != oldModule || engine.getModel() != oldModel || engine.cloController.isRestorePending()) {
+			engine.modelResetOrRestore();
 		} else {
 			if (engine.paramsDidChange()) {
 				// show version information in status line (set level to replace info messages
@@ -977,8 +977,10 @@ public class EvoLudoLab extends JFrame
 	 * <li>option {@code --gui} launches the legacy java GUI.
 	 * <li>options {@code --data} or {@code --export} launch a generic simulation
 	 * for the module specified by {@code --module}.
-	 * <li>exits if none of {@code --gui}, {@code --data}, or {@code --export} are
-	 * provided.
+	 * <li>option {@code --restore} restores a saved state and resumes its
+	 * simulation, see {@link EvoLudoJRE#cloRestore}.
+	 * <li>exits if none of {@code --gui}, {@code --data}, {@code --export}, or
+	 * {@code --restore} are provided.
 	 * </ol>
 	 * In all cases the command line options are used to configure and initialize
 	 * the desired simulation.
@@ -998,7 +1000,8 @@ public class EvoLudoLab extends JFrame
 				javax.swing.SwingUtilities.invokeLater(() -> new EvoLudoLab(engine).exec());
 				return;
 			}
-			if (arg.startsWith("data") || arg.startsWith("export"))
+			// with --restore the stored options may provide --data or --export
+			if (arg.startsWith("data") || arg.startsWith("export") || arg.startsWith("restore"))
 				simOk = true;
 		}
 		if (!simOk)

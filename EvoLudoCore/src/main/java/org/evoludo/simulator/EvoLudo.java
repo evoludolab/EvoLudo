@@ -337,8 +337,24 @@ public abstract class EvoLudo
 
 	/**
 	 * Controller for command line option parsing.
+	 *
+	 * @see #createCLOController()
 	 */
-	protected final CLOController cloController = new CLOController(this);
+	protected final CLOController cloController = createCLOController();
+
+	/**
+	 * Create the controller for command line option parsing. Implementations may
+	 * return platform specific controllers, e.g. to handle restoring states or to
+	 * discard unsupported options.
+	 * <p>
+	 * <strong>Note:</strong> this is called while the engine is under
+	 * construction. Implementations must not access fields of the engine.
+	 *
+	 * @return the controller for command line option parsing
+	 */
+	protected CLOController createCLOController() {
+		return new CLOController(this);
+	}
 
 	/**
 	 * Command-line option controlling the RNG seed.
@@ -1219,30 +1235,6 @@ public abstract class EvoLudo
 	}
 
 	/**
-	 * Pre-process array of command line arguments. Some arguments need priority
-	 * treatment. Examples include the options <code>--module</code>,
-	 * <code>--verbose</code> or <code>--restore</code>.
-	 * <dl>
-	 * <dt>{@code --module}</dt>
-	 * <dd>load module and remove option</dd>
-	 * <dt>{@code --verbose}</dt>
-	 * <dd>set verbosity level effective immediately. This ensures that issues when
-	 * parsing the remaining command line options are already properly reported</dd>
-	 * </dl>
-	 *
-	 * @param cloarray array of command line arguments
-	 * @return pre-processed array of command line options
-	 * 
-	 * @see org.evoludo.simulator.EvoLudoJRE#preprocessCLO(String[])
-	 *      EvoLudoJRE#preprocessCLO(String[])
-	 * @see org.evoludo.simulator.EvoLudoGWT#preprocessCLO(String[])
-	 *      EvoLudoGWT#preprocessCLO(String[])
-	 */
-	protected String[] preprocessCLO(String[] cloarray) {
-		return cloController.preprocessCLO(cloarray);
-	}
-
-	/**
 	 * Parse command line options.
 	 *
 	 * @return the number of issues that have occurred durin parsing
@@ -1259,7 +1251,7 @@ public abstract class EvoLudo
 	 * @param cloarray string array of command line arguments
 	 * @return the number of issues that have occurred durin parsing
 	 * 
-	 * @see #preprocessCLO(String[])
+	 * @see CLOController#preprocessCLO(String[])
 	 * @see CLOParser#parseCLO(String[])
 	 */
 	protected int parseCLO(String[] cloarray) {

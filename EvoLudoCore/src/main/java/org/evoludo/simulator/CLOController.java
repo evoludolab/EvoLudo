@@ -236,6 +236,17 @@ public class CLOController {
 	}
 
 	/**
+	 * Check whether a saved state is waiting to be restored after the next reset.
+	 * Restoring states from the command line is platform specific and not
+	 * supported by default.
+	 *
+	 * @return {@code true} if a restore is pending
+	 */
+	public boolean isRestorePending() {
+		return false;
+	}
+
+	/**
 	 * Return the underlying parser used to register CLOs.
 	 * 
 	 * @return the underlying parser used to register CLOs
@@ -361,7 +372,16 @@ public class CLOController {
 
 	/**
 	 * Apply preprocessing to the command-line arguments (module/model resolution,
-	 * helper options).
+	 * helper options). Some arguments need priority treatment:
+	 * <dl>
+	 * <dt>{@code --module}</dt>
+	 * <dd>load module and remove option</dd>
+	 * <dt>{@code --verbose}</dt>
+	 * <dd>set verbosity level effective immediately. This ensures that issues when
+	 * parsing the remaining command line options are already properly reported</dd>
+	 * </dl>
+	 * Platform specific controllers may override this to handle additional
+	 * options, see {@link EvoLudo#createCLOController()}.
 	 * 
 	 * @param cloarray raw arguments
 	 * @return processed arguments ready for parsing

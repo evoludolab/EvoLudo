@@ -1842,7 +1842,13 @@ public abstract class Model implements CLOProvider {
 
 	/**
 	 * Command line option to set the number of generations after which to stop the
-	 * model calculations. Model execution can be resumed afterwards.
+	 * model calculations. Model execution can be resumed afterwards. In
+	 * particular, stop times that have already passed, e.g. in restored states,
+	 * are ignored, see {@link #getNextHalt()}.
+	 * <p>
+	 * <strong>Note:</strong> eventually {@code --timestop} should accept an array
+	 * of stopping times, e.g. to halt (and export or take snapshots) repeatedly
+	 * during a single run.
 	 */
 	public final CLOption cloTimeStop = new CLOption("timestop", "never", CLOCategory.Model,
 			"--timestop <h>   halt execution after <h> generations", new CLODelegate() {

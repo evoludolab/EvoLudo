@@ -424,7 +424,9 @@ class RunController {
 		engine.activeModel.init();
 		engine.activeModel.update();
 		resetCPUSample();
-		engine.modelRelax(quiet);
+		// relaxation is pointless if the state is about to be restored
+		if (!engine.cloController.isRestorePending())
+			engine.modelRelax(quiet);
 		if (!quiet) {
 			engine.activeModel.resetStatisticsSample();
 			engine.fireModelReset();

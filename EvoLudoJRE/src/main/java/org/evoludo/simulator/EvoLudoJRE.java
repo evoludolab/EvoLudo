@@ -414,8 +414,10 @@ public class EvoLudoJRE extends EvoLudo implements Runnable {
 		if (parseCLO() > 0)
 			fatal("All warnings in the option string must first be resolved.\n"
 					+ "Try --help for more information.");
-		// reset model to check and apply all parameters
-		modelReset();
+		// reset model to check and apply all parameters (and restore state, if
+		// requested)
+		if (!modelResetOrRestore())
+			fatal("failed to restore state.");
 		// register hook to dump state when receiving SIGINT
 		registerHook();
 		// run simulation
@@ -462,8 +464,10 @@ public class EvoLudoJRE extends EvoLudo implements Runnable {
 		if (cloExport.isSet()) {
 			// export option provided: run model and dump state.
 			setDelay(1);
-			// reset model to check and apply all parameters
-			modelReset();
+			// reset model to check and apply all parameters (and restore state, if
+			// requested)
+			if (!modelResetOrRestore())
+				fatal("failed to restore state.");
 			// register hook to dump state when receiving SIGINT
 			registerHook();
 			simulationRunning = (Math.abs(activeModel.getTimeStop()) > Model.EPS);
@@ -494,14 +498,23 @@ public class EvoLudoJRE extends EvoLudo implements Runnable {
 		// request mode based on data types (only one mode allowed and ensured by option
 		// parser)
 		Mode mode = (isDynamicsDataType(dataTypes.get(0)) ? Mode.DYNAMICS : Mode.STATISTICS_SAMPLE);
+		if (mode == Mode.STATISTICS_SAMPLE && cloController.isRestorePending()) {
+			// each statistics sample starts from scratch, which discards the restored
+			// state; does not return control
+			fatal("--" + cloData.getName() + " '" + dataTypes.get(0).getKey() + "' cannot be combined with --"
+					+ cloRestore.getName() + ".\n"
+					+ "Try --help for more information.");
+		}
 		if (!model.requestMode(mode)) {
 			// mode not supported; does not return control
-			fatal("Data '" + dataTypes.get(0).getKey() + "' requires mode " + mode
+			fatal("--" + cloData.getName() + " '" + dataTypes.get(0).getKey() + "' requires mode " + mode
 					+ ", which is not supported by the current settings.\n"
 					+ "Try --help for more information.");
 		}
-		// reset model to check and apply all parameters
-		modelReset();
+		// reset model to check and apply all parameters (and restore state, if
+		// requested)
+		if (!modelResetOrRestore())
+			fatal("failed to restore state.");
 		// register hook to dump state when receiving SIGINT
 		registerHook();
 		// allocate storage and initialize helper variables
@@ -588,6 +601,10 @@ public class EvoLudoJRE extends EvoLudo implements Runnable {
 
 			case DYNAMICS:
 				boolean cont = true;
+				// stop times reached before, e.g. by a restored state, are ignored such that
+				// execution resumes, just as in the GUI, see Model#getNextHalt()
+				double timeStop = model.getTimeStop();
+				boolean stopAhead = timeStop > model.getUpdates();
 				while (true) {
 					String time = Formatter.format(model.getUpdates(), dataDigits);
 					// report dynamical data
@@ -671,8 +688,7 @@ public class EvoLudoJRE extends EvoLudo implements Runnable {
 								output.println("# dynamics output for " + data.getKey() + " not supported!");
 						}
 					}
-					double timeStop = model.getTimeStop();
-					if (!cont || (timeStop > 0.0 && model.getUpdates() > timeStop))
+					if (!cont || (stopAhead && timeStop > 0.0 && model.getUpdates() > timeStop))
 						break;
 					cont = modelNext();
 				}
@@ -1154,6 +1170,9 @@ public class EvoLudoJRE extends EvoLudo implements Runnable {
 				"! New Record" + "\n# " + activeModule.getTitle() + "\n# " + getVersion() + "\n# today:                "
 						+ LocalDateTime.now(ZoneId.systemDefault()));
 		output.println("# arguments:            " + cloController.getParserCLO());
+		String restored = ((CLOControllerJRE) cloController).getRestoredName();
+		if (restored != null)
+			output.println("# restored from:        " + restored);
 		output.println("# data:");
 		output.flush();
 	}
@@ -1182,73 +1201,41 @@ public class EvoLudoJRE extends EvoLudo implements Runnable {
 	}
 
 	/**
-	 * The name of the file to restore state from.
+	 * {@inheritDoc}
+	 * <p>
+	 * The JRE controller additionally handles restoring saved states with
+	 * {@code --restore}, see {@link CLOControllerJRE}.
 	 */
-	String plistname = null;
+	@Override
+	protected CLOController createCLOController() {
+		return new CLOControllerJRE(this);
+	}
 
 	/**
-	 * The processed state for restoring.
+	 * Reset the model and, if requested with {@code --restore}, restore the stored
+	 * state afterwards. Restoring must follow the reset because resetting would
+	 * discard the restored state. Relaxation is skipped while a state is pending.
+	 *
+	 * @return {@code true} unless restoring the state failed
+	 *
+	 * @see CLOControllerJRE#isRestorePending()
 	 */
-	Plist plist = null;
+	public boolean modelResetOrRestore() {
+		modelReset();
+		if (!cloController.isRestorePending())
+			return true;
+		return restoreFromFile();
+	}
 
 	/**
 	 * {@inheritDoc}
-	 * <dl>
-	 * <dt>{@code --help}</dt>
-	 * <dd>ignore all other options.</dd>
-	 * <dt>{@code --restore <filename>}</dt>
-	 * <dd>load options from {@code filename} and ignore all simulator options on
-	 * command line, but not GUI options.</dd>
-	 * </dl>
+	 * <p>
+	 * Restores the state requested with {@code --restore}, see
+	 * {@link CLOControllerJRE#restore()}.
 	 */
 	@Override
-	@SuppressWarnings("java:S8786") // \s and '-' are disjoint, no backtracking hazard
-	protected String[] preprocessCLO(String[] cloarray) {
-		// first check if --restore requested; ignore if already restoring
-		String restoreName = cloRestore.getName();
-		int nParams = cloarray.length;
-		for (int i = 0; i < nParams; i++) {
-			String param = cloarray[i];
-			if (param.startsWith(restoreName)) {
-				plistname = CLOption.stripKey(restoreName, param).trim();
-				cloarray = ArrayMath.drop(cloarray, i--);
-				nParams--;
-				if (plistname.isEmpty()) {
-					plistname = null;
-					logWarning("file name to restore state missing - ignored.");
-					break;
-				}
-				plist = readPlist(plistname);
-				if (plist.isEmpty())
-					continue;
-				String restoreOptions = (String) plist.get("CLO");
-				if (restoreOptions == null) {
-					logWarning("state in '" + plistname + "' corrupt (CLO key missing) - ignored.");
-					plist = null;
-					plistname = null;
-					continue;
-				}
-				String[] clos = restoreOptions.trim().split("\\s+--");
-				// strip '--' from first argument
-				if (clos[0].startsWith("--"))
-					clos[0] = clos[0].substring(2);
-				// note: if the same option is listed multiple times the last one overwrites
-				// the previous ones. thus, any options specified in the restore file take
-				// precedence over those specified on the command line.
-				cloarray = ArrayMath.merge(cloarray, clos);
-			}
-		}
-		// once restore is checked pre-processing of command line arguments can proceed
-		return super.preprocessCLO(cloarray);
-	}
-
-	@Override
 	public boolean restoreFromFile() {
-		boolean success = restoreState(plist);
-		if (!success)
-			logWarning("failed to restore state in '" + plistname + "'");
-		plistname = null;
-		return success;
+		return ((CLOControllerJRE) cloController).restore();
 	}
 
 	int exitStatus;
@@ -1268,16 +1255,10 @@ public class EvoLudoJRE extends EvoLudo implements Runnable {
 			exitStatus = 1;
 			showHelp();
 		}
-		if (plistname == null)
-			// not restoring state - continue
-			return issues;
-		if (issues > 0)
-			logWarning("problems parsing CLO from '" + plistname + "'...");
-		// parseCLO does not reset model - do it now to be ready for restore
-		modelReset();
-		// finish restoring
-		if (!restoreFromFile())
-			issues++;
+		String restoreName = ((CLOControllerJRE) cloController).getRestoreName();
+		if (issues > 0 && restoreName != null)
+			logWarning("problems parsing CLO from '" + restoreName + "'...");
+		// note: the state is restored after the next reset, see modelResetOrRestore()
 		return issues;
 	}
 
