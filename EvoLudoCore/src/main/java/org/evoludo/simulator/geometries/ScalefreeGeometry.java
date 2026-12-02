@@ -61,21 +61,18 @@ public class ScalefreeGeometry extends AbstractNetwork {
 	@Override
 	public boolean parse(String arg) {
 		boolean success = true;
+		connectivity = (int) parseConnectivity(arg);
 		double[] values = CLOParser.parseVector(arg);
+		sfExponent = values.length >= 2 ? values[1] : -2.0;
 		if (values.length == 0) {
-			connectivity = Math.max(2, (int) Math.round(connectivity > 0 ? connectivity : 2.0));
-			sfExponent = -2.0;
 			warn("requires connectivity argument - using " + (int) connectivity + " and exponent -2.");
 			success = false;
-		} else {
-			connectivity = Math.max(2, (int) values[0]);
-			sfExponent = values.length >= 2 ? values[1] : -2.0;
-			if (sfExponent >= 0.0) {
-				warn("exponent for scale-free graph is " + Formatter.format(sfExponent, 2)
-						+ " but must be < 0 - using -2.");
-				sfExponent = -2.0;
-				success = false;
-			}
+		}
+		if (sfExponent > 0.0) {
+			warn("exponent for scale-free graph is " + Formatter.format(sfExponent, 2)
+					+ " but must be <= 0 - using -2.");
+			sfExponent = -2.0;
+			success = false;
 		}
 		return success;
 	}
@@ -266,23 +263,24 @@ public class ScalefreeGeometry extends AbstractNetwork {
 		array[b] = tmp;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The connectivity is the requested one, limited to half the size of the
+	 * graph.
+	 */
 	@Override
 	protected boolean checkSettings() {
-		boolean reset = false;
-		if (sfExponent >= 0.0) {
-			warn("exponent for scale-free graph must be negative - using default -2.");
-			sfExponent = -2.0;
-		}
+		connectivity = (int) parseConnectivity(specs);
 		if (size > 0) {
 			double maxConn = size * 0.5;
 			if (connectivity > maxConn) {
 				warn("Requested connectivity " + Formatter.format(connectivity, 2) + " too high. Reduced to "
 						+ Formatter.format(maxConn, 2) + ".");
 				connectivity = maxConn;
-				reset = true;
 			}
 		}
-		return reset;
+		return false;
 	}
 
 	@Override

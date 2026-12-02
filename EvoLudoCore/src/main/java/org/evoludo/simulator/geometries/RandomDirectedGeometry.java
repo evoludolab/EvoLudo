@@ -51,9 +51,7 @@ public class RandomDirectedGeometry extends AbstractGeometry {
 
 	@Override
 	public boolean parse(String arg) {
-		connectivity = 2.0;
-		if (arg != null && !arg.isEmpty())
-			connectivity = Math.max(2, Integer.parseInt(arg));
+		connectivity = (int) parseConnectivity(arg);
 		return true;
 	}
 
@@ -124,8 +122,14 @@ public class RandomDirectedGeometry extends AbstractGeometry {
 		isValid = true;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The connectivity is the requested one, limited by the size of the graph.
+	 */
 	@Override
 	protected boolean checkSettings() {
+		connectivity = (int) parseConnectivity(specs);
 		if (size > 0) {
 			double maxConn = Math.max(0, size - 1);
 			double minConn = size > 2 ? 2.0 : maxConn;

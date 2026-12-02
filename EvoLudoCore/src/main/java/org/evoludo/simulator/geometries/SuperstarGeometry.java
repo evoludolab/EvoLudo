@@ -143,9 +143,6 @@ public class SuperstarGeometry extends AbstractGeometry {
 			amplification = 3;
 			warn("requires amplification >=3 - using 3!");
 		}
-		int pnodes = petals * (amplification - 2);
-		int reservoir = Math.max(1, (size - 1 - pnodes) / petals);
-		connectivity = (double) (2 * reservoir * petals + pnodes) / (double) size;
 		isUndirected = false;
 		isRegular = false;
 		return doReset;

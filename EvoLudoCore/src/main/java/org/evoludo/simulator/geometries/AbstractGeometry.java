@@ -40,6 +40,7 @@ import org.evoludo.math.RNGDistribution;
 import org.evoludo.simulator.EvoLudo;
 import org.evoludo.simulator.Network2D;
 import org.evoludo.simulator.Network3D;
+import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOption;
 import org.evoludo.util.Formatter;
 import org.evoludo.util.Plist;
@@ -300,7 +301,9 @@ public abstract class AbstractGeometry {
 	/**
 	 * The settings requested in the most recent update of the geometry that
 	 * resulted in warnings, or {@code null} if none. The size is excluded because
-	 * different models may request different sizes for the same geometry.
+	 * different models may request different sizes for the same geometry. The
+	 * connectivity is excluded because it is derived from the specification,
+	 * {@link #specs}, and possibly limited by the size.
 	 *
 	 * @see #updateSize(int, double, double)
 	 */
@@ -341,7 +344,16 @@ public abstract class AbstractGeometry {
 	boolean isSingle = true;
 
 	/**
-	 * Connectivity (average number of neighbors).
+	 * The connectivity of the geometry, i.e. the number of interaction partners
+	 * of each node, or their targeted average for heterogeneous structures. This
+	 * is a parameter of the geometry: the requested connectivity, which is
+	 * retained in {@link #specs}, see {@link #parseConnectivity(String)}, adjusted
+	 * to the size and type of the geometry. Includes the partner at the same
+	 * location for lattices with interspecies interactions. Structures without
+	 * such a parameter, e.g. star, wheel or superstar graphs, leave it at
+	 * {@code -1}. The realized degrees are measured by {@link GeometryFeatures}.
+	 *
+	 * @see #getConnectivity()
 	 */
 	double connectivity = -1.0;
 
@@ -603,6 +615,27 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
+	 * Parse the requested connectivity from the geometry specification. Because
+	 * the specification is retained in {@link #specs}, the requested connectivity
+	 * can be recovered after {@link #connectivity} was limited, e.g. by the size
+	 * of the geometry.
+	 *
+	 * The connectivity is the first entry of the specification, followed by
+	 * optional geometry specific parameters separated by
+	 * {@value CLOParser#VECTOR_DELIMITER}.
+	 *
+	 * @param spec the geometry specification without the key
+	 * @return the requested connectivity, at least {@code 2}, or {@code 2} if
+	 *         {@code spec} is empty or invalid
+	 */
+	protected static double parseConnectivity(String spec) {
+		double[] values = CLOParser.parseVector(spec);
+		if (values.length == 0)
+			return 2.0;
+		return Math.max(2.0, values[0]);
+	}
+
+	/**
 	 * Set the size of the network.
 	 *
 	 * @param size the desired number of nodes
@@ -701,21 +734,20 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Sets the connectivity (average number of neighbors).
+	 * Get the connectivity, i.e. the (average) number of interaction partners.
+	 * For structures without a connectivity parameter this is the average
+	 * out-degree of the realized structure, see {@link GeometryFeatures#avgOut},
+	 * which equals the average in-degree, or {@code -1} if the structure is not
+	 * yet initialized.
 	 *
-	 * @param connectivity average degree
-	 */
-	public void setConnectivity(double connectivity) {
-		this.connectivity = connectivity;
-	}
-
-	/**
-	 * Get the average node degree (connectivity) configured for the geometry.
-	 * 
-	 * @return the current connectivity (average degree)
+	 * @return the connectivity
+	 *
+	 * @see #connectivity
 	 */
 	public double getConnectivity() {
-		return connectivity;
+		if (connectivity >= 0.0 || !isValid)
+			return connectivity;
+		return getFeatures().avgOut;
 	}
 
 	/**
@@ -835,10 +867,12 @@ public abstract class AbstractGeometry {
 
 	/**
 	 * Ensure rewiring parameters are feasible for the current connectivity and
-	 * adjust them if needed.
+	 * adjust them if needed. Skipped for structures without connectivity
+	 * parameter, which impose their own restrictions, if any.
 	 */
 	private void validateRewiring() {
-		if (pRewire <= 0.0)
+		// structures without connectivity parameter impose their own restrictions
+		if (pRewire <= 0.0 || connectivity < 0.0)
 			return;
 		int rounded = (int) (connectivity + 1e-6);
 		switch (rounded) {
@@ -2057,8 +2091,7 @@ public abstract class AbstractGeometry {
 		setSize(request);
 		setRewire(rewire);
 		setAddwire(addwire);
-		String requested = getCLOArg() + "|" + connectivity + "|" + pRewire + "|" + pAddwire + "|"
-				+ isInterspecies;
+		String requested = getCLOArg() + "|" + pRewire + "|" + pAddwire + "|" + isInterspecies;
 		deferredWarnings = new ArrayList<>();
 		try {
 			check();

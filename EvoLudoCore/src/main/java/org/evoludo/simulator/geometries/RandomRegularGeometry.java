@@ -41,12 +41,6 @@ import org.evoludo.simulator.EvoLudo;
 public class RandomRegularGeometry extends AbstractNetwork {
 
 	/**
-	 * The requested degree. The effective degree, {@link #connectivity}, is
-	 * limited by the size of the graph.
-	 */
-	private int degree = 2;
-
-	/**
 	 * Create a random regular geometry tied to the given engine.
 	 *
 	 * @param engine EvoLudo pacemaker
@@ -64,10 +58,7 @@ public class RandomRegularGeometry extends AbstractNetwork {
 	 */
 	@Override
 	public boolean parse(String arg) {
-		degree = 2;
-		if (arg != null && !arg.isEmpty())
-			degree = Math.max(2, Integer.parseInt(arg));
-		connectivity = degree;
+		connectivity = (int) parseConnectivity(arg);
 		return true;
 	}
 
@@ -99,7 +90,7 @@ public class RandomRegularGeometry extends AbstractNetwork {
 	 */
 	@Override
 	protected int feasibleSize(int request) {
-		int nConn = Math.min(degree, request - 1);
+		int nConn = Math.min((int) parseConnectivity(specs), request - 1);
 		return (request * nConn) % 2 == 1 ? request + 1 : request;
 	}
 
@@ -108,16 +99,14 @@ public class RandomRegularGeometry extends AbstractNetwork {
 		return "even link count";
 	}
 
-	@Override
-	protected RandomRegularGeometry cloneConfig() {
-		RandomRegularGeometry clone = (RandomRegularGeometry) super.cloneConfig();
-		clone.degree = degree;
-		return clone;
-	}
-
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The degree is the requested one, limited by the size of the graph.
+	 */
 	@Override
 	protected boolean checkSettings() {
-		connectivity = Math.min(degree, size - 1);
+		connectivity = Math.min((int) parseConnectivity(specs), size - 1);
 		return false;
 	}
 }

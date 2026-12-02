@@ -369,7 +369,6 @@ public class Distribution extends AbstractView<PopGraph2D> implements TooltipPro
 			geometry.setSize(nBins);
 		} else {
 			geometry = AbstractGeometry.create(engine, GeometryType.SQUARE_NEUMANN);
-			geometry.setConnectivity(4);
 			geometry.setSize(nBins * nBins);
 		}
 		if (bins == null || bins.length != geometry.getSize())

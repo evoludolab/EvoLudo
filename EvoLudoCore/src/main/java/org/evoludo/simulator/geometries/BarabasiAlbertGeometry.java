@@ -32,7 +32,6 @@ package org.evoludo.simulator.geometries;
 
 import org.evoludo.math.RNGDistribution;
 import org.evoludo.simulator.EvoLudo;
-import org.evoludo.util.CLOParser;
 import org.evoludo.util.Formatter;
 
 /**
@@ -53,14 +52,25 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 
 	@Override
 	public boolean parse(String arg) {
-		if (arg == null || arg.isEmpty()) {
-			if (connectivity < 2.0)
-				connectivity = 2.0;
+		connectivity = parseConnectivity(arg);
+		if (arg == null || arg.isEmpty())
 			warn("requires connectivity argument - using " + Formatter.format(connectivity, 3) + ".");
-		} else {
-			connectivity = Math.max(2.0, CLOParser.parseDouble(arg));
-		}
 		return true;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The connectivity is the requested one, limited by the size of the graph.
+	 */
+	@Override
+	protected boolean checkSettings() {
+		connectivity = parseConnectivity(specs);
+		if (size > 1 && connectivity > size - 1.0) {
+			connectivity = size - 1.0;
+			warn("invalid connectivity - reduced to " + (size - 1));
+		}
+		return false;
 	}
 
 	/**
@@ -74,10 +84,6 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 		if (size == 1) {
 			isValid = true;
 			return;
-		}
-		if (connectivity > size - 1.0) {
-			connectivity = size - 1.0;
-			warn("invalid connectivity - reduced to " + (size - 1));
 		}
 		isRewired = false;
 		isUndirected = true;

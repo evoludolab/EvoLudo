@@ -60,24 +60,35 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 
 	@Override
 	public boolean parse(String arg) {
-		boolean success = true;
+		connectivity = (int) parseConnectivity(arg);
 		double[] values = CLOParser.parseVector(arg);
+		pSmallWorld = values.length >= 2 ? clampProbability(values[1]) : 0.0;
 		if (values.length == 0) {
-			connectivity = Math.max(2, (int) Math.round(connectivity > 0 ? connectivity : 2.0));
-			pSmallWorld = 0.0;
 			warn("requires connectivity argument - using " + (int) connectivity + " and p=0.");
-			success = false;
-		} else {
-			connectivity = Math.max(2, (int) values[0]);
-			pSmallWorld = values.length >= 2 ? clampProbability(values[1]) : 0.0;
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The connectivity is the requested one, limited by the size of the graph.
+	 * Adding or rewiring links is not supported.
+	 */
+	@Override
+	protected boolean checkSettings() {
+		connectivity = (int) parseConnectivity(specs);
+		if (size > 1 && connectivity > size - 1.0) {
+			connectivity = size - 1.0;
+			warn("invalid connectivity - reduced to " + (size - 1));
 		}
 		if (pRewire > 0.0 || pAddwire > 0.0) {
 			pRewire = 0.0;
 			pAddwire = 0.0;
 			warn("adding or rewiring links not supported - ignoring requests.");
-			success = false;
 		}
-		return success;
+		return false;
 	}
 
 	/**

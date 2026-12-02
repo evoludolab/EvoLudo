@@ -320,12 +320,14 @@ public enum GeometryType implements CLOption.Key {
 			"D<d> directed random graph, d degree [2]"),
 
 	/**
-	 * Scale-free network. {@code p<e>} scale-free network with exponent {@code e}.
+	 * Scale-free network. {@code p<n[,e]>} scale-free network with average degree
+	 * {@code n} and degree distribution following a power law with exponent
+	 * {@code e <= 0}.
 	 * 
 	 * @see ScalefreeGeometry#init()
 	 */
-	SCALEFREE("p", "scale-free graph", "p<e> scale-free graph following\n" +
-			"                degree distribution with exponent e [-2]"),
+	SCALEFREE("p", "scale-free graph", "p<n[,e]> scale-free graph\n" +
+			"                avg. degree n [2], exponent e<=0 [-2]"),
 
 	/**
 	 * Scale-free network. {@code f<d>} scale-free network with degree {@code d}.
