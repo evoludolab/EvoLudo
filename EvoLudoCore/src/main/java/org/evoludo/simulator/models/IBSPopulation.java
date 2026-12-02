@@ -505,6 +505,74 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	}
 
 	/**
+	 * The key for encoding the traits of all sites, including vacant ones. Used
+	 * instead of {@link #OCCUPANTS_KEY} if the occupancy index is invalid or if
+	 * there are no vacant sites.
+	 */
+	protected static final String CONFIGURATION_KEY = "Configuration";
+
+	/**
+	 * The key for encoding the occupied sites, in the order of the occupancy
+	 * index, together with their traits.
+	 *
+	 * @see #getOccupancyOrder()
+	 * @see #restoreOccupancyIndex(int[])
+	 */
+	protected static final String OCCUPANTS_KEY = "Occupants";
+
+	/**
+	 * The key for encoding the sites in {@link #OCCUPANTS_KEY}.
+	 */
+	protected static final String OCCUPANTS_SITES_KEY = "Sites";
+
+	/**
+	 * The key for encoding the traits in {@link #OCCUPANTS_KEY}.
+	 */
+	protected static final String OCCUPANTS_TRAITS_KEY = "Traits";
+
+	/**
+	 * Get the occupied sites in the order of the occupancy index
+	 * ({@link #occupiedSites}). The order depends on the history of the
+	 * population and determines which individual is picked for a given random
+	 * number. Hence, encoding the configuration in this order allows restored
+	 * states to continue exactly as the original run. If the index is stale, it
+	 * gets rebuilt in site order from scratch when consulted next, which requires
+	 * no particular order of the encoded configuration.
+	 *
+	 * @return the occupied sites in the order of the occupancy index or
+	 *         {@code null} if the population has no vacant sites or the index is
+	 *         stale
+	 *
+	 * @see #restoreOccupancyIndex(int[])
+	 */
+	protected int[] getOccupancyOrder() {
+		if (vacantIdx < 0 || !occupancyIndexValid)
+			return null;
+		return Arrays.copyOf(occupiedSites, getPopulationSize());
+	}
+
+	/**
+	 * Restore the occupancy index ({@link #occupiedSites}) from the occupied
+	 * {@code sites} in the order of the original index. Must be called after the
+	 * traits, and hence the population size, are restored.
+	 *
+	 * @param sites the occupied sites in the order of the occupancy index
+	 *
+	 * @see #getOccupancyOrder()
+	 */
+	protected void restoreOccupancyIndex(int[] sites) {
+		if (occupiedSites == null || occupiedSites.length != nPopulation) {
+			occupiedSites = new int[nPopulation];
+			siteToOccupied = new int[nPopulation];
+		}
+		for (int n = 0; n < sites.length; n++) {
+			occupiedSites[n] = sites[n];
+			siteToOccupied[sites[n]] = n;
+		}
+		occupancyIndexValid = true;
+	}
+
+	/**
 	 * Record that site <code>index</code>, previously vacant, just became
 	 * occupied, keeping {@link #occupiedSites} in O(1) sync. Harmless no-op while
 	 * the index is currently stale, since it will be rebuilt from scratch before
@@ -5544,13 +5612,42 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 */
 	public void encodeFitness(StringBuilder plist) {
 		// must be consistent with restoreFitness(Plist)
-		if (!hasLookupTable && module instanceof Payoffs)
+		if (!(module instanceof Payoffs))
+			return;
+		if (!hasLookupTable)
 			plist.append(Plist.encodeKey("Fitness", scores));
+		// the sum is updated incrementally and may differ in the last digits from
+		// the sum recalculated upon restoring; encode for exact continuation
+		plist.append(Plist.encodeKey(SUM_FITNESS_KEY, sumFitness));
+	}
+
+	/**
+	 * The key for encoding the (incrementally updated) total fitness,
+	 * {@link #sumFitness}.
+	 */
+	protected static final String SUM_FITNESS_KEY = "SumFitness";
+
+	/**
+	 * Restore the total fitness, {@link #sumFitness}, if encoded in {@code plist}.
+	 * Otherwise the total fitness calculated upon restoring the fitness of all
+	 * individuals is kept. Encoding the total fitness ensures that restored states
+	 * continue exactly as the original run because the total fitness is updated
+	 * incrementally and may differ in the last digits from the recalculated one.
+	 *
+	 * @param plist the map of {@code key, value}-pairs
+	 */
+	protected void restoreSumFitness(Plist plist) {
+		Double sum = (Double) plist.get(SUM_FITNESS_KEY);
+		if (sum != null)
+			sumFitness = sum;
 	}
 
 	/**
 	 * Restore the fitness of all individuals encoded in the <code>plist</code>
 	 * inspired <code>map</code> of {@code key, value}-pairs.
+	 * <p>
+	 * <strong>Important:</strong> traits must already be restored because vacant
+	 * sites have zero fitness, regardless of the payoff-to-fitness map.
 	 * 
 	 * @param plist the map of {@code key, value}-pairs
 	 * @return <code>true</code> if successful
@@ -5559,7 +5656,9 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 */
 	public boolean restoreFitness(Plist plist) {
 		// must be consistent with encodeFitness(StringBuilder)
-		if (!hasLookupTable && module instanceof Payoffs) {
+		if (!(module instanceof Payoffs))
+			return true;
+		if (!hasLookupTable) {
 			@SuppressWarnings("unchecked")
 			List<Double> fit = (List<Double>) plist.get("Fitness");
 			if (fit == null || fit.size() != nPopulation)
@@ -5568,12 +5667,17 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 			for (int n = 0; n < nPopulation; n++) {
 				double nscore = fit.get(n);
 				scores[n] = nscore;
+				if (isVacantAt(n)) {
+					fitness[n] = 0.0;
+					continue;
+				}
 				double nfit = map2fit.map(nscore);
 				fitness[n] = nfit;
 				sumFitness += nfit;
 			}
 			setMaxEffScoreIdx();
 		}
+		restoreSumFitness(plist);
 		return true;
 	}
 
@@ -5587,6 +5691,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * @see Model#encodeState(StringBuilder)
 	 */
 	public void encodeInteractions(StringBuilder plist) {
+		// must be consistent with restoreInteractions(Plist)
 		if (!hasLookupTable && module instanceof Payoffs)
 			plist.append(Plist.encodeKey("Interactions", interactions));
 	}
@@ -5601,7 +5706,8 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * @see Model#restoreState(Plist)
 	 */
 	public boolean restoreInteractions(Plist plist) {
-		if (!hasLookupTable) {
+		// must be consistent with encodeInteractions(StringBuilder)
+		if (!hasLookupTable && module instanceof Payoffs) {
 			@SuppressWarnings("unchecked")
 			List<Integer> inter = (List<Integer>) plist.get("Interactions");
 			if (inter == null || inter.size() != nPopulation)

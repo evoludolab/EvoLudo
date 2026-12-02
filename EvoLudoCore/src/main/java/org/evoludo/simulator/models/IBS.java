@@ -2079,16 +2079,24 @@ public abstract class IBS extends Model {
 		super.restoreState(plist);
 		updates = (Double) plist.get("Generation");
 		connect = false;
+		boolean success;
 		if (species.size() > 1) {
-			boolean success = true;
+			success = true;
 			for (Module<?> mod : species) {
-				success |= restorePopulationState((Plist) plist.get(mod.getName()), mod.getIBSPopulation(),
+				success &= restorePopulationState((Plist) plist.get(mod.getName()), mod.getIBSPopulation(),
 						mod.getName());
 			}
-			return success;
+		} else {
+			// single species
+			success = restorePopulationState(plist, population, null);
 		}
-		// single species
-		return restorePopulationState(plist, population, null);
+		// the convergence flag is not stored; recompute it as in init() so that a
+		// restored state that had already converged (e.g. fixated) halts right away
+		// instead of performing an extra update
+		converged = true;
+		for (Module<?> mod : species)
+			converged &= mod.getIBSPopulation().checkConvergence();
+		return success;
 	}
 
 	/**

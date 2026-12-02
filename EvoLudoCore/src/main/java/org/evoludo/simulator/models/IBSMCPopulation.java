@@ -1518,22 +1518,70 @@ public class IBSMCPopulation extends IBSPopulation<Continuous, IBSMCPopulation> 
 		return true;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * If the occupancy index is valid, only the occupied sites and their traits
+	 * are encoded in the order of the index, see {@link #getOccupancyOrder()}.
+	 * Otherwise the traits of all sites are encoded.
+	 */
 	@Override
 	public void encodeTraits(StringBuilder plist) {
-		plist.append(Plist.encodeKey("Configuration", traits));
+		int[] order = getOccupancyOrder();
+		if (order == null) {
+			plist.append(Plist.encodeKey(CONFIGURATION_KEY, traits));
+			return;
+		}
+		double[] occupants = new double[order.length * nTraits];
+		for (int n = 0; n < order.length; n++)
+			System.arraycopy(traits, order[n] * nTraits, occupants, n * nTraits, nTraits);
+		plist.append("<key>" + OCCUPANTS_KEY + "</key>\n<dict>\n");
+		plist.append(Plist.encodeKey(OCCUPANTS_SITES_KEY, order));
+		plist.append(Plist.encodeKey(OCCUPANTS_TRAITS_KEY, occupants));
+		plist.append("</dict>\n");
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Restores either the traits of all sites or, if only the occupied sites are
+	 * encoded, sets all other sites vacant and restores the occupancy index in the
+	 * encoded order, see {@link #encodeTraits(StringBuilder)}.
+	 */
 	@Override
 	public boolean restoreTraits(Plist plist) {
 		@SuppressWarnings("unchecked")
-		List<Double> config = (List<Double>) plist.get("Configuration");
-		int size = nPopulation * nTraits;
-		if (config == null || config.size() != size)
+		List<Double> config = (List<Double>) plist.get(CONFIGURATION_KEY);
+		if (config != null) {
+			int size = nPopulation * nTraits;
+			if (config.size() != size)
+				return false;
+			for (int n = 0; n < size; n++)
+				traits[n] = config.get(n);
+			if (vacantIdx >= 0)
+				countOccupied();
+			return true;
+		}
+		Plist occupants = (Plist) plist.get(OCCUPANTS_KEY);
+		if (occupants == null || vacantIdx < 0)
 			return false;
-		for (int n = 0; n < size; n++)
-			traits[n] = config.get(n);
-		if (vacantIdx >= 0)
-			countOccupied();
+		@SuppressWarnings("unchecked")
+		List<Integer> sites = (List<Integer>) occupants.get(OCCUPANTS_SITES_KEY);
+		@SuppressWarnings("unchecked")
+		List<Double> occupantTraits = (List<Double>) occupants.get(OCCUPANTS_TRAITS_KEY);
+		if (sites == null || occupantTraits == null || occupantTraits.size() != sites.size() * nTraits
+				|| sites.size() > nPopulation)
+			return false;
+		Arrays.fill(traits, Double.NaN);
+		int[] order = new int[sites.size()];
+		for (int n = 0; n < order.length; n++) {
+			int site = sites.get(n);
+			order[n] = site;
+			for (int d = 0; d < nTraits; d++)
+				traits[site * nTraits + d] = occupantTraits.get(n * nTraits + d);
+		}
+		nOccupied = order.length;
+		restoreOccupancyIndex(order);
 		return true;
 	}
 }

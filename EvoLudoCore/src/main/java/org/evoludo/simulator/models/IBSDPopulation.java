@@ -2580,6 +2580,9 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 	public boolean restoreFitness(Plist plist) {
 		if (!super.restoreFitness(plist))
 			return false;
+		// must be consistent with encodeFitness(StringBuilder)
+		if (!(module instanceof Payoffs))
+			return true;
 		if (hasLookupTable) {
 			// super could not determine sumFitness
 			sumFitness = 0.0;
@@ -2598,9 +2601,18 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 		}
 		if (vacantIdx >= 0)
 			accuTypeScores[vacantIdx] = Double.NaN;
+		// the encoded total fitness takes precedence over the recalculated one
+		restoreSumFitness(plist);
 		return true;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * If the occupancy index is valid, only the occupied sites and their traits
+	 * are encoded in the order of the index, see {@link #getOccupancyOrder()}.
+	 * Otherwise the traits of all sites are encoded.
+	 */
 	@Override
 	public void encodeTraits(StringBuilder plist) {
 		plist.append("<key>Traits</key>\n<dict>\n");
@@ -2608,21 +2620,69 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 		for (int n = 0; n < nTraits; n++)
 			plist.append(Plist.encodeKey(Integer.toString(n), names[n]));
 		plist.append("</dict>\n");
-		plist.append(Plist.encodeKey("Configuration", traits));
+		int[] order = getOccupancyOrder();
+		if (order == null) {
+			plist.append(Plist.encodeKey(CONFIGURATION_KEY, traits));
+			return;
+		}
+		int[] occupants = new int[order.length];
+		for (int n = 0; n < order.length; n++)
+			occupants[n] = traits[order[n]];
+		plist.append("<key>" + OCCUPANTS_KEY + "</key>\n<dict>\n");
+		plist.append(Plist.encodeKey(OCCUPANTS_SITES_KEY, order));
+		plist.append(Plist.encodeKey(OCCUPANTS_TRAITS_KEY, occupants));
+		plist.append("</dict>\n");
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Restores either the traits of all sites or, if only the occupied sites are
+	 * encoded, sets all other sites vacant and restores the occupancy index in the
+	 * encoded order, see {@link #encodeTraits(StringBuilder)}.
+	 */
 	@Override
 	public boolean restoreTraits(Plist plist) {
 		@SuppressWarnings("unchecked")
-		List<Integer> config = (List<Integer>) plist.get("Configuration");
-		if (config == null || config.size() != nPopulation)
-			return false;
-		Arrays.fill(traitsCount, 0);
-		for (int n = 0; n < nPopulation; n++) {
-			int traitn = config.get(n);
-			setTraitAt(n, traitn);
-			traitsCount[traitn % nTraits]++;
+		List<Integer> config = (List<Integer>) plist.get(CONFIGURATION_KEY);
+		if (config != null) {
+			if (config.size() != nPopulation)
+				return false;
+			for (int n = 0; n < nPopulation; n++)
+				setTraitAt(n, config.get(n));
+			countTraits();
+			invalidateOccupancyIndex();
+			return true;
 		}
+		Plist occupants = (Plist) plist.get(OCCUPANTS_KEY);
+		if (occupants == null || vacantIdx < 0)
+			return false;
+		@SuppressWarnings("unchecked")
+		List<Integer> sites = (List<Integer>) occupants.get(OCCUPANTS_SITES_KEY);
+		@SuppressWarnings("unchecked")
+		List<Integer> occupantTraits = (List<Integer>) occupants.get(OCCUPANTS_TRAITS_KEY);
+		if (sites == null || occupantTraits == null || sites.size() != occupantTraits.size()
+				|| sites.size() > nPopulation)
+			return false;
+		Arrays.fill(traits, vacantIdx);
+		int[] order = new int[sites.size()];
+		for (int n = 0; n < order.length; n++) {
+			int site = sites.get(n);
+			order[n] = site;
+			setTraitAt(site, occupantTraits.get(n));
+		}
+		countTraits();
+		restoreOccupancyIndex(order);
 		return true;
+	}
+
+	/**
+	 * Count the number of individuals of each trait, {@link #traitsCount}, from
+	 * scratch.
+	 */
+	private void countTraits() {
+		Arrays.fill(traitsCount, 0);
+		for (int n = 0; n < nPopulation; n++)
+			traitsCount[traits[n] % nTraits]++;
 	}
 }
