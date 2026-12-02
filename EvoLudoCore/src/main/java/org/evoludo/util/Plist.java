@@ -317,7 +317,7 @@ public class Plist extends HashMap<String, Object> {
 			Object val = entry.getValue();
 			Object pval = plist.get(key);
 			if (val.getClass() != pval.getClass()) {
-				processDiff(DIFF_KEY + key + "' values class differs\n"
+				processDiff(DIFF_KEY + key + "' values class differs"
 						+ diffMeRef(pval.getClass(), val.getClass()));
 				if (failFast)
 					return;
@@ -352,7 +352,7 @@ public class Plist extends HashMap<String, Object> {
 			if (val instanceof String) {
 				if (((String) val).equals(pval))
 					continue;
-				processDiff(DIFF_KEY + key + "' strings differ\n" + diffMeRef(pval, val));
+				processDiff(DIFF_KEY + key + "' strings differ" + diffMeRef(pval, val));
 				if (failFast)
 					return;
 				continue;
@@ -360,7 +360,7 @@ public class Plist extends HashMap<String, Object> {
 			if (val instanceof Integer) {
 				if (((Integer) val).equals(pval))
 					continue;
-				processDiff(DIFF_KEY + key + "' integers differ\n" + diffMeRef(pval, val));
+				processDiff(DIFF_KEY + key + "' integers differ" + diffMeRef(pval, val));
 				if (failFast)
 					return;
 				continue;
@@ -369,7 +369,7 @@ public class Plist extends HashMap<String, Object> {
 				if (((Double) val).equals(pval))
 					continue;
 				checkRounding((Double) val, (Double) pval, digits);
-				processDiff(DIFF_KEY + key + "' reals differ\n" + diffMeRefDelta((Double) pval, (Double) val));
+				processDiff(DIFF_KEY + key + "' reals differ" + diffMeRefDelta((Double) pval, (Double) val));
 				if (failFast)
 					return;
 				continue;
@@ -377,7 +377,7 @@ public class Plist extends HashMap<String, Object> {
 			if (val instanceof Boolean) {
 				if (((Boolean) val).equals(pval))
 					continue;
-				processDiff(DIFF_KEY + key + "' booleans differ\n" + diffMeRef(pval, val));
+				processDiff(DIFF_KEY + key + "' booleans differ" + diffMeRef(pval, val));
 				if (failFast)
 					return;
 				continue;
@@ -400,7 +400,7 @@ public class Plist extends HashMap<String, Object> {
 	private void diffArray(List<Object> reference, List<Object> array, Collection<String> skip, int digits) {
 		if (reference.size() != array.size()) {
 			processDiff(
-					"arrays differ in size\n" + diffMeRef(array.size(), reference.size()));
+					"arrays differ in size" + diffMeRef(array.size(), reference.size()));
 			return;
 		}
 		int i = -1;
@@ -408,7 +408,7 @@ public class Plist extends HashMap<String, Object> {
 			Object pele = array.get(++i);
 			if (ele.getClass() != pele.getClass()) {
 				processDiff(
-						"array classes differ\n" + diffMeRef(pele.getClass(), ele.getClass()));
+						"array classes differ" + diffMeRef(pele.getClass(), ele.getClass()));
 				if (failFast)
 					return;
 				continue;
@@ -824,26 +824,44 @@ public class Plist extends HashMap<String, Object> {
 	}
 
 	/**
-	 * Helper method for formatting output of differences in plists.
-	 * 
+	 * The typical width of a terminal. Strings that differ are printed on
+	 * separate lines if they are too long to fit on a single line together, see
+	 * {@link #diffMeRef(Object, Object)}.
+	 */
+	private static final int DIFF_LINE_LENGTH = 80;
+
+	/**
+	 * Helper method for formatting output of differences in plists. The result is
+	 * appended to the description of the difference. Usually, both values are
+	 * printed on the same line, separated by a space from the description. Long
+	 * strings, whose combined length exceeds {@link #DIFF_LINE_LENGTH}, are each
+	 * printed on a separate line to simplify comparisons.
+	 *
 	 * @param me  the object that failed comparison
 	 * @param ref the reference object
 	 * @return formatted string with the difference
 	 */
 	private String diffMeRef(Object me, Object ref) {
-		return "(me: " + me + ", ref: " + ref + ")\n";
+		if (me instanceof String && ref instanceof String) {
+			String meStr = (String) me;
+			String refStr = (String) ref;
+			if (meStr.length() + refStr.length() > DIFF_LINE_LENGTH)
+				return "\n(me: " + meStr + ",\nref: " + refStr + ")";
+		}
+		return " (me: " + me + ", ref: " + ref + ")";
 	}
 
 	/**
 	 * Helper method for formatting output of differences in plists optimized for
-	 * {@code Double} to also show the numerical difference.
+	 * {@code Double} to also show the numerical difference. The result is
+	 * appended to the description of the difference, separated by a space.
 	 * 
 	 * @param me  the object that failed comparison
 	 * @param ref the reference object
 	 * @return formatted string
 	 */
 	private String diffMeRefDelta(Double me, Double ref) {
-		return "(me: " + me + ", ref: " + ref + ", Δ: "
+		return " (me: " + me + ", ref: " + ref + ", Δ: "
 				+ (me - ref) + ")";
 	}
 
@@ -855,7 +873,7 @@ public class Plist extends HashMap<String, Object> {
 	 * @return formatted string
 	 */
 	private String diffArray(String type, int idx) {
-		return "array " + type + "[" + idx + "] differs\n";
+		return "array " + type + "[" + idx + "] differs";
 	}
 
 	/**
