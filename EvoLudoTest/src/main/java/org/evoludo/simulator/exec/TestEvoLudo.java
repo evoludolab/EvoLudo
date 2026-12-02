@@ -51,6 +51,7 @@ import java.util.logging.Level;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import org.evoludo.simulator.EvoLudo;
 import org.evoludo.simulator.EvoLudoJRE;
 import org.evoludo.simulator.models.ModelType;
 import org.evoludo.simulator.models.RunListener;
@@ -101,6 +102,21 @@ public class TestEvoLudo implements RunListener {
 	 * implementations.
 	 */
 	static final int SDE_PRECISION_DIGITS = 9;
+
+	/**
+	 * Compare {@code plist} to {@code reference}, ignoring the keys in
+	 * {@link #SHA_EXCLUDE} and using relaxed precision for SDE models. Keys in
+	 * {@code plist} that are missing in {@code reference} are not differences,
+	 * see {@link Plist#diff(Plist, Collection, int)}.
+	 *
+	 * @param plist     the {@code Plist} to check
+	 * @param reference the reference {@code Plist}
+	 * @return the number of differences
+	 */
+	private static int diff(Plist plist, Plist reference) {
+		return plist.diff(reference, SHA_EXCLUDE,
+				isSDE(reference) ? SDE_PRECISION_DIGITS : Plist.PRECISION_DIGITS);
+	}
 
 	/**
 	 * Check whether the test described by {@code reference} is an SDE model.
@@ -366,11 +382,10 @@ public class TestEvoLudo implements RunListener {
 			return false;
 		try {
 			Plist reference = engine.readPlist(referenceFile.getAbsolutePath());
-			int nIssues = (isSDE(reference) ? result.diff(reference, SHA_EXCLUDE, SDE_PRECISION_DIGITS)
-					: result.diff(reference, SHA_EXCLUDE));
+			int nIssues = diff(result, reference);
 			if (nIssues == 0) {
 				nSHAMismatches++;
-				logWarning(name + " SHA mismatch! - content unchanged, refreshing reference...");
+				logWarning(name + " SHA mismatch! - no differences, refreshing reference...");
 			} else if (nIssues == result.getNMinor()) {
 				nTestMinor++;
 				logWarning(name + " SHA mismatch! - minor (likely numerical) differences, refreshing reference...");
@@ -690,8 +705,7 @@ public class TestEvoLudo implements RunListener {
 		nTests++;
 		// create 'plist' of current state and compare to 'reference'
 		// ignore some plist entries
-		int nIssues = (isSDE(reference) ? replicate.diff(reference, SHA_EXCLUDE, SDE_PRECISION_DIGITS)
-				: replicate.diff(reference, SHA_EXCLUDE));
+		int nIssues = diff(replicate, reference);
 		// check option strings only if some tests failed; report as a diagnostic
 		// but don't tally separately - the test is already counted as a failure
 		// below, and the more severe classification takes precedence
@@ -1169,7 +1183,7 @@ public class TestEvoLudo implements RunListener {
 	 * @param msg the warning to log
 	 */
 	public void logWarning(String msg) {
-		logMessage(ConsoleColors.YELLOW + "WARNING: " + msg + ConsoleColors.RESET);
+		logMessage(ConsoleColors.YELLOW + EvoLudo.LOG_LABEL_WARNING + msg + ConsoleColors.RESET);
 	}
 
 	/**
@@ -1178,7 +1192,7 @@ public class TestEvoLudo implements RunListener {
 	 * @param msg the error to log
 	 */
 	public void logError(String msg) {
-		logMessage(ConsoleColors.RED + "ERROR: " + msg + ConsoleColors.RESET);
+		logMessage(ConsoleColors.RED + EvoLudo.LOG_LABEL_ERROR + msg + ConsoleColors.RESET);
 	}
 
 	/**
@@ -1217,7 +1231,7 @@ public class TestEvoLudo implements RunListener {
 	 * @param msg the warning message
 	 */
 	private void reportTestWarning(String msg) {
-		logWarning("Warning: " + msg);
+		logWarning(msg);
 		printTestTiming();
 	}
 

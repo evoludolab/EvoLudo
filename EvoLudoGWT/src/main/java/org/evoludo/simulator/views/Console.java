@@ -34,6 +34,7 @@ import java.util.ListIterator;
 import java.util.logging.Level;
 
 import org.evoludo.graphics.AbstractGraph;
+import org.evoludo.simulator.EvoLudo;
 import org.evoludo.simulator.EvoLudoGWT;
 import org.evoludo.simulator.models.Mode;
 import org.evoludo.ui.ContextMenu;
@@ -237,7 +238,7 @@ public class Console extends AbstractView<AbstractGraph<?>> implements ContextMe
 	 * attention. May not be possible to recover and proceed.</dd>
 	 * <dt>{@link Level#WARNING}</dt>
 	 * <dd><span style="color:orange;">warning level, typeset in orange color and
-	 * labeled with <strong>Warning:</strong>.</span> Milder issues encountered that
+	 * labeled with <strong>WARNING:</strong>.</span> Milder issues encountered that
 	 * were typically resolved automatically. For example, settings may have changed
 	 * with possibly unintended consequences.</dd>
 	 * <dt>{@link Level#INFO}</dt>
@@ -255,11 +256,11 @@ public class Console extends AbstractView<AbstractGraph<?>> implements ContextMe
 	public void log(Level level, String msg) {
 		StringBuilder sb = new StringBuilder();
 		if (level == Level.SEVERE)
-			sb.append(SPAN_OPEN).append("red;'><b>ERROR:</b> ").append(msg).append(SPAN_CLOSE);
+			appendLabeled(sb, EvoLudo.LOG_COLOR_ERROR, EvoLudo.LOG_LABEL_ERROR, msg);
 		else if (level == Level.WARNING)
-			sb.append(SPAN_OPEN).append("orange;'><b>Warning:</b> ").append(msg).append(SPAN_CLOSE);
+			appendLabeled(sb, EvoLudo.LOG_COLOR_WARNING, EvoLudo.LOG_LABEL_WARNING, msg);
 		else if (level == Level.FINE || level == Level.FINER || level == Level.FINEST)
-			sb.append(SPAN_OPEN).append("blue;'><b>DEBUG:</b> ").append(msg).append(SPAN_CLOSE);
+			appendLabeled(sb, EvoLudo.LOG_COLOR_DEBUG, EvoLudo.LOG_LABEL_DEBUG, msg);
 		else
 			sb.append(msg);
 		Element ele = log.getElement();
@@ -283,6 +284,23 @@ public class Console extends AbstractView<AbstractGraph<?>> implements ContextMe
 		// to keep the log scrollable, e.g. to review earlier entries while running.
 		if (level == Level.SEVERE || nearBottom)
 			ele.setScrollTop(ele.getScrollHeight());
+	}
+
+	/**
+	 * Append the message {@code msg} in the color {@code color} and prefixed by the
+	 * bold label {@code label} to {@code sb}.
+	 *
+	 * @param sb    the builder to append the message to
+	 * @param color the color of the message (CSS notation)
+	 * @param label the label of the message
+	 * @param msg   the message
+	 *
+	 * @see EvoLudo#LOG_LABEL_ERROR
+	 * @see EvoLudo#LOG_COLOR_ERROR
+	 */
+	private static void appendLabeled(StringBuilder sb, String color, String label, String msg) {
+		sb.append(SPAN_OPEN).append(color).append(";'><b>").append(label.trim()).append("</b> ")
+				.append(msg).append(SPAN_CLOSE);
 	}
 
 	@Override

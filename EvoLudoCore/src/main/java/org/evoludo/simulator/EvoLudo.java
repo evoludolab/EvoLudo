@@ -179,6 +179,50 @@ public abstract class EvoLudo
 	}
 
 	/**
+	 * The label of error messages in consoles. Shared by the GUI consoles and the
+	 * terminal to report log messages consistently. Information messages have no
+	 * label.
+	 *
+	 * @see #LOG_COLOR_ERROR
+	 */
+	public static final String LOG_LABEL_ERROR = "ERROR: ";
+
+	/**
+	 * The label of warnings in consoles.
+	 *
+	 * @see #LOG_LABEL_ERROR
+	 * @see #LOG_COLOR_WARNING
+	 */
+	public static final String LOG_LABEL_WARNING = "WARNING: ";
+
+	/**
+	 * The label of debugging messages ({@code FINE}, {@code FINER},
+	 * {@code FINEST}) in consoles.
+	 *
+	 * @see #LOG_LABEL_ERROR
+	 * @see #LOG_COLOR_DEBUG
+	 */
+	public static final String LOG_LABEL_DEBUG = "DEBUG: ";
+
+	/**
+	 * The color of error messages in GUI consoles (CSS hex notation). The terminal
+	 * uses the closest ANSI color, red.
+	 */
+	public static final String LOG_COLOR_ERROR = "#ff0000";
+
+	/**
+	 * The color of warnings in GUI consoles (CSS hex notation). The terminal uses
+	 * the closest ANSI color, yellow.
+	 */
+	public static final String LOG_COLOR_WARNING = "#ffa500";
+
+	/**
+	 * The color of debugging messages in GUI consoles (CSS hex notation). The
+	 * terminal uses the closest ANSI color, blue.
+	 */
+	public static final String LOG_COLOR_DEBUG = "#0000ff";
+
+	/**
 	 * The shared random number generator to ensure reproducibility of results.
 	 * 
 	 * @see #getRNG()

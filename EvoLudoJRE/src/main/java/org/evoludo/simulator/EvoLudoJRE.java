@@ -166,6 +166,8 @@ public class EvoLudoJRE extends EvoLudo implements Runnable {
 	 */
 	public EvoLudoJRE(boolean loadModules) {
 		super();
+		// single line log messages on the console
+		ConsoleLogFormatter.install();
 		setHeadless(true);
 		// allocate a coalescing timer for poking the engine in regular intervals
 		// note: timer needs to be ready before parsing command line options

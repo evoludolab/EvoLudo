@@ -238,6 +238,12 @@ public class Plist extends HashMap<String, Object> {
 	 * platform-dependent ULP differences from {@code Math.log} in their Gaussian
 	 * random number generator over many integration steps.
 	 *
+	 * <p>
+	 * Keys in this plist that are missing in the reference {@code plist} are
+	 * reported for information only and are not differences. This keeps older
+	 * references valid after entries were added to exported states. Keys missing
+	 * in this plist, on the other hand, are differences.
+	 *
 	 * @param plist  the reference {@code Plist} to compare against
 	 * @param skip   the collection of keys to skip
 	 * @param digits the number of significant digits
@@ -289,9 +295,10 @@ public class Plist extends HashMap<String, Object> {
 		for (String key : plist.keySet()) {
 			if (skip.contains(key) || reference.containsKey(key))
 				continue;
-			processDiff(DIFF_KEY + key + "' missing in reference.");
-			if (failFast)
-				return;
+			// new keys are not differences, e.g. entries added to exported states
+			// after the reference was generated; report for information only
+			if (LOGGER.isLoggable(Level.INFO))
+				LOGGER.info(DIFF_KEY + key + "' missing in reference (new key).");
 		}
 		// step 2: check if dict plist contains all keys of reference
 		for (Map.Entry<String, Object> entry : reference.entrySet()) {
@@ -467,7 +474,7 @@ public class Plist extends HashMap<String, Object> {
 	 * presumably from platform differences in the ULPs of {@code Math.exp} and
 	 * similar functions, accumulated over many integration steps.
 	 */
-	private static final int PRECISION_DIGITS = 10;
+	public static final int PRECISION_DIGITS = 10;
 
 	/**
 	 * Check if the difference between <code>ref</code> and <code>check</code> is
@@ -546,14 +553,14 @@ public class Plist extends HashMap<String, Object> {
 			// 'array real[' is the shortest header - use first 11 characters
 			prevmsg = msg.substring(0, 11);
 			if (repeat > nRepeat && LOGGER.isLoggable(Level.WARNING))
-				LOGGER.warning("\nThe previous message was reported a total of " + repeat + " times.");
+				LOGGER.warning("The previous message was reported a total of " + repeat + " times.");
 			repeat = 1;
 		} else {
 			if (repeat++ > nRepeat)
 				return;
 		}
 		if (nRepeat > 0 && LOGGER.isLoggable(Level.WARNING))
-			LOGGER.warning("Plist.diff: " + msg);
+			LOGGER.warning(msg);
 	}
 
 	/**

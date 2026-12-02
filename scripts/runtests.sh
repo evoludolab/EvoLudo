@@ -229,12 +229,14 @@ run_and_tally() {
 # its own complete summary.
 print_aggregate_summary() {
 	echo
+	local now
+	now=$(date '+%Y-%m-%d %H:%M:%S')
 	if ((modules_skipped > 0)); then
-		printf "${COLOR_TITLE}Overall test summary (%d modules checked, %d skipped):${COLOR_RESET}\n" \
-			"$modules_checked" "$modules_skipped"
+		printf "${COLOR_TITLE}Overall test summary (%d modules checked, %d skipped on %s):${COLOR_RESET}\n" \
+			"$modules_checked" "$modules_skipped" "$now"
 	else
-		printf "${COLOR_TITLE}Overall test summary (%d modules checked):${COLOR_RESET}\n" \
-			"$modules_checked"
+		printf "${COLOR_TITLE}Overall test summary (%d modules checked on %s):${COLOR_RESET}\n" \
+			"$modules_checked" "$now"
 	fi
 	if ((total_warnings > 0)); then
 		printf "${COLOR_YELLOW}WARNING: %d out of %d tests had warnings.${COLOR_RESET}\n" \

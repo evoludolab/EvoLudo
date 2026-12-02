@@ -50,6 +50,7 @@ import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.StyleContext;
 
+import org.evoludo.simulator.EvoLudo;
 import org.evoludo.simulator.EvoLudoLab;
 
 public class MVConsole extends JComponent implements MultiView {
@@ -65,11 +66,14 @@ public class MVConsole extends JComponent implements MultiView {
 		StyleContext sc = StyleContext.getDefaultStyleContext();
 		message = sc.addAttribute(SimpleAttributeSet.EMPTY, StyleConstants.Foreground, Color.black);
 		sc = StyleContext.getDefaultStyleContext();
-		debug = sc.addAttribute(SimpleAttributeSet.EMPTY, StyleConstants.Foreground, Color.green);
+		debug = sc.addAttribute(SimpleAttributeSet.EMPTY, StyleConstants.Foreground,
+				Color.decode(EvoLudo.LOG_COLOR_DEBUG));
 		sc = StyleContext.getDefaultStyleContext();
-		warning = sc.addAttribute(SimpleAttributeSet.EMPTY, StyleConstants.Foreground, Color.blue);
+		warning = sc.addAttribute(SimpleAttributeSet.EMPTY, StyleConstants.Foreground,
+				Color.decode(EvoLudo.LOG_COLOR_WARNING));
 		sc = StyleContext.getDefaultStyleContext();
-		error = sc.addAttribute(SimpleAttributeSet.EMPTY, StyleConstants.Foreground, Color.red);
+		error = sc.addAttribute(SimpleAttributeSet.EMPTY, StyleConstants.Foreground,
+				Color.decode(EvoLudo.LOG_COLOR_ERROR));
 	}
 
 	protected static final String MENU_CLEAR = "clear";
@@ -126,13 +130,13 @@ public class MVConsole extends JComponent implements MultiView {
 		String pretty = msg;
 		AttributeSet attr = message;
 		if (level == Level.WARNING) {
-			pretty = "WARNING: " + msg;
+			pretty = EvoLudo.LOG_LABEL_WARNING + msg;
 			attr = warning;
 		} else if (level == Level.SEVERE) {
-			pretty = "ERROR: " + msg;
+			pretty = EvoLudo.LOG_LABEL_ERROR + msg;
 			attr = error;
 		} else if (level == Level.FINE || level == Level.FINER || level == Level.FINEST) {
-			pretty = "DEBUG: " + msg;
+			pretty = EvoLudo.LOG_LABEL_DEBUG + msg;
 			attr = debug;
 		}
 		text.setEditable(true);
