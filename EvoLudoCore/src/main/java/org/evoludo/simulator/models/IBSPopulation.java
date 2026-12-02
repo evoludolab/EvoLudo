@@ -5543,6 +5543,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * @see Model#encodeState(StringBuilder)
 	 */
 	public void encodeFitness(StringBuilder plist) {
+		// must be consistent with restoreFitness(Plist)
 		if (!hasLookupTable && module instanceof Payoffs)
 			plist.append(Plist.encodeKey("Fitness", scores));
 	}
@@ -5557,7 +5558,8 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * @see Model#restoreState(Plist)
 	 */
 	public boolean restoreFitness(Plist plist) {
-		if (!hasLookupTable) {
+		// must be consistent with encodeFitness(StringBuilder)
+		if (!hasLookupTable && module instanceof Payoffs) {
 			@SuppressWarnings("unchecked")
 			List<Double> fit = (List<Double>) plist.get("Fitness");
 			if (fit == null || fit.size() != nPopulation)

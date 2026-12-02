@@ -451,16 +451,6 @@ public class NetGames extends Discrete implements Payoffs,
 	public class IBSPop extends IBSDPopulation {
 
 		/**
-		 * The previous generation time.
-		 */
-		double prevgen = Double.MAX_VALUE;
-
-		/**
-		 * The mean fitness of individuals.
-		 */
-		double meanPerformance;
-
-		/**
 		 * The array with the mean, minimum, and maximum fitness of individuals.
 		 */
 		double[] performance;
@@ -491,14 +481,13 @@ public class NetGames extends Discrete implements Payoffs,
 			// do not call super
 			if (performance == null || performance.length != 3)
 				performance = new double[3];
-			meanPerformance = 0.0;
 			updateFitnessMean();
 		}
 
 		@Override
 		public String getStatus() {
-			return "Scores - mean: " + Formatter.formatFix(performance[0], 3) + " ("
-					+ Formatter.formatFix(meanPerformance, 3) + ")" + ", min: " + Formatter.formatFix(performance[1], 3)
+			return "Scores - mean: " + Formatter.formatFix(performance[0], 3)
+					+ ", min: " + Formatter.formatFix(performance[1], 3)
 					+ ", max: " + Formatter.formatFix(performance[2], 3);
 		}
 
@@ -540,7 +529,8 @@ public class NetGames extends Discrete implements Payoffs,
 		 * <li>removing links from more successful <em>and</em> less cooperative
 		 * individuals,
 		 * <li>adding links to more successful <em>and</em> more cooperative
-		 * individuals.
+		 * individuals. Links to existing neighbours are duplicated, which serves as
+		 * a stand-in for link weights, see {@link #addCandidate(int, int)}.
 		 * </ol>
 		 * 
 		 * @param focal the index of the individual to be updated
@@ -570,6 +560,15 @@ public class NetGames extends Discrete implements Payoffs,
 		 * comparison of their differences in fitness as well as in levels of
 		 * cooperativity. Links are more likely established to more successful
 		 * <em>and</em> more cooperative individuals.
+		 * 
+		 * <p>
+		 * <strong>Note:</strong> the candidate may already be a neighbour of the
+		 * focal individual. In that case an additional, duplicate link is
+		 * established. Duplicate links are intentional and serve as a stand-in for
+		 * link weights: each link represents one act of cooperation such that
+		 * repeated links strengthen the connection. A future extension could replace
+		 * duplicate links by proper link weights that are adjusted instead, which
+		 * would require weighted geometries.
 		 * 
 		 * @param focal the index of the focal individual
 		 * @param mdl   the index of the candidate member
@@ -660,10 +659,6 @@ public class NetGames extends Discrete implements Payoffs,
 		 * Update the mean, minimum, and maximum fitness of individuals.
 		 */
 		public void updateFitnessMean() {
-			double gen = engine.getModel().getUpdates();
-			double p = prevgen >= gen ? 0.0 : prevgen / gen;
-			double q = 1.0 - p;
-			prevgen = gen;
 			double sum = 0.0;
 			for (int n = 0; n < nPopulation; n++) {
 				double c = interaction.kout[n] * ratio;
@@ -680,7 +675,6 @@ public class NetGames extends Discrete implements Payoffs,
 			performance[0] = sum / nPopulation;
 			performance[1] = ArrayMath.min(scores);
 			performance[2] = ArrayMath.max(scores);
-			meanPerformance = meanPerformance * p + performance[0] * q;
 			if (Math.abs(performance[1] - performance[0]) < Model.EPS) {
 				performance[1] = -1.0;
 				performance[2] = 1.0;
@@ -854,30 +848,25 @@ public class NetGames extends Discrete implements Payoffs,
 		/**
 		 * {@inheritDoc}
 		 * <p>
-		 * Scores are derived from the network structure and recalculated on restore.
-		 * Fitness is not used. Only the running mean of the scores is encoded.
+		 * <strong>Note:</strong> intentionally empty. Scores are fully determined by
+		 * the network structure and recalculated on restore, see
+		 * {@link #restoreFitness(Plist)}. Encoding them would only add a redundant
+		 * array to the exported state.
 		 */
 		@Override
 		public void encodeFitness(StringBuilder plist) {
-			plist.append(Plist.encodeKey("MeanPerformance", meanPerformance));
-			plist.append(Plist.encodeKey("PreviousGeneration", prevgen));
+			// scores are encoded in the network structure
 		}
 
 		/**
 		 * {@inheritDoc}
 		 * <p>
-		 * Scores are recalculated from the restored network structure, while the
-		 * running mean of the scores is restored.
+		 * Scores are recalculated from the restored network structure, consistent
+		 * with {@link #encodeFitness(StringBuilder)}, which does not encode them.
 		 */
 		@Override
 		public boolean restoreFitness(Plist plist) {
 			updateFitnessMean();
-			Double mean = (Double) plist.get("MeanPerformance");
-			Double gen = (Double) plist.get("PreviousGeneration");
-			if (mean == null || gen == null)
-				return false;
-			meanPerformance = mean;
-			prevgen = gen;
 			return true;
 		}
 
