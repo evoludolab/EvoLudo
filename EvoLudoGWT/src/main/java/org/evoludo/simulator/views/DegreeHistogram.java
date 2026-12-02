@@ -42,13 +42,15 @@ import org.evoludo.simulator.geometries.GeometryFeatures;
 import org.evoludo.simulator.geometries.GeometryType;
 import org.evoludo.simulator.models.IBSPopulation;
 import org.evoludo.simulator.modules.Module;
+import org.evoludo.util.Formatter;
 
 /**
  * Histograms of the degree distributions of the interaction and competition
  * structures. Undirected structures show one histogram, directed ones show the
  * in-, out- and total degree distributions. Different interaction and
  * competition structures show histograms for both. DE models display a short
- * explanatory message instead, unless the PDE structure is irregular.
+ * explanatory message instead, unless the PDE structure is irregular. A
+ * dashed red line marks the average degree of each distribution.
  * <p>
  * The degree distributions are recomputed only for dynamic structures or if
  * not yet processed.
@@ -56,6 +58,11 @@ import org.evoludo.simulator.modules.Module;
  * @author Christoph Hauert
  */
 public class DegreeHistogram extends Histogram {
+
+	/**
+	 * The color of the line marking the average degree.
+	 */
+	private static final String AVERAGE_COLOR = "#f00";
 
 	/**
 	 * The flag to indicate whether the degree distributions have been processed.
@@ -167,8 +174,47 @@ public class DegreeHistogram extends Histogram {
 			getDegreeHistogramData(data, inter, 0, ibinwidth);
 			if (inter != comp)
 				getDegreeHistogramData(data, comp, inter.isUndirected() ? 1 : 3, ibinwidth);
+			for (HistoGraph g : graphs) {
+				if (g.getData() == data)
+					markAverageDegree(g, inter, comp);
+			}
 		}
 		degreeProcessed = true;
+	}
+
+	/**
+	 * Mark the average degree of the distribution shown in {@code graph} with a
+	 * dashed vertical line. The bar of degree {@code k} spans {@code [k, k+1)},
+	 * hence the line is shifted by one half to pass through the center of the bar
+	 * for regular graphs.
+	 *
+	 * @param graph the graph to mark
+	 * @param inter the interaction geometry
+	 * @param comp  the competition geometry
+	 */
+	private void markAverageDegree(HistoGraph graph, AbstractGeometry inter, AbstractGeometry comp) {
+		graph.clearMarkers();
+		int row = graph.getRow();
+		int nInter = inter.isUndirected() ? 1 : 3;
+		AbstractGeometry geometry = inter;
+		if (row >= nInter) {
+			geometry = comp;
+			row -= nInter;
+		}
+		GeometryFeatures features = geometry.getFeatures();
+		double avg;
+		switch (geometry.isUndirected() ? 0 : row) {
+			case 1:
+				avg = features.avgOut;
+				break;
+			case 2:
+				avg = features.avgTot;
+				break;
+			default:
+				avg = features.avgIn;
+		}
+		graph.addLineMarker(avg + 0.5, AVERAGE_COLOR, "average degree " + Formatter.format(avg, 2),
+				graph.getStyle().dashedLine);
 	}
 
 	@Override

@@ -355,7 +355,7 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 	 * Get the tooltip for bin {@code bar} of {@code graph} with integer values
 	 * {@code 0, 1, ..., max}, where value {@code v < n} maps to bin
 	 * {@code floor(v nBins / n)} and the last bin includes all values up to
-	 * {@code max}.
+	 * {@code max}. Notes of markers in the bin are included, if any.
 	 * 
 	 * @param graph   the graph
 	 * @param bar     the index of the bin
@@ -374,7 +374,11 @@ public abstract class Histogram extends AbstractView<HistoGraph> implements Basi
 		StringBuilder tip = new StringBuilder(TABLE_STYLE).append(tableRow(graph.getStyle().xLabel, range));
 		if (samples)
 			tip.append(tableRow(TIP_SAMPLES, (long) graph.getSamples(bar)));
-		return tip.append(tooltipValue(graph, bar)).append(TABLE_END).toString();
+		tip.append(tooltipValue(graph, bar));
+		String note = graph.getNoteAt(bar);
+		if (note != null)
+			tip.append(tableRow(TIP_NOTE, note));
+		return tip.append(TABLE_END).toString();
 	}
 
 	/**

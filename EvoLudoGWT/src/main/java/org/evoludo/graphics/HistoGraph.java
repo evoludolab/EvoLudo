@@ -118,7 +118,10 @@ import org.evoludo.ui.ContextMenuItem;
  * can have a color, description and optional dash pattern ({@code linestyle}).
  * Markers are added with {@link #addMarker(double, String, String)} (or the
  * overload that accepts a dash pattern) and cleared with
- * {@link #clearMarkers()}.</li>
+ * {@link #clearMarkers()}. Line markers, added with
+ * {@link #addLineMarker(double, String, String, int[])}, are instead drawn as a
+ * single vertical line at their exact x-coordinate, e.g. to indicate
+ * averages.</li>
  * <li>When markers are drawn the bin they hit is saved into {@link Marker#bin}
  * which allows the graph to include marker descriptions in tooltips.</li>
  * <li>The graph provides tooltip text for a pixel coordinate via
@@ -189,6 +192,12 @@ public class HistoGraph extends AbstractGraph<double[]> implements BasicTooltipP
 		int[] linestyle;
 
 		/**
+		 * The flag to indicate whether the marker is drawn as a single line at
+		 * {@code x} instead of bracketing the bin that contains {@code x}.
+		 */
+		boolean isLine = false;
+
+		/**
 		 * Create a new marker for the histogram at {@code x} with color {@code color}
 		 * and description {@code descr}.
 		 * 
@@ -240,6 +249,24 @@ public class HistoGraph extends AbstractGraph<double[]> implements BasicTooltipP
 	 */
 	public void addMarker(double x, String color, String descr, int[] linestyle) {
 		binmarkers.add(new Marker(x, color, descr, linestyle));
+	}
+
+	/**
+	 * Add line marker to histogram at {@code x} with color {@code color},
+	 * description {@code descr}, and linestyle {@code linestyle}. In contrast to
+	 * {@link #addMarker(double, String, String, int[])} the marker is drawn as a
+	 * single vertical line at {@code x} instead of bracketing the bin that
+	 * contains {@code x}.
+	 * 
+	 * @param x         the {@code x}-coordinate of the marker
+	 * @param color     the color of the marker
+	 * @param descr     the description of the marker
+	 * @param linestyle the linestyle of the marker
+	 */
+	public void addLineMarker(double x, String color, String descr, int[] linestyle) {
+		Marker mark = new Marker(x, color, descr, linestyle);
+		mark.isLine = true;
+		binmarkers.add(mark);
 	}
 
 	/**
@@ -737,10 +764,17 @@ public class HistoGraph extends AbstractGraph<double[]> implements BasicTooltipP
 			g.setStrokeStyle(mark.color == null ? markerColors[n++ % nMarkers] : mark.color);
 			if (mark.linestyle != null)
 				g.setLineDash(mark.linestyle);
-			if (bin > 0)
-				strokeLine(x, 0.0, x, h);
-			if (bin < nBins - 1)
-				strokeLine(x + barwidth, 0.0, x + barwidth, h);
+			if (mark.isLine) {
+				double w = bounds.getWidth();
+				double lx = (mark.x - style.xMin) / (style.xMax - style.xMin) * w - 0.5;
+				if (lx >= 0.0 && lx <= w)
+					strokeLine(lx, 0.0, lx, h);
+			} else {
+				if (bin > 0)
+					strokeLine(x, 0.0, x, h);
+				if (bin < nBins - 1)
+					strokeLine(x + barwidth, 0.0, x + barwidth, h);
+			}
 			g.setLineDash(style.solidLine);
 		}
 	}
