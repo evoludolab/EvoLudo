@@ -1556,24 +1556,24 @@ public abstract class IBS extends Model {
 				 * <p>
 				 * Parse fraction of links to rewire in geometry. {@code arg} rewiring of
 				 * interaction and competition graphs can be specified by two values separated
-				 * by {@value CLOParser#CLOParser#VECTOR_DELIMITER}. {@code arg} can be a single
+				 * by {@value CLOParser#VECTOR_DELIMITER}. {@code arg} can be a single
 				 * value or an array of values with the separator
 				 * {@value CLOParser#SPECIES_DELIMITER}. The parser cycles through {@code arg}
-				 * until all populations/species have the rewiring set.
+				 * until all populations/species have the rewiring set. The fractions are
+				 * applied only if all are valid.
 				 * 
 				 * @param arg the (array of) rewiring fraction(s)
+				 * 
+				 * @see #parseWiring(String)
 				 */
 				@Override
 				public boolean parse(String arg) {
-					String[] rewireargs = arg.split(CLOParser.SPECIES_DELIMITER);
+					double[][] rewire = parseWiring(arg);
+					if (rewire == null)
+						return false;
 					int n = 0;
-					for (Module<?> mod : species) {
-						IBSPopulation<?, ?> pop = mod.getIBSPopulation();
-						double[] rewire = CLOParser.parseVector(rewireargs[n++ % rewireargs.length]);
-						if (rewire.length == 0)
-							return false;
-						pop.setRewire(rewire);
-					}
+					for (Module<?> mod : species)
+						mod.getIBSPopulation().setRewire(rewire[n++]);
 					return true;
 				}
 			});
@@ -1590,29 +1590,57 @@ public abstract class IBS extends Model {
 				/**
 				 * {@inheritDoc}
 				 * <p>
-				 * Parse fraction of links to add in geometry. {@code arg} rewiring of
+				 * Parse fraction of links to add in geometry. {@code arg} adding links to
 				 * interaction and competition graphs can be specified by two values separated
 				 * by {@value CLOParser#VECTOR_DELIMITER}. {@code arg} can be a single
 				 * value or an array of values with the separator
 				 * {@value CLOParser#SPECIES_DELIMITER}. The parser cycles through {@code arg}
-				 * until all populations/species have the rewiring set.
+				 * until all populations/species have the fraction of added links set. The
+				 * fractions are applied only if all are valid.
 				 * 
-				 * @param arg the (array of) rewiring fraction(s)
+				 * @param arg the (array of) fraction(s) of links to add
+				 * 
+				 * @see #parseWiring(String)
 				 */
 				@Override
 				public boolean parse(String arg) {
-					String[] addargs = arg.split(CLOParser.SPECIES_DELIMITER);
+					double[][] add = parseWiring(arg);
+					if (add == null)
+						return false;
 					int n = 0;
-					for (Module<?> mod : species) {
-						IBSPopulation<?, ?> pop = mod.getIBSPopulation();
-						double[] add = CLOParser.parseVector(addargs[n++ % addargs.length]);
-						if (add.length == 0)
-							return false;
-						pop.setAddwire(add);
-					}
+					for (Module<?> mod : species)
+						mod.getIBSPopulation().setAddwire(add[n++]);
 					return true;
 				}
 			});
+
+	/**
+	 * Parse the fractions of links to rewire or add for all species, see
+	 * {@link #cloGeometryRewire} and {@link #cloGeometryAddwire}. The species
+	 * entries in {@code arg} are separated by {@value CLOParser#SPECIES_DELIMITER}
+	 * and the parser cycles through them until all species are set. Each entry is
+	 * either a single value for both the interaction and competition graphs or two
+	 * values separated by {@value CLOParser#VECTOR_DELIMITER}.
+	 * <p>
+	 * All entries are parsed before any is applied, which ensures that an invalid
+	 * entry for one species does not leave the other species with new values.
+	 *
+	 * @param arg the (array of) fraction(s)
+	 * @return the fractions for each species or {@code null} if any entry is
+	 *         empty or invalid
+	 */
+	private double[][] parseWiring(String arg) {
+		String[] args = arg.split(CLOParser.SPECIES_DELIMITER);
+		int nSpec = species.size();
+		double[][] wiring = new double[nSpec][];
+		for (int n = 0; n < nSpec; n++) {
+			double[] fractions = CLOParser.parseVector(args[n % args.length]);
+			if (fractions.length == 0)
+				return null;
+			wiring[n] = fractions;
+		}
+		return wiring;
+	}
 
 	/**
 	 * Command line option to enable consistency checks.

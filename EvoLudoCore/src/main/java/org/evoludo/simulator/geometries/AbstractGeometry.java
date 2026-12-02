@@ -1208,8 +1208,8 @@ public abstract class AbstractGeometry {
 			if (!swapEdges(first, firstneigh, second, secondneigh))
 				continue;
 			if (!isGraphConnected()) {
-				// revert swap if graph got disconnected
-				swapEdges(first, firstneigh, second, secondneigh);
+				// revert swap if graph got disconnected: now first-secondneigh and
+				// second-firstneigh are linked
 				swapEdges(first, secondneigh, second, firstneigh);
 			}
 			done += 2;
@@ -1726,15 +1726,28 @@ public abstract class AbstractGeometry {
 
 	/**
 	 * Rewire an undirected edge so that an edge formerly connecting {@code focal}
-	 * and {@code oldneigh} now connects {@code focal} and {@code newneigh}.
+	 * and {@code oldneigh} now connects {@code focal} and {@code newneigh}. The
+	 * degree of {@code focal} is unchanged, while {@code oldneigh} loses and
+	 * {@code newneigh} gains one neighbour. Hence, the geometry is no longer
+	 * regular and is marked as rewired, see {@link #isRegular()} and
+	 * {@link #isRewired()}. Statistics are not updated until
+	 * {@link #getFeatures()} is called to recompute them.
+	 * <p>
+	 * <strong>Note:</strong> the caller must ensure that {@code focal} and
+	 * {@code oldneigh} are connected, and that {@code newneigh} differs from
+	 * {@code focal} and is not yet a neighbour of {@code focal}, see
+	 * {@link #isNeighborOf(int, int)}. Otherwise the graph ends up with
+	 * self-loops or double links.
 	 *
 	 * @param focal    the node whose neighbour should change
 	 * @param newneigh the new neighbour
 	 * @param oldneigh the previous neighbour to disconnect
 	 */
 	public void rewireEdgeAt(int focal, int newneigh, int oldneigh) {
-		rewireLinkAt(focal, newneigh, oldneigh);
-		rewireLinkAt(newneigh, focal, oldneigh);
+		removeEdgeAt(focal, oldneigh);
+		addEdgeAt(focal, newneigh);
+		isRegular = false;
+		isRewired = true;
 	}
 
 	/**
