@@ -182,11 +182,26 @@ public class SecondNeighbourGeometry extends SquareGeometry {
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Requires square lattices with even side lengths.
+	 */
+	@Override
+	protected int feasibleSize(int request) {
+		return squareSize(request, true);
+	}
+
+	@Override
+	public String getSizeRequirement() {
+		return "even integer square size";
+	}
+
 	@Override
 	protected boolean checkSettings() {
 		// interspecies geometries add a self-loop (see initSecondNeighbour()) on top
 		// of the four diagonal neighbours
 		connectivity = isInterspecies() ? 5 : 4;
-		return ensureSquareSize(true);
+		return false;
 	}
 }

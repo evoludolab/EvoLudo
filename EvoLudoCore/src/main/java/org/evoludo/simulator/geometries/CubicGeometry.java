@@ -321,18 +321,31 @@ public class CubicGeometry extends AbstractLattice {
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Requires cubic lattices with side lengths of at least {@code 2}. The size
+	 * {@code 25000} is reserved for {@code 50x50x10} lattices.
+	 */
+	@Override
+	protected int feasibleSize(int request) {
+		if (request == 25000)
+			return request;
+		int side = Math.max((int) Math.floor(Math.pow(request, 1.0 / 3.0) + 0.5), 2);
+		return side * side * side;
+	}
+
+	@Override
+	public String getSizeRequirement() {
+		return "integer cube size";
+	}
+
 	@Override
 	protected boolean checkSettings() {
 		boolean doReset = false;
 		int range;
 		if (size != 25000) {
 			int side = Math.max((int) Math.floor(Math.pow(size, 1.0 / 3.0) + 0.5), 2);
-			int side3 = side * side * side;
-			if (setSize(side3)) {
-				if (engine.getModule().cloNPopulation.isSet())
-					warn("requires integer cube size - using " + size + "!");
-				doReset = true;
-			}
 			range = Math.min(side / 2,
 					Math.max(1, (int) (Math.pow(connectivity + 1.5, 1.0 / 3.0) / 2.0)));
 		} else {

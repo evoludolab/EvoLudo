@@ -96,24 +96,47 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The size is determined by the unit, see {@link #getUnit(int)}.
+	 */
 	@Override
-	protected boolean checkSettings() {
-		return enforceSize(requiredSize(getUnit()));
+	protected int feasibleSize(int request) {
+		return requiredSize(getUnit(request));
+	}
+
+	@Override
+	public String getSizeRequirement() {
+		return "complete units of strong amplifier";
 	}
 
 	/**
 	 * Determine the unit \(n\geq 5\) of the strong amplifier with the size closest
-	 * to the size of this geometry. In particular, the size of a strong amplifier
-	 * maps back to its own unit.
+	 * to the size of this geometry.
 	 *
 	 * @return the unit \(n\)
+	 *
+	 * @see #getUnit(int)
 	 */
 	private int getUnit() {
+		return getUnit(size);
+	}
+
+	/**
+	 * Determine the unit \(n\geq 5\) of the strong amplifier with the size closest
+	 * to {@code request}. In particular, the size of a strong amplifier maps back
+	 * to its own unit.
+	 *
+	 * @param request the requested size
+	 * @return the unit \(n\)
+	 */
+	private static int getUnit(int request) {
 		int unit13 = 5;
 		int lower = requiredSize(unit13);
 		while (true) {
 			int upper = requiredSize(unit13 + 1);
-			if (upper - size >= size - lower)
+			if (upper - request >= request - lower)
 				return unit13;
 			lower = upper;
 			unit13++;

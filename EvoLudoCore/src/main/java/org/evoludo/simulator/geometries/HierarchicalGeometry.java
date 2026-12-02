@@ -31,6 +31,7 @@
 package org.evoludo.simulator.geometries;
 
 import java.util.Arrays;
+import java.util.Objects;
 
 import org.evoludo.simulator.EvoLudo;
 import org.evoludo.util.CLOParser;
@@ -115,6 +116,59 @@ public class HierarchicalGeometry extends AbstractLattice {
 		return hierarchy;
 	}
 
+	/**
+	 * The specifications for which {@link #sizedLevels} and {@link #sizedType}
+	 * were determined, or {@code null} if none.
+	 *
+	 * @see #feasibleSize(int)
+	 */
+	private String sizedSpecs = null;
+
+	/**
+	 * The processed hierarchy levels, excluding the deme size, for
+	 * {@link #sizedSpecs}.
+	 *
+	 * @see #feasibleSize(int)
+	 */
+	private int[] sizedLevels = null;
+
+	/**
+	 * The processed sub-geometry for {@link #sizedSpecs}.
+	 *
+	 * @see #feasibleSize(int)
+	 */
+	private GeometryType sizedType = null;
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The size is determined by the hierarchy levels and the sub-geometry, which
+	 * are processed in {@link #checkSettings()} once per specification. The size
+	 * of the demes then follows from {@code request}, same as in
+	 * {@link #calcUnitSize()}.
+	 */
+	@Override
+	protected int feasibleSize(int request) {
+		if (sizedLevels == null || !Objects.equals(sizedSpecs, specs)) {
+			HierarchicalGeometry probe = (HierarchicalGeometry) checkedCopy(request);
+			sizedLevels = Arrays.copyOf(probe.hierarchy, probe.hierarchy.length - 1);
+			sizedType = probe.subType;
+			sizedSpecs = specs;
+		}
+		int prod = 1;
+		for (int level : sizedLevels)
+			prod *= level;
+		if (sizedType == GeometryType.WELLMIXED)
+			return Math.max(2, request > 0 ? request / Math.max(1, prod) : 2) * prod;
+		int subside = (int) Math.sqrt(Math.max(9, request / prod));
+		return subside * subside * prod;
+	}
+
+	@Override
+	public String getSizeRequirement() {
+		return "hierarchy levels " + Formatter.format(hierarchy);
+	}
+
 	@Override
 	protected boolean checkSettings() {
 		boolean reset = false;
@@ -184,12 +238,7 @@ public class HierarchicalGeometry extends AbstractLattice {
 			default:
 				throw new IllegalStateException("Unhandled sub-geometry type: " + subType);
 		}
-		if (setSize(nIndiv)) {
-			if (engine.getModule().cloNPopulation.isSet())
-				warn("hierarchies " + Formatter.format(hierarchy) + " require population size " + size + "!");
-			return true;
-		}
-		return false;
+		return setSize(nIndiv);
 	}
 
 	/**

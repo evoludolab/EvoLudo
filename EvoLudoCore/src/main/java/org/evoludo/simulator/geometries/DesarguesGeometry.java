@@ -77,10 +77,19 @@ public class DesarguesGeometry extends AbstractGeometry {
 		addEdgeAt(14, 19);
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The graph has a fixed number of nodes.
+	 */
+	@Override
+	protected int feasibleSize(int request) {
+		return 20;
+	}
+
 	@Override
 	protected boolean checkSettings() {
-		boolean doReset = enforceSize(20);
 		connectivity = 3.0;
-		return doReset;
+		return false;
 	}
 }

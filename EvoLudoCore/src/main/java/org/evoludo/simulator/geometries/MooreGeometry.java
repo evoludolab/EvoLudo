@@ -102,11 +102,26 @@ public class MooreGeometry extends SquareGeometry {
 		SquareGeometry.initSquare(geometry, side, fullside, offset, fixedBoundary);
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Requires square lattices.
+	 */
+	@Override
+	protected int feasibleSize(int request) {
+		return squareSize(request, false);
+	}
+
+	@Override
+	public String getSizeRequirement() {
+		return "integer square size";
+	}
+
 	@Override
 	protected boolean checkSettings() {
 		// interspecies geometries add a self-loop (see initMoore()) on top of the
 		// eight lattice neighbours
 		connectivity = isInterspecies() ? 9 : 8;
-		return ensureSquareSize(false);
+		return false;
 	}
 }

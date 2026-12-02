@@ -78,10 +78,19 @@ public class HeawoodGeometry extends AbstractGeometry {
 		addEdgeAt(12, 3);
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The graph has a fixed number of nodes.
+	 */
+	@Override
+	protected int feasibleSize(int request) {
+		return 14;
+	}
+
 	@Override
 	protected boolean checkSettings() {
-		boolean doReset = enforceSize(14);
 		connectivity = 3.0;
-		return doReset;
+		return false;
 	}
 }

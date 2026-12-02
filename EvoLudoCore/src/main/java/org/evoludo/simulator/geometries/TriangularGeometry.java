@@ -147,9 +147,24 @@ public class TriangularGeometry extends AbstractLattice {
 		isValid = true;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Requires square lattices with even side lengths.
+	 */
+	@Override
+	protected int feasibleSize(int request) {
+		return squareSize(request, true);
+	}
+
+	@Override
+	public String getSizeRequirement() {
+		return "even integer square size";
+	}
+
 	@Override
 	protected boolean checkSettings() {
-		boolean doReset = ensureSquareSize(true);
+		boolean doReset = false;
 		// interspecies geometries add a self-loop (see init()) on top of the three
 		// lattice neighbours
 		double k = isInterspecies() ? 4 : 3;

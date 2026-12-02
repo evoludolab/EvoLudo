@@ -218,9 +218,24 @@ public class SquareGeometry extends AbstractLattice {
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Requires square lattices.
+	 */
+	@Override
+	protected int feasibleSize(int request) {
+		return squareSize(request, false);
+	}
+
+	@Override
+	public String getSizeRequirement() {
+		return "integer square size";
+	}
+
 	@Override
 	protected boolean checkSettings() {
-		boolean doReset = ensureSquareSize(false);
+		boolean doReset = false;
 		int side = (int) Math.floor(Math.sqrt(size) + 0.5);
 		int range = Math.min(side / 2, Math.max(1, (int) (Math.sqrt(connectivity + 1.5) / 2.0)));
 		int count = (2 * range + 1) * (2 * range + 1) - 1;

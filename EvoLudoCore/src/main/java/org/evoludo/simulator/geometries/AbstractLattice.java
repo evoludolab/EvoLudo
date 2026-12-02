@@ -96,25 +96,20 @@ public abstract class AbstractLattice extends AbstractGeometry {
 	}
 
 	/**
-	 * Enforce square lattice size and optionally even side lengths.
+	 * Determine the square lattice size closest to {@code request}, optionally
+	 * with even side lengths.
 	 *
+	 * @param request         the requested size
 	 * @param requireEvenSide {@code true} if the side length must be even
-	 * @return {@code true} if the size had to be adjusted
+	 * @return the closest square size
+	 *
+	 * @see #feasibleSize(int)
 	 */
-	protected boolean ensureSquareSize(boolean requireEvenSide) {
-		boolean doReset = false;
-		int side = (int) Math.floor(Math.sqrt(size) + 0.5);
+	protected static int squareSize(int request, boolean requireEvenSide) {
+		int side = (int) Math.floor(Math.sqrt(request) + 0.5);
 		if (requireEvenSide)
 			side = (side + 1) / 2 * 2;
-		int side2 = side * side;
-		if (setSize(side2)) {
-			if (engine.getModule().cloNPopulation.isSet()) {
-				String parity = requireEvenSide ? "even integer " : "integer ";
-				warn("requires " + parity + "square size - using " + size + "!");
-			}
-			doReset = true;
-		}
-		return doReset;
+		return side * side;
 	}
 
 	@Override

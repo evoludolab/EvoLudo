@@ -1519,16 +1519,17 @@ public abstract class IBS extends Model {
 							// creates new competition geometry
 							IBSPopulation<?, ?> ibs = mod.getIBSPopulation();
 							String geomarg = geomargs[n % geomargs.length];
-							AbstractGeometry current = ibs.competition;
+							// compare to requested geometry, not a fallback to the interaction geometry
+							AbstractGeometry current = ibs.getRequestedCompetition();
 							AbstractGeometry next = AbstractGeometry.create(engine, geomarg, current);
 							if (next != current) {
 								next.parse();
-								ibs.competition = next;
+								ibs.setRequestedCompetition(next);
 								doReset = true;
 							}
 							if (n > 0)
 								canonical.append(CLOParser.SPECIES_DELIMITER);
-							canonical.append(ibs.competition.getCLOArg());
+							canonical.append(next.getCLOArg());
 							n++;
 						}
 						engine.requiresReset(doReset);

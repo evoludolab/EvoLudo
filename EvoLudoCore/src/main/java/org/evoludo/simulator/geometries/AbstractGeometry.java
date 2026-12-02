@@ -290,11 +290,29 @@ public abstract class AbstractGeometry {
 	boolean isRegular = false;
 
 	/**
-	 * {@code true} to suppress warnings while probing sizes.
+	 * Warnings collected while updating the geometry, or {@code null} if warnings
+	 * are logged immediately.
 	 *
-	 * @see #probeSize(int)
+	 * @see #updateSize(int, double, double)
 	 */
-	private boolean isProbe = false;
+	private List<String> deferredWarnings = null;
+
+	/**
+	 * The settings requested in the most recent update of the geometry that
+	 * resulted in warnings, or {@code null} if none. The size is excluded because
+	 * different models may request different sizes for the same geometry.
+	 *
+	 * @see #updateSize(int, double, double)
+	 */
+	private String warnedRequest = null;
+
+	/**
+	 * The warnings logged for {@link #warnedRequest}. The same warnings for the
+	 * same request are not repeated, e.g. when re-applying the same options.
+	 *
+	 * @see #updateSize(int, double, double)
+	 */
+	private List<String> warned = null;
 
 	/**
 	 * {@code true} if rewiring should be applied.
@@ -725,7 +743,8 @@ public abstract class AbstractGeometry {
 	 * @return {@code true} if adjustments require a reset
 	 */
 	public final boolean check() {
-		boolean doReset = checkSettings();
+		boolean doReset = setSize(feasibleSize(size));
+		doReset |= checkSettings();
 		validateRewiring();
 		if (doReset)
 			isValid = false;
@@ -734,7 +753,79 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Hook for subclasses to implement geometry specific checks.
+	 * Determine the size of this geometry that is closest to the requested size.
+	 * This is the only place where geometries impose restrictions on their size,
+	 * e.g. lattices require square numbers of nodes or named graphs a fixed number
+	 * of nodes. By default any size is feasible.
+	 *
+	 * <h3>Requirements/notes:</h3>
+	 * <ol>
+	 * <li>Must neither change the geometry nor log warnings. Warnings about
+	 * adjusted sizes are up to the caller, which knows whether the size was
+	 * actually requested.</li>
+	 * <li>Feasible sizes must map to themselves, i.e.
+	 * {@code feasibleSize(feasibleSize(n)) == feasibleSize(n)}.</li>
+	 * <li>Called by {@link #check()} before {@link #checkSettings()}, which hence
+	 * sees a feasible size.</li>
+	 * </ol>
+	 *
+	 * @param request the requested size
+	 * @return the feasible size closest to {@code request}
+	 *
+	 * @see #commonSize(AbstractGeometry, int)
+	 */
+	protected int feasibleSize(int request) {
+		return request;
+	}
+
+	/**
+	 * Describe the restrictions on the size of this geometry for warnings about
+	 * adjusted sizes, e.g. {@code "integer square size"}, see
+	 * {@link #feasibleSize(int)}.
+	 *
+	 * @return the description of the size requirement or {@code null} if none
+	 */
+	public String getSizeRequirement() {
+		return null;
+	}
+
+	/**
+	 * Report an adjusted size {@code size} in a warning message, including the
+	 * size requirement if available, see {@link #getSizeRequirement()}.
+	 *
+	 * @param size the adjusted size
+	 * @param what the quantity that was adjusted, e.g. {@code "size"}
+	 * @return the warning message
+	 */
+	public String describeSizeAdjustment(int size, String what) {
+		String requirement = getSizeRequirement();
+		if (requirement == null)
+			return getLabel() + "requires " + what + " " + size + "!";
+		return getLabel() + "requires " + requirement + " - using " + what + " " + size + "!";
+	}
+
+	/**
+	 * Apply {@link #checkSettings()} to a copy of the configuration with size
+	 * {@code request} and discard its warnings. Useful for geometries whose size
+	 * restrictions cannot be determined independently of their other settings.
+	 * Neither changes this geometry nor logs warnings.
+	 *
+	 * @param request the requested size
+	 * @return the checked copy of the configuration
+	 *
+	 * @see #feasibleSize(int)
+	 */
+	protected final AbstractGeometry checkedCopy(int request) {
+		AbstractGeometry probe = cloneConfig();
+		probe.deferredWarnings = new ArrayList<>();
+		probe.size = request;
+		probe.checkSettings();
+		return probe;
+	}
+
+	/**
+	 * Hook for subclasses to implement geometry specific checks. The size of the
+	 * geometry is already feasible, see {@link #feasibleSize(int)}.
 	 *
 	 * @return {@code true} if adjustments require a reset
 	 */
@@ -773,28 +864,15 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Ensure the geometry uses at least {@code requiredSize} nodes.
-	 *
-	 * @param requiredSize the minimum allowed size
-	 * @return {@code true} if enforcing the size changed the network
-	 */
-	protected boolean enforceSize(int requiredSize) {
-		if (setSize(requiredSize)) {
-			if (engine.getModule().cloNPopulation.isSet())
-				warn("requires size " + requiredSize + "!");
-			return true;
-		}
-		return false;
-	}
-
-	/**
 	 * Log a warning message using the geometry-conditioned label.
 	 *
 	 * @param message the message to log
 	 */
 	protected void warn(String message) {
-		if (isProbe)
+		if (deferredWarnings != null) {
+			deferredWarnings.add(getLabel() + message);
 			return;
+		}
 		engine.logWarning(getLabel() + message);
 	}
 
@@ -803,7 +881,7 @@ public abstract class AbstractGeometry {
 	 *
 	 * @return the label to prepend to log output
 	 */
-	protected String getLabel() {
+	public String getLabel() {
 		String label = getName();
 		if (label == null || label.isEmpty())
 			return type.name() + ": ";
@@ -1005,17 +1083,50 @@ public abstract class AbstractGeometry {
 				isRegular = false;
 				isRewired = true;
 			}
+		} else {
+			// graph is directed
+			if (pRewire > 0.0) {
+				rewireDirected();
+				isRewired = true;
+			}
+			if (pAddwire > 0.0) {
+				addDirected();
+				isRegular = false;
+				isRewired = true;
+			}
+		}
+		canonicalizeInlinks();
+	}
+
+	/**
+	 * Bring the incoming links of unique geometries into canonical order, which
+	 * {@link #decodeGeometry(Plist)} reproduces from the outgoing links alone.
+	 * The order matters because random neighbours are drawn based on their
+	 * position, and restored states must continue exactly where they left off.
+	 *
+	 * <h3>Requirements/notes:</h3>
+	 * <ol>
+	 * <li>Undirected graphs: incoming links in the same order as outgoing links.
+	 * Undirected networks built with {@link #addEdgeAt(int, int)} already satisfy
+	 * this; lattices list their outgoing links in geometric order instead.</li>
+	 * <li>Directed graphs: incoming links in ascending order.
+	 * {@link #addLinkAt(int, int)} maintains this for links added later, e.g. in
+	 * dynamical networks.</li>
+	 * <li>Geometries that are not unique are never exported and hence left
+	 * untouched.</li>
+	 * </ol>
+	 *
+	 * @see #reconstructInlinks()
+	 */
+	private void canonicalizeInlinks() {
+		if (!isUnique() || in == null)
 			return;
-		}
-		// graph is directed
-		if (pRewire > 0.0) {
-			rewireDirected();
-			isRewired = true;
-		}
-		if (pAddwire > 0.0) {
-			addDirected();
-			isRegular = false;
-			isRewired = true;
+		for (int n = 0; n < size; n++) {
+			if (isUndirected)
+				// undirected: kin[n] == kout[n]
+				System.arraycopy(out[n], 0, in[n], 0, kout[n]);
+			else
+				Arrays.sort(in[n], 0, kin[n]);
 		}
 	}
 
@@ -1420,10 +1531,13 @@ public abstract class AbstractGeometry {
 	 * <h3>Requirements/notes:</h3>
 	 * <ol>
 	 * <li>Allocates additional memory for adjacency lists as needed.</li>
+	 * <li>Outgoing links are appended. Incoming links are appended for undirected
+	 * graphs but inserted in ascending order for directed graphs, which keeps
+	 * them in canonical order (see {@link #canonicalizeInlinks()}).</li>
 	 * <li>Marks the geometry as requiring recomputation of statistics (via
 	 * {@link #getFeatures()}) before cached values are used again.</li>
 	 * </ol>
-	 * 
+	 *
 	 * @param from the source node index
 	 * @param to   the destination node index
 	 */
@@ -1451,7 +1565,16 @@ public abstract class AbstractGeometry {
 			in[to] = newmem;
 			mem = newmem;
 		}
-		mem[ki] = from;
+		int pos = ki;
+		if (!isUndirected) {
+			// insertion point; duplicate links (e.g. in dynamical networks) are
+			// inserted next to the existing one
+			pos = Arrays.binarySearch(mem, 0, ki, from);
+			if (pos < 0)
+				pos = -pos - 1;
+			System.arraycopy(mem, pos, mem, pos + 1, ki - pos);
+		}
+		mem[pos] = from;
 		kin[to]++;
 		features = null;
 	}
@@ -1892,44 +2015,63 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Update this geometry to the requested population size if this changes its
-	 * effective structure.
-	 * <p>
-	 * <strong>Note:</strong> {@link #check()} reports every adjustment of the
-	 * requested settings. This includes rounding {@code populationSize} to the
-	 * size the geometry already has, which neither requires a reset nor invalidates
-	 * the network. Hence, the settings before and after are compared instead.
+	 * Update this geometry to the requested size if this changes its effective
+	 * structure, see {@link #updateSize(int, double, double)}.
 	 *
-	 * @param populationSize the requested population size
+	 * @param request the requested size
+	 * @return {@code true} if the geometry changed and a reset is required
+	 */
+	public boolean updateSize(int request) {
+		return updateSize(request, pRewire, pAddwire);
+	}
+
+	/**
+	 * Update this geometry to the requested size and probabilities for rewiring
+	 * and adding links if this changes its effective structure.
+	 *
+	 * <h3>Requirements/notes:</h3>
+	 * <ol>
+	 * <li>{@link #check()} reports every adjustment of the requested settings,
+	 * including rounding the size to the one the geometry already has, or
+	 * rejecting rewiring or adding links again. Neither requires a reset nor
+	 * invalidates the network. Hence, the configurations before and after are
+	 * compared instead, which requires that the probabilities are set together
+	 * with the size.</li>
+	 * <li>The size is adjusted to the closest feasible size, see
+	 * {@link #feasibleSize(int)}, without warning. Reporting adjusted sizes is up
+	 * to the caller.</li>
+	 * <li>Other warnings are not repeated for the same request, regardless of the
+	 * requested size. In particular, re-applying the same options does not repeat
+	 * them.</li>
+	 * </ol>
+	 *
+	 * @param request the requested size
+	 * @param rewire  the requested probability for rewiring links
+	 * @param addwire the requested probability for adding links
 	 * @return {@code true} if the geometry changed and a reset is required
 	 *
 	 * @see #similar(AbstractGeometry)
 	 */
-	public boolean updateSize(int populationSize) {
-		return updateSize(populationSize, pRewire, pAddwire);
-	}
-
-	/**
-	 * Update this geometry to the requested population size and probabilities for
-	 * rewiring and adding links if this changes its effective structure.
-	 * <p>
-	 * <strong>Note:</strong> geometries may reject rewiring or adding links. In
-	 * order to not mistake every rejection for a change, the probabilities must be
-	 * set together with the size.
-	 *
-	 * @param populationSize the requested population size
-	 * @param rewire         the requested probability for rewiring links
-	 * @param addwire        the requested probability for adding links
-	 * @return {@code true} if the geometry changed and a reset is required
-	 *
-	 * @see #updateSize(int)
-	 */
-	public boolean updateSize(int populationSize, double rewire, double addwire) {
+	public boolean updateSize(int request, double rewire, double addwire) {
 		AbstractGeometry previous = cloneConfig();
-		setSize(populationSize);
+		setSize(request);
 		setRewire(rewire);
 		setAddwire(addwire);
-		check();
+		String requested = getCLOArg() + "|" + connectivity + "|" + pRewire + "|" + pAddwire + "|"
+				+ isInterspecies;
+		deferredWarnings = new ArrayList<>();
+		try {
+			check();
+		} finally {
+			List<String> warnings = deferredWarnings;
+			deferredWarnings = null;
+			if (!warnings.isEmpty() && !(requested.equals(warnedRequest) && warnings.equals(warned))) {
+				for (String warning : warnings)
+					engine.logWarning(warning);
+				warnedRequest = requested;
+				warned = warnings;
+			}
+		}
 		if (!previous.similar(this))
 			return true;
 		isValid = previous.isValid;
@@ -1937,59 +2079,44 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Determine the size this geometry adopts if {@code populationSize} is
-	 * requested. Neither changes this geometry nor emits warnings.
-	 *
-	 * @param populationSize the requested population size
-	 * @return the resulting size of the geometry
-	 */
-	private int probeSize(int populationSize) {
-		AbstractGeometry probe = cloneConfig();
-		probe.isProbe = true;
-		probe.setSize(populationSize);
-		probe.checkSettings();
-		return probe.size;
-	}
-
-	/**
 	 * Check whether both this and the {@code other} geometry support
-	 * {@code populationSize} without adjustments.
+	 * {@code size} without adjustments.
 	 *
-	 * @param other          the other geometry
-	 * @param populationSize the population size
+	 * @param other the other geometry
+	 * @param size  the size to check
 	 * @return {@code true} if both geometries support the size
 	 */
-	private boolean isCommonSize(AbstractGeometry other, int populationSize) {
-		return probeSize(populationSize) == populationSize && other.probeSize(populationSize) == populationSize;
+	private boolean isCommonSize(AbstractGeometry other, int size) {
+		return feasibleSize(size) == size && other.feasibleSize(size) == size;
 	}
 
 	/**
-	 * Find a size that is supported by this and the {@code other} geometry, see
-	 * {@link #probeSize(int)}. Prefers the size that results from adjusting the
+	 * Find a size that is feasible for this and the {@code other} geometry, see
+	 * {@link #feasibleSize(int)}. Prefers the size that results from adjusting the
 	 * size of one geometry to the other. If those remain incompatible, the closest
-	 * size is returned that lies within a factor of two of {@code populationSize}.
+	 * size is returned that lies within a factor of two of {@code request}.
 	 *
-	 * @param other          the other geometry
-	 * @param populationSize the requested population size
+	 * @param other   the other geometry
+	 * @param request the requested size
 	 * @return the common size or {@code -1} if none was found
 	 */
-	public int commonSize(AbstractGeometry other, int populationSize) {
-		int common = other.probeSize(probeSize(populationSize));
+	public int commonSize(AbstractGeometry other, int request) {
+		int common = other.feasibleSize(feasibleSize(request));
 		if (isCommonSize(other, common))
 			return common;
-		common = probeSize(common);
+		common = feasibleSize(common);
 		if (isCommonSize(other, common))
 			return common;
-		int min = Math.max(1, populationSize / 2);
-		int max = 2 * populationSize;
+		int min = Math.max(1, request / 2);
+		int max = 2 * request;
 		// no need to search if the size of one geometry is fixed
-		if (probeSize(min) == probeSize(max) || other.probeSize(min) == other.probeSize(max))
+		if (feasibleSize(min) == feasibleSize(max) || other.feasibleSize(min) == other.feasibleSize(max))
 			return -1;
-		for (int d = 1; d <= populationSize; d++) {
-			if (populationSize - d >= min && isCommonSize(other, populationSize - d))
-				return populationSize - d;
-			if (isCommonSize(other, populationSize + d))
-				return populationSize + d;
+		for (int d = 1; d <= request; d++) {
+			if (request - d >= min && isCommonSize(other, request - d))
+				return request - d;
+			if (isCommonSize(other, request + d))
+				return request + d;
 		}
 		return -1;
 	}
@@ -2097,13 +2224,7 @@ public abstract class AbstractGeometry {
 			for (int n = 0; n < size; n++)
 				plist.append(Plist.encodeKey(Integer.toString(n), out[n], kout[n]));
 			plist.append("</dict>\n");
-			// note: in[] and kin[] can be reconstructed on restore if same as out[], kout[]
-			if (!isInOrder()) {
-				plist.append("<key>Inlinks</key>\n<dict>\n");
-				for (int n = 0; n < size; n++)
-					plist.append(Plist.encodeKey(Integer.toString(n), in[n], kin[n]));
-				plist.append("</dict>\n");
-			}
+			// note: in[] and kin[] are in canonical order and reconstructed on restore
 		}
 		return plist.toString();
 	}
@@ -2130,11 +2251,7 @@ public abstract class AbstractGeometry {
 			return;
 		}
 		decodeLinks(graph, out, kout);
-		Plist inlinks = (Plist) plist.get("Inlinks");
-		if (inlinks == null)
-			reconstructInlinks();
-		else
-			decodeLinks(inlinks, in, kin);
+		reconstructInlinks();
 		features = null;
 	}
 
@@ -2156,51 +2273,34 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Reconstruct the incoming links based on the outgoing links. If every link is
-	 * reciprocated, the order of the incoming links matches the outgoing ones. The
-	 * order matters because random neighbours are drawn based on their position.
+	 * Reconstruct the incoming links from the outgoing links in canonical order:
+	 * for undirected graphs the incoming links are in the same order as the
+	 * outgoing ones, for directed graphs in ascending order. The order matters
+	 * because random neighbours are drawn based on their position.
 	 *
-	 * @see #isInOrder()
+	 * @see #canonicalizeInlinks()
 	 */
 	private void reconstructInlinks() {
+		if (isUndirected) {
+			for (int n = 0; n < size; n++) {
+				in[n] = Arrays.copyOf(out[n], kout[n]);
+				kin[n] = kout[n];
+			}
+			return;
+		}
 		// every inlink is an outlink elsewhere
-		ArrayList<ArrayList<Integer>> inlinks = new ArrayList<>(size);
-		for (int n = 0; n < size; n++)
-			inlinks.add(new ArrayList<>());
+		Arrays.fill(kin, 0);
 		for (int n = 0; n < size; n++)
 			for (int i = 0; i < kout[n]; i++)
-				inlinks.get(out[n][i]).add(n);
-		boolean reciprocal = true;
-		for (int n = 0; n < size; n++) {
-			in[n] = Plist.list2int(inlinks.get(n));
-			kin[n] = in[n].length;
-			if (reciprocal) {
-				// inlinks are sorted because nodes are processed in sequence
-				int[] sorted = Arrays.copyOf(out[n], kout[n]);
-				Arrays.sort(sorted);
-				reciprocal = Arrays.equals(sorted, in[n]);
-			}
-		}
-		if (!reciprocal)
-			return;
+				kin[out[n][i]]++;
 		for (int n = 0; n < size; n++)
-			in[n] = Arrays.copyOf(out[n], kout[n]);
-	}
-
-	/**
-	 * Check whether incoming and outgoing links of all nodes are the same and in the
-	 * same order.
-	 *
-	 * @return {@code true} if incoming and outgoing links are identical
-	 */
-	private boolean isInOrder() {
-		for (int n = 0; n < size; n++) {
-			if (kin[n] != kout[n])
-				return false;
-			for (int i = 0; i < kin[n]; i++)
-				if (in[n][i] != out[n][i])
-					return false;
-		}
-		return true;
+			in[n] = kin[n] == 0 ? EMPTY_LINKS : new int[kin[n]];
+		Arrays.fill(kin, 0);
+		// inlinks are sorted because nodes are processed in ascending order
+		for (int n = 0; n < size; n++)
+			for (int i = 0; i < kout[n]; i++) {
+				int to = out[n][i];
+				in[to][kin[to]++] = n;
+			}
 	}
 }

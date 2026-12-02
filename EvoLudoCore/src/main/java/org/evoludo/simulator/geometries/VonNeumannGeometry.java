@@ -150,11 +150,26 @@ public class VonNeumannGeometry extends SquareGeometry {
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Requires square lattices.
+	 */
+	@Override
+	protected int feasibleSize(int request) {
+		return squareSize(request, false);
+	}
+
+	@Override
+	public String getSizeRequirement() {
+		return "integer square size";
+	}
+
 	@Override
 	protected boolean checkSettings() {
 		// interspecies geometries add a self-loop (see initVonNeumann()) on top of
 		// the four lattice neighbours
 		connectivity = isInterspecies() ? 5 : 4;
-		return ensureSquareSize(false);
+		return false;
 	}
 }

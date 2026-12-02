@@ -131,6 +131,37 @@ public class PDE extends ODE {
 	protected int discretization;
 
 	/**
+	 * The most recent adjustment of the discretization to the geometry, or
+	 * {@code null} if none. Used to avoid repeating warnings when the same options
+	 * are re-applied.
+	 *
+	 * @see #warnSize()
+	 */
+	private String sizeAdjustment = null;
+
+	/**
+	 * Report the adjustment of the requested discretization to the size required
+	 * by the geometry, but only if the discretization was set explicitly and not
+	 * for the same adjustment again, e.g. when re-applying the same options.
+	 */
+	private void warnSize() {
+		int size = space.getSize();
+		String geometry = ":" + space.getCLOArg();
+		if (discretization == size) {
+			// forget adjustments of other geometries, such that switching back warns again
+			if (sizeAdjustment != null && !sizeAdjustment.endsWith(geometry))
+				sizeAdjustment = null;
+			return;
+		}
+		String adjustment = discretization + "->" + size + geometry;
+		if (adjustment.equals(sizeAdjustment))
+			return;
+		sizeAdjustment = adjustment;
+		if (cloPdeN.isSet())
+			engine.logWarning(space.describeSizeAdjustment(size, "discretization"));
+	}
+
+	/**
 	 * The linear extension of the lattice.
 	 * 
 	 * @see #cloPdeL
@@ -317,6 +348,7 @@ public class PDE extends ODE {
 			doReset = true;
 			isSpaceReady = false;
 		}
+		warnSize();
 		// unique structures are generated in reset(). lattices may have been rewired by
 		// IBS and need to be restored before checking their features.
 		if (!isSpaceReady && (space.getType().isLattice() || !space.isUnique())) {

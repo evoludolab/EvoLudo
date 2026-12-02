@@ -81,10 +81,19 @@ public class StrongSuppressorGeometry extends AbstractGeometry {
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The size \(N=n^2(1+n(1+n))\) is determined by the unit \(n\).
+	 */
 	@Override
-	protected boolean checkSettings() {
-		int unit = (int) Math.floor(Math.pow(size, 0.25));
-		int required = unit * unit * (1 + unit * (1 + unit));
-		return enforceSize(required);
+	protected int feasibleSize(int request) {
+		int unit = (int) Math.floor(Math.pow(request, 0.25));
+		return unit * unit * (1 + unit * (1 + unit));
+	}
+
+	@Override
+	public String getSizeRequirement() {
+		return "complete units of strong suppressor";
 	}
 }

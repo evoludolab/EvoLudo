@@ -41,6 +41,12 @@ import org.evoludo.simulator.EvoLudo;
 public class RandomRegularGeometry extends AbstractNetwork {
 
 	/**
+	 * The requested degree. The effective degree, {@link #connectivity}, is
+	 * limited by the size of the graph.
+	 */
+	private int degree = 2;
+
+	/**
 	 * Create a random regular geometry tied to the given engine.
 	 *
 	 * @param engine EvoLudo pacemaker
@@ -50,10 +56,18 @@ public class RandomRegularGeometry extends AbstractNetwork {
 		setType(GeometryType.RANDOM_REGULAR_GRAPH);
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The degree defaults to the smallest connected random regular graph,
+	 * {@code k=2}, i.e. a cycle, if none is specified.
+	 */
 	@Override
 	public boolean parse(String arg) {
+		degree = 2;
 		if (arg != null && !arg.isEmpty())
-			connectivity = Math.max(2, Integer.parseInt(arg));
+			degree = Math.max(2, Integer.parseInt(arg));
+		connectivity = degree;
 		return true;
 	}
 
@@ -77,15 +91,33 @@ public class RandomRegularGeometry extends AbstractNetwork {
 			throw new IllegalStateException("Failed to construct random regular graph");
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Requires an even number of link ends, i.e. sizes are increased by one for
+	 * odd degrees.
+	 */
+	@Override
+	protected int feasibleSize(int request) {
+		int nConn = Math.min(degree, request - 1);
+		return (request * nConn) % 2 == 1 ? request + 1 : request;
+	}
+
+	@Override
+	public String getSizeRequirement() {
+		return "even link count";
+	}
+
+	@Override
+	protected RandomRegularGeometry cloneConfig() {
+		RandomRegularGeometry clone = (RandomRegularGeometry) super.cloneConfig();
+		clone.degree = degree;
+		return clone;
+	}
+
 	@Override
 	protected boolean checkSettings() {
-		connectivity = Math.min(Math.floor(connectivity), size - 1.0);
-		int nConn = (int) connectivity;
-		if ((size * nConn) % 2 == 1 && setSize(size + 1)) {
-			if (engine.getModule().cloNPopulation.isSet())
-				warn("requires even link count - increasing size to " + size + "!");
-			return true;
-		}
+		connectivity = Math.min(degree, size - 1);
 		return false;
 	}
 }

@@ -599,6 +599,50 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	protected AbstractGeometry competition;
 
 	/**
+	 * The requested competition geometry if it has no population size in common
+	 * with the interaction geometry. In that case the interaction geometry is used
+	 * for competition as well, while the requested geometry is retained such that
+	 * subsequent checks and re-parsing of the options do not mistake the fallback
+	 * for a change. {@code null} if no fallback is in effect.
+	 *
+	 * @see #checkGeometry()
+	 */
+	AbstractGeometry rejectedCompetition;
+
+	/**
+	 * The most recent adjustment of the population size to the geometries, or
+	 * {@code null} if none. Used to avoid repeating warnings when the same options
+	 * are re-applied.
+	 *
+	 * @see #warnSize(int)
+	 */
+	private String sizeAdjustment = null;
+
+	/**
+	 * Get the competition geometry as requested, i.e. ignoring a fallback to the
+	 * interaction geometry because of incompatible population sizes.
+	 *
+	 * @return the requested competition geometry
+	 *
+	 * @see #rejectedCompetition
+	 */
+	AbstractGeometry getRequestedCompetition() {
+		return rejectedCompetition != null ? rejectedCompetition : competition;
+	}
+
+	/**
+	 * Set the requested competition geometry. Clears any fallback to the
+	 * interaction geometry, which is reconsidered in the next
+	 * {@link #checkGeometry()}.
+	 *
+	 * @param geometry the requested competition geometry
+	 */
+	void setRequestedCompetition(AbstractGeometry geometry) {
+		competition = geometry;
+		rejectedCompetition = null;
+	}
+
+	/**
 	 * Gets the competition geometry.
 	 * 
 	 * @return the competition geometry
@@ -3910,6 +3954,14 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 */
 	boolean checkGeometry() {
 		boolean doReset = false;
+		// competition geometry in use, possibly a fallback to the interaction geometry
+		AbstractGeometry previous = competition;
+		// restore requested competition geometry if the previous check fell back
+		AbstractGeometry rejected = rejectedCompetition;
+		if (rejected != null) {
+			competition = rejected;
+			rejectedCompetition = null;
+		}
 		// --geometry provides sane defaults
 		AbstractGeometry structure = module.getGeometry();
 		IBS ibs = (IBS) engine.getModel();
@@ -3943,26 +3995,35 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 		// Note: interaction and competition geometries may require different population
 		// sizes. Settle on a common size first such that the geometries change at most
 		// once and only if the common size does.
+		int request = nPopulation;
 		if (!interaction.isSingle()) {
 			int common = interaction.commonSize(competition, nPopulation);
 			if (common > 0) {
-				if (common != nPopulation && module.cloNPopulation.isSet())
-					engine.logWarning("interaction and competition geometries require size " + common + "!");
 				nPopulation = common;
 				doReset |= updateGeometry(competition, 1);
 			} else {
-				engine.logWarning("interaction and competition geometries '" + interaction.getType().getTitle()
-						+ "' and '" + competition.getType().getTitle()
-						+ "' have no common size - using interaction geometry for competition!");
-				competition = interaction;
+				// the interaction geometry prevails. keep the requested competition geometry
+				// to recognize the same fallback in subsequent checks. if the fallback is
+				// unchanged, keep the geometry in use, which reset() may have derived from
+				// the interaction geometry.
+				boolean unchanged = rejected == competition && previous != null
+						&& (previous == interaction || previous.isDerivedFrom(interaction));
+				if (!unchanged) {
+					engine.logWarning("interaction and competition geometries '" + interaction.getType().getTitle()
+							+ "' and '" + competition.getType().getTitle()
+							+ "' have no common size - using interaction geometry for competition!");
+					doReset = true;
+				}
+				rejectedCompetition = competition;
+				competition = unchanged ? previous : interaction;
 				interaction.setSingle(true);
 				compGroup.setGeometry(competition);
 				setGeometryNames();
-				doReset = true;
 			}
 		}
 		doReset |= updateGeometry(interaction, 0);
 		// population structure may require special population sizes
+		warnSize(request);
 		module.setNPopulation(interaction.getSize());
 		nPopulation = interaction.getSize(); // keep local copy in sync
 		// check consistency of geometry (only if --consistency is set)
@@ -3973,6 +4034,45 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 				nIssues++;
 		}
 		return doReset;
+	}
+
+	/**
+	 * Report the adjustment of the requested population size to the size required
+	 * by the geometries, but only if the population size was set explicitly and
+	 * not for the same adjustment again, e.g. when re-applying the same options.
+	 * Requesting the adjusted size itself does not count as a different
+	 * adjustment, but changing the geometries does.
+	 *
+	 * @param request the requested population size
+	 */
+	private void warnSize(int request) {
+		int size = interaction.getSize();
+		// note: identical geometries are only recognized as such once initialized.
+		// hence, always include the requested competition geometry
+		String geometries = ":" + interaction.getCLOArg() + ":" + getRequestedCompetition().getCLOArg();
+		if (request == size) {
+			// forget adjustments of other geometries, such that switching back warns again
+			if (sizeAdjustment != null && !sizeAdjustment.endsWith(geometries))
+				sizeAdjustment = null;
+			return;
+		}
+		boolean common = !interaction.isSingle();
+		String adjustment = request + "->" + size + geometries;
+		if (adjustment.equals(sizeAdjustment))
+			return;
+		sizeAdjustment = adjustment;
+		if (!module.cloNPopulation.isSet())
+			return;
+		if (!common) {
+			engine.logWarning(interaction.describeSizeAdjustment(size, "size"));
+			return;
+		}
+		String inter = interaction.getSizeRequirement();
+		String comp = competition.getSizeRequirement();
+		String reasons = (inter == null ? comp
+				: (comp == null || comp.equals(inter) ? inter : inter + " and " + comp));
+		engine.logWarning("interaction and competition geometries require size " + size
+				+ (reasons == null ? "" : " (" + reasons + ")") + "!");
 	}
 
 	/**

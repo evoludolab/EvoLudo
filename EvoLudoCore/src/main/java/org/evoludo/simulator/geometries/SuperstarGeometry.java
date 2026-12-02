@@ -114,6 +114,24 @@ public class SuperstarGeometry extends AbstractGeometry {
 		isValid = true;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The reservoir of each petal must have the same size.
+	 */
+	@Override
+	protected int feasibleSize(int request) {
+		int p = Math.max(1, petals);
+		int pnodes = p * (Math.max(3, amplification) - 2);
+		int reservoir = Math.max(1, (request - 1 - pnodes) / p);
+		return reservoir * p + pnodes + 1;
+	}
+
+	@Override
+	public String getSizeRequirement() {
+		return "equal reservoirs in all " + Math.max(1, petals) + " petals";
+	}
+
 	@Override
 	protected boolean checkSettings() {
 		boolean doReset = false;
@@ -127,9 +145,6 @@ public class SuperstarGeometry extends AbstractGeometry {
 		}
 		int pnodes = petals * (amplification - 2);
 		int reservoir = Math.max(1, (size - 1 - pnodes) / petals);
-		int requiredSize = reservoir * petals + pnodes + 1;
-		if (enforceSize(requiredSize))
-			doReset = true;
 		connectivity = (double) (2 * reservoir * petals + pnodes) / (double) size;
 		isUndirected = false;
 		isRegular = false;

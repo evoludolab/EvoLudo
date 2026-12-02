@@ -53,6 +53,7 @@ import org.evoludo.util.CLODelegate;
 import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOption;
 import org.evoludo.util.Formatter;
+import org.evoludo.util.Plist;
 
 /**
  * Cooperation in dynamical networks.
@@ -772,34 +773,6 @@ public class NetGames extends Discrete implements Payoffs,
 			ArrayMath.multiply(bins[1], 1.0 / nPopulation);
 		}
 
-		// @Override
-		// public boolean parseGeometry(AbstractGeometry geom, String arg) {
-		// if (arg.equals("*")) {
-		// geom.setType(Type.DYNAMIC);
-		// return true;
-		// }
-		// return false;
-		// }
-
-		// @Override
-		// public boolean checkGeometry(AbstractGeometry geom) {
-		// return geom.isType(Type.DYNAMIC);
-		// }
-
-		// @Override
-		// public boolean generateGeometry(AbstractGeometry geom) {
-		// if (geom.getType() != Type.DYNAMIC)
-		// throw new UnsupportedOperationException("Unknown geometry (" + geom.getType()
-		// + ")");
-		// geom.isRewired = false;
-		// geom.isUndirected = false;
-		// geom.isRegular = false;
-		// geom.setType(GeometryType.DYNAMIC);
-		// geom.setSingle(true);
-		// geom.alloc();
-		// return true;
-		// }
-
 		@Override
 		public double getMinScore() {
 			// interaction may still be undefined
@@ -854,6 +827,78 @@ public class NetGames extends Discrete implements Payoffs,
 		@Override
 		public void commitTraitAt(int index) {
 			// traits are unused and, instead, encoded in the network structure
+		}
+
+		/**
+		 * {@inheritDoc}
+		 * <p>
+		 * Traits are unused and, instead, encoded in the network structure.
+		 */
+		@Override
+		public void encodeTraits(StringBuilder plist) {
+			// traits are unused and, instead, encoded in the network structure
+		}
+
+		/**
+		 * {@inheritDoc}
+		 * <p>
+		 * Traits are unused and, instead, encoded in the network structure. In
+		 * particular, restoring trait counts would render the population monomorphic
+		 * and stop the dynamics as converged.
+		 */
+		@Override
+		public boolean restoreTraits(Plist plist) {
+			return true;
+		}
+
+		/**
+		 * {@inheritDoc}
+		 * <p>
+		 * Scores are derived from the network structure and recalculated on restore.
+		 * Fitness is not used. Only the running mean of the scores is encoded.
+		 */
+		@Override
+		public void encodeFitness(StringBuilder plist) {
+			plist.append(Plist.encodeKey("MeanPerformance", meanPerformance));
+			plist.append(Plist.encodeKey("PreviousGeneration", prevgen));
+		}
+
+		/**
+		 * {@inheritDoc}
+		 * <p>
+		 * Scores are recalculated from the restored network structure, while the
+		 * running mean of the scores is restored.
+		 */
+		@Override
+		public boolean restoreFitness(Plist plist) {
+			updateFitnessMean();
+			Double mean = (Double) plist.get("MeanPerformance");
+			Double gen = (Double) plist.get("PreviousGeneration");
+			if (mean == null || gen == null)
+				return false;
+			meanPerformance = mean;
+			prevgen = gen;
+			return true;
+		}
+
+		/**
+		 * {@inheritDoc}
+		 * <p>
+		 * Interactions are encoded in the network structure.
+		 */
+		@Override
+		public void encodeInteractions(StringBuilder plist) {
+			// interactions are encoded in the network structure
+		}
+
+		/**
+		 * {@inheritDoc}
+		 * <p>
+		 * Interactions are encoded in the network structure.
+		 */
+		@Override
+		public boolean restoreInteractions(Plist plist) {
+			return true;
 		}
 
 		@Override
