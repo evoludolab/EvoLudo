@@ -39,12 +39,13 @@ import org.evoludo.util.CLOParser;
  * process.
  *
  * @see <a href="http://dx.doi.org/10.1103/PhysRevE.65.057102">Klemm &amp;
- *      Eguíluz (2001) Phys. Rev. E 65, 057102</a>
+ *      Eguíluz (2002) Phys. Rev. E 65, 057102</a>
  */
 public class KlemmEguiluzGeometry extends AbstractNetwork {
 
 	/**
-	 * Probability to rewire links to create small-world shortcuts.
+	 * Probability to redirect a link of a new node from an active node to a random
+	 * node, which creates small-world shortcuts.
 	 */
 	private double pSmallWorld = 0.0;
 
@@ -108,11 +109,12 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 	/**
 	 * Generates a connected undirected scale-free/small-world network following
 	 * the Klemm &amp; Eguíluz growth process. Effective connectivity approaches
-	 * \(k(N-1)/N\) and the final structure can be rewired (with probability
-	 * {@code klemmProbability}) to add small-world shortcuts.
+	 * \(k(N-1)/N\). With probability {@code pSmallWorld} each link of a new node
+	 * is redirected from an active node to a random node, chosen with a
+	 * probability proportional to its degree, which adds small-world shortcuts.
 	 *
 	 * @see <a href="http://dx.doi.org/10.1103/PhysRevE.65.057102">Klemm &amp;
-	 *      Eguíluz (2001) Phys. Rev. E 65, 057102</a>
+	 *      Eguíluz (2002) Phys. Rev. E 65, 057102</a>
 	 */
 	@Override
 	public void init() {
@@ -144,28 +146,17 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 					addEdgeAt(n, active[i]);
 				}
 			} else {
+				// links to active nodes first; redirected links are added afterwards to
+				// prevent them from duplicating links to active nodes
+				int nRandom = 0;
 				for (int i = 0; i < nActive; i++) {
-					if (pSmallWorld > 1.0 - RNGDistribution.EPS || rng.random01() < pSmallWorld) {
-						int links = 0;
-						for (int j = 0; j < n; j++)
-							links += kout[j];
-						int randnode;
-						do {
-							int ndice = rng.random0n(Math.max(1, links));
-							randnode = -1;
-							for (int j = 0; j < n; j++) {
-								ndice -= kout[j];
-								if (ndice < 0) {
-									randnode = j;
-									break;
-								}
-							}
-						} while (randnode < 0 || isNeighborOf(n, randnode));
-						addEdgeAt(n, randnode);
-					} else {
+					if (pSmallWorld > 1.0 - RNGDistribution.EPS || rng.random01() < pSmallWorld)
+						nRandom++;
+					else
 						addEdgeAt(n, active[i]);
-					}
 				}
+				for (int r = 0; r < nRandom; r++)
+					addEdgeAt(n, pickPreferential(rng, n));
 			}
 			double norm = 0.0;
 			for (int i = 0; i < nActive; i++)
@@ -183,8 +174,35 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 			}
 			throw new IllegalStateException("Emergency in Klemm-Eguiluz network creation.");
 		}
-		rewireUndirected(pSmallWorld, true);
 		isValid = true;
+	}
+
+	/**
+	 * Pick a node among the nodes {@code 0, ..., n-1} with a probability
+	 * proportional to its degree (preferential attachment), excluding the current
+	 * neighbours of node {@code n}.
+	 *
+	 * @param rng the random number generator
+	 * @param n   the index of the new node
+	 * @return the index of the picked node
+	 */
+	private int pickPreferential(RNGDistribution rng, int n) {
+		int links = 0;
+		for (int j = 0; j < n; j++)
+			links += kout[j];
+		int randnode;
+		do {
+			int ndice = rng.random0n(Math.max(1, links));
+			randnode = -1;
+			for (int j = 0; j < n; j++) {
+				ndice -= kout[j];
+				if (ndice < 0) {
+					randnode = j;
+					break;
+				}
+			}
+		} while (randnode < 0 || isNeighborOf(n, randnode));
+		return randnode;
 	}
 
 	@Override
