@@ -57,9 +57,16 @@ public class PlistReader implements Iterator<PlistTag> {
 	int read;
 
 	/**
-	 * Remainder of <code>plist</code>-string.
+	 * The <code>plist</code>-string.
 	 */
-	String line;
+	String src;
+
+	/**
+	 * Current read position in {@link #src}. Advancing an index, rather than
+	 * cutting off the part read, keeps parsing linear in the length of the
+	 * <code>plist</code>-string.
+	 */
+	int pos;
 
 	/**
 	 * Name of root tag as specified in DOCTYPE declaration
@@ -115,7 +122,8 @@ public class PlistReader implements Iterator<PlistTag> {
 	 * @throws NullPointerException if <code>null</code> string provided
 	 */
 	public PlistReader(String string) {
-		line = Objects.requireNonNull(string, "no plist as input provided.");
+		src = Objects.requireNonNull(string, "no plist as input provided.");
+		pos = 0;
 		read = 0;
 	}
 
@@ -127,26 +135,27 @@ public class PlistReader implements Iterator<PlistTag> {
 		String name;
 		String attributes;
 		// read preamble
-		int start = line.indexOf(XML_TAG);
-		int end = line.indexOf("?>");
+		int start = src.indexOf(XML_TAG, pos);
+		int end = src.indexOf("?>", pos);
 		if (start >= 0 && end > start) {
 			// read attributes of xml tag
-			// attributes = line.substring(start+"<?xml".length(), end).trim();
+			// attributes = src.substring(start+"<?xml".length(), end).trim();
 			// parse version
-			line = line.substring(end + "?>".length()).trim();
+			pos = end + "?>".length();
+			skipWhitespace();
 		}
-		start = line.indexOf(DOCTYPE_TAG);
+		start = src.indexOf(DOCTYPE_TAG, pos);
 		int sidx = DOCTYPE_TAG.length();
-		end = line.indexOf('>', sidx);
+		end = src.indexOf('>', pos + sidx);
 		if (start >= 0 && end > start) {
-			attributes = line.substring(start + sidx, end).trim();
+			attributes = src.substring(start + sidx, end).trim();
 			// parse doctype
 			int idx = attributes.indexOf(' ');
 			root = attributes.substring(0, idx);
-			line = line.substring(end + 1).trim();
+			pos = end + 1;
 		}
 		skipComments();
-		name = line.substring(1, line.indexOf('>')).trim();
+		name = src.substring(pos + 1, src.indexOf('>', pos)).trim();
 		// opening tags extend only to the first whitespace - after that there are
 		// arguments
 		int arg = name.indexOf(' ');
@@ -185,7 +194,7 @@ public class PlistReader implements Iterator<PlistTag> {
 		skipComments();
 
 		// sanity check
-		if (line.isEmpty() || line.charAt(0) != '<') {
+		if (pos >= src.length() || src.charAt(pos) != '<') {
 			done = true;
 			return false;
 		}
@@ -195,13 +204,13 @@ public class PlistReader implements Iterator<PlistTag> {
 			parseHeader();
 
 		// check if it is a (self) closing tag
-		int end = line.indexOf('>') + 1;
+		int end = src.indexOf('>', pos) + 1;
 		int tagend = end - 1;
-		if (line.charAt(tagend - 1) == '/') {
+		if (src.charAt(tagend - 1) == '/') {
 			selfclosing = true;
 			tagend--;
 		}
-		name = line.substring(1, tagend).trim();
+		name = src.substring(pos + 1, tagend).trim();
 
 		// is this an opening tag
 		if (!selfclosing && name.charAt(0) != '/') {
@@ -212,17 +221,16 @@ public class PlistReader implements Iterator<PlistTag> {
 				name = name.substring(0, arg);
 			}
 			// check next closing tag
-			int close = line.indexOf("</", end);
+			int close = src.indexOf("</", end);
 			String closingtag = "</" + name + ">";
-			int closetag = line.indexOf(closingtag, close);
-			if (close == closetag) {
-				value = line.substring(end, close);
+			if (close >= 0 && close == src.indexOf(closingtag, close)) {
+				value = src.substring(end, close);
 				end = close + closingtag.length();
 			}
 		}
 		tag = new PlistTag(name, attributes, value, selfclosing);
-		line = line.substring(end).trim();
-		// if( line.indexOf("</"+root+">")>0 ) done = true;
+		pos = end;
+		skipWhitespace();
 		return true;
 	}
 
@@ -238,11 +246,27 @@ public class PlistReader implements Iterator<PlistTag> {
 	 * Utility method to skip comments in <code>plist</code>-string.
 	 */
 	private void skipComments() {
-		line = line.trim();
-		while (line.startsWith("<!--")) {
-			int end = line.indexOf("-->");
-			line = line.substring(end + "-->".length()).trim();
+		skipWhitespace();
+		while (src.startsWith("<!--", pos)) {
+			int end = src.indexOf("-->", pos);
+			if (end < 0) {
+				// unterminated comment: nothing left to read
+				pos = src.length();
+				return;
+			}
+			pos = end + "-->".length();
+			skipWhitespace();
 		}
+	}
+
+	/**
+	 * Utility method to advance the read position past any whitespace, in the
+	 * sense of {@link String#trim()}, in <code>plist</code>-string.
+	 */
+	private void skipWhitespace() {
+		int len = src.length();
+		while (pos < len && src.charAt(pos) <= ' ')
+			pos++;
 	}
 
 	/**
