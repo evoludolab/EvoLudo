@@ -83,6 +83,13 @@
       <artifactId>freehep-graphicsio-svg</artifactId>
       <version>2.4</version>
     </dependency>
+    <!-- unit tests (src/test/java); only used by 'mvn test', not packaged -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>5.10.2</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -104,6 +111,13 @@
             <exclude>**/run/*.java</exclude>
           </excludes>
         </configuration>
+      </plugin>
+
+      <plugin>
+        <!-- runs the JUnit tests in src/test/java -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.2.5</version>
       </plugin>
 
       <plugin>

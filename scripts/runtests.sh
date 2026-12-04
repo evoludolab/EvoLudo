@@ -55,6 +55,8 @@ print_help() {
 	echo "                            auto-sized from processor count, system"
 	echo "                            load and free memory; --headed defaults to 1)"
 	echo "  --minor                   Dump differences for minor failures"
+	echo "  --nounit                  Skip the unit tests (run before the reference"
+	echo "                            tests by default)"
 	echo "  --nosha                   Disable SHA checks"
 	echo "  --snap <seconds>          Timeout for laying out networks (default 20)"
 	echo "  --references <directory>  Reference test directory"
@@ -79,6 +81,7 @@ REPORTS_DIR="$EVOLUDO_TEST_TEST/reports"
 EXPORTS_DIR="$EVOLUDO_TEST_TEST/exports"
 GUI=false
 GENERATE=false
+NOUNIT=false
 HEADED=false
 GUI_VIEW=
 USER_JOBS=
@@ -113,6 +116,10 @@ while [[ $# -gt 0 ]]; do
 			;;
 		--generate)
 			GENERATE=true
+			shift
+			;;
+		--nounit)
+			NOUNIT=true
 			shift
 			;;
 		--headed|--headful)
@@ -264,12 +271,6 @@ print_aggregate_summary() {
 # exit, whether clean, failing, or interrupted
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
-
-# wall-clock start of the actual test run (build time excluded); stashed in a
-# file so the worker processes runtests-worker.sh spawns - each a separate
-# bash invocation with its own $SECONDS - can compute the same running total
-RUN_START=$(date +%s)
-echo "$RUN_START" >"$WORKDIR/start_epoch"
 
 print_total_elapsed() {
 	printf "${COLOR_TITLE}Total elapsed: %s${COLOR_RESET}\n" \
@@ -464,7 +465,8 @@ if [[ ${LATEST_JAVA} -nt ${LATEST_TEST_JAR} ]]; then
 	else
 		MAVEN_GOALS=(clean install)
 	fi
-	mvn -pl EvoLudoTest -am "${MAVEN_GOALS[@]}" || {
+	# unit tests run separately below (unless '--nounit')
+	mvn -pl EvoLudoTest -am "${MAVEN_GOALS[@]}" -DskipTests || {
 		status=$?
 		echo "Building EvoLudo test suite failed - aborting!"
 		exit $status
@@ -477,6 +479,26 @@ fi
 if [ -z "${LATEST_TEST_JAR}" ]; then
 	echo "EvoLudoTest jar missing - aborting!"
 	exit 1
+fi
+
+# unit tests (JUnit, see EvoLudoJRE/src/test) check properties of the code
+# directly, e.g. the structure of geometries, and take only a few seconds.
+# 'clean' is deliberately omitted (see above).
+# wall-clock start of the actual test run (build time excluded, unit tests
+# included); stashed in a file so the worker processes runtests-worker.sh
+# spawns - each a separate bash invocation with its own $SECONDS - can compute
+# the same running total
+RUN_START=$(date +%s)
+echo "$RUN_START" >"$WORKDIR/start_epoch"
+
+if [[ "$NOUNIT" == false ]]; then
+	echo "Running unit tests..."
+	mvn -q -pl EvoLudoJRE test || {
+		status=$?
+		echo "Unit tests failed - aborting! (skip them with '--nounit')"
+		exit $status
+	}
+	echo "Unit tests passed in $(format_duration $(($(date +%s) - RUN_START)))."
 fi
 
 if [[ "$GENERATE" == true ]]; then
