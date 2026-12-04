@@ -10,7 +10,7 @@
 # (GeometryTest).
 
 # strong undirected amplifiers
---module Moran --model IBS --geometry + --popsize 1160 --timestop 0 --export amplifier.plist
+--module Moran --model IBS --geometry + --popsize 686 --timestop 0 --export amplifier.plist
 
 # random regular graphs
 --module Moran --model IBS --geometry r4 --popsize 1024 --timestop 0 --export rrg.k4.plist

@@ -311,6 +311,9 @@ public class TestEvoLudo implements RunListener {
 				// skip comments and empty lines
 				if (cloLine.isEmpty() || cloLine.startsWith("#"))
 					continue;
+				// time every test, including SHA matches; regenerated tests restart
+				// the clock for their verification run in test(File)
+				startTest(filename + "#" + (nTest + 1));
 				// run module
 				if (!runModule("Testing", cloLine)) {
 					nTest++;
