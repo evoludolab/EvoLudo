@@ -1169,6 +1169,17 @@ public abstract class EvoLudo
 	}
 
 	/**
+	 * Get the current date and time, including the offset of the local time zone
+	 * from UTC, formatted as {@code yyyy-MM-dd HH:mm:ss Z}, e.g.
+	 * {@code 2026-12-03 16:48:38 -0700}, for time stamps of exported states and
+	 * data. Implemented by the JRE and GWT versions because GWT does not emulate
+	 * {@code java.time} and impossible to keep sonar from complaining.
+	 * 
+	 * @return the current date and time
+	 */
+	public abstract String getTimestamp();
+
+	/**
 	 * Gets current git version of code base.
 	 * 
 	 * @return the git version string

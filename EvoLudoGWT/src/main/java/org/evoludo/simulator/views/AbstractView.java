@@ -63,7 +63,6 @@ import com.google.gwt.core.client.Duration;
 import com.google.gwt.core.client.Scheduler;
 import com.google.gwt.core.client.ScriptInjector;
 import com.google.gwt.dom.client.Style.Position;
-import com.google.gwt.i18n.client.DateTimeFormat;
 import com.google.gwt.user.client.ui.ComplexPanel;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
@@ -1436,10 +1435,8 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 	 * 
 	 * @return the header as a string builder
 	 */
-	@SuppressWarnings("java:S2143") // no java.time emulation in GWT
 	protected StringBuilder exportDataHeader() {
-		StringBuilder export = new StringBuilder("# data exported at " +
-				DateTimeFormat.getFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()) + "\n");
+		StringBuilder export = new StringBuilder("# data exported at " + engine.getTimestamp() + "\n");
 		export.append("# " + getName() + "\n");
 		return export;
 	}

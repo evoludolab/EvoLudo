@@ -50,6 +50,7 @@ import org.evoludo.util.NativeJS;
 import com.google.gwt.core.client.Duration;
 import com.google.gwt.core.client.Scheduler;
 import com.google.gwt.dom.client.Element;
+import com.google.gwt.i18n.client.DateTimeFormat;
 import com.google.gwt.user.client.Timer;
 
 /**
@@ -756,6 +757,11 @@ public class EvoLudoGWT extends EvoLudo {
 	@Override
 	public Network3D createNetwork3D(AbstractGeometry geometry) {
 		return new Network3DGWT(this, geometry);
+	}
+
+	@Override
+	public String getTimestamp() {
+		return DateTimeFormat.getFormat("yyyy-MM-dd HH:mm:ss Z").format(new java.util.Date());
 	}
 
 	@Override

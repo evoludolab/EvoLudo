@@ -43,6 +43,8 @@ import java.nio.file.Paths;
 import java.text.DecimalFormat;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Properties;
@@ -1111,6 +1113,11 @@ public class EvoLudoJRE extends EvoLudo implements Runnable {
 		return value;
 	}
 
+	@Override
+	public String getTimestamp() {
+		return ZonedDateTime.now(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss Z"));
+	}
+
 	/**
 	 * {@inheritDoc}
 	 * <p>
@@ -1170,7 +1177,7 @@ public class EvoLudoJRE extends EvoLudo implements Runnable {
 				// containing multiple simulation runs - e.g. for graphical representations in
 				// Mathematica or MATLAB
 				"! New Record" + "\n# " + activeModule.getTitle() + "\n# " + getVersion() + "\n# today:                "
-						+ LocalDateTime.now(ZoneId.systemDefault()));
+						+ getTimestamp());
 		output.println("# arguments:            " + cloController.getParserCLO());
 		String restored = ((CLOControllerJRE) cloController).getRestoredName();
 		if (restored != null)

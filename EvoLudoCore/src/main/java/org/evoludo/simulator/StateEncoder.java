@@ -30,8 +30,6 @@
 
 package org.evoludo.simulator;
 
-import java.util.Date;
-
 import org.evoludo.util.Plist;
 
 /**
@@ -72,12 +70,11 @@ public class StateEncoder {
 	 *
 	 * @return encoded state
 	 */
-	@SuppressWarnings("java:S2143") // no java.time emulation in GWT
 	public String encodeState() {
 		StringBuilder plist = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
 				+ "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
 				+ "<plist version=\"1.0\">\n" + "<dict>\n");
-		plist.append(Plist.encodeKey("Export date", new Date().toString()));
+		plist.append(Plist.encodeKey("Export date", engine.getTimestamp()));
 		plist.append(Plist.encodeKey("Title", engine.activeModule.getTitle()));
 		plist.append(Plist.encodeKey("Version", getVersion()));
 		String java = engine.getJavaVersion();
