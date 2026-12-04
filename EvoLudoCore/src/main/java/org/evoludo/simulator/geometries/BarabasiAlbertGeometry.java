@@ -68,27 +68,37 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 			connectivity = size - 1.0;
 			warn("invalid connectivity - reduced to " + (size - 1));
 		}
+		// inter-species interactions include the individual at the same site
+		if (isInterspecies())
+			connectivity += 1.0;
 		return false;
 	}
 
 	/**
 	 * Generates a connected undirected scale-free network following the
 	 * Barabási–Albert preferential attachment model.
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
 	public void init() {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a Barabasi-Albert geometry");
 		if (size == 1) {
+			addSelfLinks();
 			isValid = true;
 			return;
 		}
 		isRegular = false;
 		clear();
 
+		// the link to the same site (inter-species interactions) is added last
+		double k = isInterspecies() ? connectivity - 1 : connectivity;
 		// Each new node contributes m links. To realize odd target connectivities,
 		// sample m between floor(k/2) and ceil(k/2).
-		double k2 = Math.max(1.0, connectivity * 0.5);
+		double k2 = Math.max(1.0, k * 0.5);
 		int m = (int) k2;
 		double pExtra = k2 - m;
 
@@ -118,6 +128,7 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 			}
 			nLinks += myLinks;
 		}
+		addSelfLinks();
 		isValid = true;
 	}
 

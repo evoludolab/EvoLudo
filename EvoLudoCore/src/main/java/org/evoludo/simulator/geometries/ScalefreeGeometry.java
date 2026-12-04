@@ -153,7 +153,8 @@ public class ScalefreeGeometry extends AbstractNetwork {
 	 * {@inheritDoc}
 	 * <p>
 	 * The minimum degree is limited by the size of the graph. The connectivity is
-	 * the average degree of the degree sequence, see {@link #computeDegrees(boolean)}.
+	 * the average degree of the degree sequence, see
+	 * {@link #computeDegrees(boolean)}.
 	 */
 	@Override
 	protected boolean checkSettings() {
@@ -170,6 +171,10 @@ public class ScalefreeGeometry extends AbstractNetwork {
 	 * <p>
 	 * Generates a connected undirected network with the degree sequence of
 	 * {@link #computeDegrees(boolean)}, see {@link #initDegreeSequence(int[])}.
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
 	public void init() {
@@ -178,6 +183,7 @@ public class ScalefreeGeometry extends AbstractNetwork {
 		isRegular = false;
 		if (size == 1) {
 			clear();
+			addSelfLinks();
 			isValid = true;
 			return;
 		}
@@ -185,6 +191,7 @@ public class ScalefreeGeometry extends AbstractNetwork {
 			computeDegrees(false);
 		for (int trial = 0; trial < MAX_TRIALS; trial++) {
 			if (initDegreeSequence(degrees)) {
+				addSelfLinks();
 				isValid = true;
 				return;
 			}
@@ -240,6 +247,9 @@ public class ScalefreeGeometry extends AbstractNetwork {
 		for (int k : seq)
 			sum += k;
 		connectivity = size > 0 ? (double) sum / size : 0.0;
+		// inter-species interactions include the individual at the same site
+		if (isInterspecies())
+			connectivity += 1.0;
 	}
 
 	/**
@@ -339,7 +349,8 @@ public class ScalefreeGeometry extends AbstractNetwork {
 	 * @param seq the degree sequence sorted in descending order with even sum
 	 * @return {@code true} if {@code seq} is graphic
 	 *
-	 * @see <a href="https://en.wikipedia.org/wiki/Erd%C5%91s%E2%80%93Gallai_theorem">
+	 * @see <a href=
+	 *      "https://en.wikipedia.org/wiki/Erd%C5%91s%E2%80%93Gallai_theorem">
 	 *      Wikipedia: Erdős–Gallai theorem</a>
 	 * @see <a href="https://real.mtak.hu/201132/">Erdős, P. &amp; Gallai, T.
 	 *      (1960) Gráfok előírt fokszámú pontokkal (Graphs with prescribed

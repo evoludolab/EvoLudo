@@ -58,6 +58,10 @@ public class StarGeometry extends AbstractGeometry {
 	 * Generates a star geometry with a hub in the middle that is connected to all
 	 * other nodes (leaves). The star structure is the simplest undirected
 	 * evolutionary amplifier. Node {@code 0} acts as the hub.
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
 	public void init() {
@@ -75,6 +79,7 @@ public class StarGeometry extends AbstractGeometry {
 		}
 		out[0] = leaves;
 		in[0] = ArrayMath.clone(leaves);
+		addSelfLinks();
 		isValid = true;
 	}
 }

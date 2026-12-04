@@ -57,6 +57,10 @@ public class FruchtGeometry extends AbstractGeometry {
 	 *
 	 * @see <a href="https://en.wikipedia.org/wiki/Frucht_graph">Wikipedia: Frucht
 	 *      graph</a>
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
 	public void init() {
@@ -83,6 +87,7 @@ public class FruchtGeometry extends AbstractGeometry {
 		addEdgeAt(8, 11);
 		addEdgeAt(9, 11);
 		addEdgeAt(10, 11);
+		addSelfLinks();
 		isValid = true;
 	}
 
@@ -98,7 +103,8 @@ public class FruchtGeometry extends AbstractGeometry {
 
 	@Override
 	protected boolean checkSettings() {
-		connectivity = 3.0;
+		// inter-species interactions include the individual at the same site
+		connectivity = isInterspecies() ? 4.0 : 3.0;
 		return false;
 	}
 }

@@ -56,6 +56,10 @@ public class DesarguesGeometry extends AbstractGeometry {
 	 *
 	 * @see <a href="https://en.wikipedia.org/wiki/Desargues_graph">Wikipedia:
 	 *      Desargues graph</a>
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
 	public void init() {
@@ -73,6 +77,7 @@ public class DesarguesGeometry extends AbstractGeometry {
 		addEdgeAt(8, 17);
 		addEdgeAt(10, 15);
 		addEdgeAt(14, 19);
+		addSelfLinks();
 		isValid = true;
 	}
 
@@ -88,7 +93,8 @@ public class DesarguesGeometry extends AbstractGeometry {
 
 	@Override
 	protected boolean checkSettings() {
-		connectivity = 3.0;
+		// inter-species interactions include the individual at the same site
+		connectivity = isInterspecies() ? 4.0 : 3.0;
 		return false;
 	}
 }

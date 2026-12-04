@@ -77,7 +77,8 @@ public class TriangularGeometry extends AbstractLattice {
 	public void init() {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a triangular geometry");
-		isRegular = true;
+		// fixed boundaries reduce the number of neighbours along the edges
+		isRegular = !fixedBoundary || (int) Math.rint(connectivity) == 1;
 		boolean interspecies = isInterspecies();
 		clear();
 

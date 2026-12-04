@@ -59,6 +59,10 @@ public class RandomGeometry extends AbstractGeometry {
 	/**
 	 * Generates a connected undirected random graph. Ensures connectivity by
 	 * first building a spanning tree and then sprinkling additional random edges.
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
 	public void init() {
@@ -66,13 +70,15 @@ public class RandomGeometry extends AbstractGeometry {
 			throw new IllegalStateException("size must be set before initializing a random graph geometry");
 		isRegular = false;
 		if (size == 1) {
+			addSelfLinks();
 			isValid = true;
 			return;
 		}
 		clear();
 
-
-		int nLinks = (int) Math.floor(connectivity * size + 0.5);
+		// the link to the same site (inter-species interactions) is added last
+		double k = isInterspecies() ? connectivity - 1 : connectivity;
+		int nLinks = (int) Math.floor(k * size + 0.5);
 		nLinks = (nLinks - nLinks % 2) / 2;
 		int[] isolated = new int[size];
 		int[] connected = new int[size];
@@ -118,6 +124,7 @@ public class RandomGeometry extends AbstractGeometry {
 			addEdgeAt(parentIdx, childIdx);
 			nLinks--;
 		}
+		addSelfLinks();
 		isValid = true;
 	}
 
@@ -137,6 +144,9 @@ public class RandomGeometry extends AbstractGeometry {
 				warn("requires connectivity between " + minConn + " and " + maxConn + " - using " + adjusted + "!");
 			}
 		}
+		// inter-species interactions include the individual at the same site
+		if (isInterspecies())
+			connectivity += 1.0;
 		return false;
 	}
 }

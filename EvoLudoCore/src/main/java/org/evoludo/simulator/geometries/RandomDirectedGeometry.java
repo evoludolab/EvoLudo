@@ -59,6 +59,10 @@ public class RandomDirectedGeometry extends AbstractGeometry {
 	/**
 	 * Generates a connected directed random graph by first creating a spanning
 	 * tree and then adding remaining edges uniformly at random.
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
 	public void init() {
@@ -66,13 +70,15 @@ public class RandomDirectedGeometry extends AbstractGeometry {
 			throw new IllegalStateException("size must be set before initializing a directed random graph geometry");
 		isRegular = false;
 		if (size == 1) {
+			addSelfLinks();
 			isValid = true;
 			return;
 		}
 		clear();
 
-
-		int nLinks = (int) Math.floor(connectivity * size + 0.5);
+		// the link to the same site (inter-species interactions) is added last
+		double k = isInterspecies() ? connectivity - 1 : connectivity;
+		int nLinks = (int) Math.floor(k * size + 0.5);
 		int[] isolated = new int[size];
 		int[] connected = new int[size];
 		for (int i = 0; i < size; i++)
@@ -117,6 +123,7 @@ public class RandomDirectedGeometry extends AbstractGeometry {
 			addLinkAt(parentIdx, childIdx);
 			nLinks--;
 		}
+		addSelfLinks();
 		isValid = true;
 	}
 
@@ -136,6 +143,9 @@ public class RandomDirectedGeometry extends AbstractGeometry {
 				warn("requires connectivity between " + minConn + " and " + maxConn + " - using " + adjusted + "!");
 			}
 		}
+		// inter-species interactions include the individual at the same site
+		if (isInterspecies())
+			connectivity += 1.0;
 		return false;
 	}
 }

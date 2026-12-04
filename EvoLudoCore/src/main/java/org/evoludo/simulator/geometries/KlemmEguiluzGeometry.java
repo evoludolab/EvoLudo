@@ -84,6 +84,9 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 			warn("invalid connectivity - reduced to " + (size - 1));
 		}
 		rejectWiring("adding or rewiring links not supported - ignoring requests.");
+		// inter-species interactions include the individual at the same site
+		if (isInterspecies())
+			connectivity += 1.0;
 		return false;
 	}
 
@@ -107,6 +110,10 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 	 * \(k(N-1)/N\). With probability {@code pSmallWorld} each link of a new node
 	 * is redirected from an active node to a random node, chosen with a
 	 * probability proportional to its degree, which adds small-world shortcuts.
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 *
 	 * @see <a href="http://dx.doi.org/10.1103/PhysRevE.65.057102">Klemm &amp;
 	 *      Eguíluz (2002) Phys. Rev. E 65, 057102</a>
@@ -116,13 +123,16 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a Klemm-Eguiluz geometry");
 		if (size == 1) {
+			addSelfLinks();
 			isValid = true;
 			return;
 		}
 		isRegular = false;
 		clear();
 
-		int nActive = Math.min((int) (connectivity / 2.0 + 0.5), size);
+		// the link to the same site (inter-species interactions) is added last
+		double k = isInterspecies() ? connectivity - 1 : connectivity;
+		int nActive = Math.min((int) (k / 2.0 + 0.5), size);
 		int[] active = new int[nActive];
 		for (int i = 0; i < nActive; i++)
 			active[i] = i;
@@ -166,6 +176,7 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 			}
 			throw new IllegalStateException("Emergency in Klemm-Eguiluz network creation.");
 		}
+		addSelfLinks();
 		isValid = true;
 	}
 
@@ -174,7 +185,7 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 	 * proportional to its degree (preferential attachment), excluding the current
 	 * neighbours of node {@code n}.
 	 *
-	 * @param n   the index of the new node
+	 * @param n the index of the new node
 	 * @return the index of the picked node
 	 */
 	private int pickPreferential(int n) {

@@ -60,6 +60,10 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 	 *
 	 * @see <a href="https://doi.org/10.48550/arXiv.1611.01585">Giakkoupis (2016)
 	 *      Amplifiers and Suppressors of Selection...</a>
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
 	public void init() {
@@ -90,6 +94,7 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 				l--;
 			}
 		}
+		addSelfLinks();
 		isValid = true;
 	}
 

@@ -53,7 +53,8 @@ public class CompleteGeometry extends AbstractGeometry {
 
 	@Override
 	protected boolean checkSettings() {
-		connectivity = Math.max(0, size - 1);
+		// interspecies interactions include the individual at the same site
+		connectivity = isInterspecies() ? size : Math.max(0, size - 1);
 		rejectWiring("cannot add or rewire links - ignored!");
 		return false;
 	}
@@ -62,7 +63,10 @@ public class CompleteGeometry extends AbstractGeometry {
 	 * Generates a complete graph where every node is connected to every other
 	 * node. This mirrors well-mixed (unstructured) populations with the exception
 	 * that the focal node itself can be excluded from replacement (e.g. Moran
-	 * birth-death updates) while still retaining explicit neighbourhoods.
+	 * birth-death updates) while still retaining explicit neighbourhoods. For
+	 * inter-species interactions every node is connected to all nodes, including
+	 * the one at the same site, i.e. everyone interacts with everyone of the other
+	 * species.
 	 *
 	 * @see <a href="https://en.wikipedia.org/wiki/Complete_graph">Wikipedia:
 	 *      Complete graph</a>
@@ -72,14 +76,17 @@ public class CompleteGeometry extends AbstractGeometry {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a complete geometry");
 		isRegular = true;
-		connectivity = size - 1.0;
+		connectivity = isInterspecies() ? size : size - 1.0;
 		initHierarchicalComplete(this, size, size, 0, false);
 		isValid = true;
 	}
 
 	/**
 	 * Initialize one hierarchical complete-graph deme inside a host geometry.
-	 * For demes, this is identical to well-mixed initialization.
+	 * For demes, this is identical to well-mixed initialization. For inter-species
+	 * interactions all nodes of the deme are linked to all nodes of the deme,
+	 * including themselves. Incoming and outgoing links of each node share the
+	 * same array.
 	 *
 	 * @param geometry      host geometry receiving the links
 	 * @param popSize       total population size of the host geometry
@@ -92,6 +99,16 @@ public class CompleteGeometry extends AbstractGeometry {
 	public static void initHierarchicalComplete(AbstractGeometry geometry, int popSize, int demeSize, int startIndex,
 			boolean fixedBoundary) {
 		int nIndiv = Math.max(0, demeSize);
+		if (geometry.isInterspecies()) {
+			for (int n = startIndex; n < startIndex + nIndiv; n++) {
+				int[] links = new int[nIndiv];
+				geometry.in[n] = links;
+				geometry.out[n] = links;
+				for (int i = 0; i < nIndiv; i++)
+					links[i] = startIndex + i;
+			}
+			return;
+		}
 		int nIndiv1 = Math.max(0, nIndiv - 1);
 		for (int n = startIndex; n < startIndex + nIndiv; n++) {
 			int[] links = new int[nIndiv1];

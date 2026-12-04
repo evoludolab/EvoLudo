@@ -72,22 +72,9 @@ public class LinearGeometry extends AbstractLattice {
 			k = 2;
 			setLinearAsymmetry(0);
 		}
-		// interspecies geometries add a self-loop on top of the spatial neighbours
-		// (see #init()); connectivity must reflect the total node degree
-		connectivity = (isInterspecies() && k > 1.0 + RNGDistribution.EPS) ? k + 1 : k;
+		// inter-species interactions include the individual at the same site
+		connectivity = isInterspecies() ? k + 1 : k;
 		return true;
-	}
-
-	/**
-	 * Recover the requested number of spatial (left+right) neighbours from
-	 * {@link #connectivity}, undoing the extra self-loop that interspecies
-	 * geometries add on top (see {@link #init()}). Connectivity {@code 1} already
-	 * means "self only" and is left untouched.
-	 *
-	 * @return the spatial neighbour count
-	 */
-	private double degree() {
-		return (isInterspecies() && connectivity > 1.0 + RNGDistribution.EPS) ? connectivity - 1 : connectivity;
 	}
 
 	/**
@@ -109,7 +96,8 @@ public class LinearGeometry extends AbstractLattice {
 		isRegular = !fixedBoundary;
 		boolean interspecies = isInterspecies();
 
-		int neighbors = (int) (degree() + 0.5);
+		// the link to the same site (inter-species interactions) is added below
+		int neighbors = (int) ((interspecies ? connectivity - 1 : connectivity) + 0.5);
 		int left = (neighbors + linearAsymmetry) / 2;
 		int right = (neighbors - linearAsymmetry) / 2;
 		clear();
@@ -152,7 +140,7 @@ public class LinearGeometry extends AbstractLattice {
 	protected boolean checkSettings() {
 		boolean doReset = false;
 		boolean interspecies = isInterspecies();
-		double k = Math.max(1, Math.rint(degree()));
+		double k = Math.max(1, Math.rint(interspecies ? connectivity - 1 : connectivity));
 		boolean invalidConn = (Math.abs(1.0 - k) < RNGDistribution.EPS && (!interspecies && linearAsymmetry == 0))
 				|| ((int) (k + 0.5) % 2 == 1 && linearAsymmetry == 0) || k >= size;
 		if (invalidConn) {
@@ -162,12 +150,11 @@ public class LinearGeometry extends AbstractLattice {
 			warn("requires even integer number of neighbors - using " + (int) k + "!");
 			doReset = true;
 		}
-		// interspecies geometries add a self-loop on top of the spatial neighbours,
-		// unless spatial==1 already means "self only" (see #init())
-		connectivity = (interspecies && k > 1.0 + RNGDistribution.EPS) ? k + 1 : k;
+		// inter-species interactions include the individual at the same site
+		connectivity = interspecies ? k + 1 : k;
 		// degree preserving swaps disconnect rings with connectivity 2, while
 		// rewiring following Watts-Strogatz keeps them connected
-		if (settings.fixed && connectivity < 2.0 + 1.0 / size)
+		if (settings.fixed && k < 2.0 + 1.0 / size)
 			rejectRewire("cannot rewire links with fixed degrees for '" + type + "' - ignored!");
 		return doReset;
 	}

@@ -56,6 +56,10 @@ public class WheelGeometry extends AbstractGeometry {
 	 * {@code 0} is the hub.
 	 *
 	 * @see StarGeometry
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
 	public void init() {
@@ -76,6 +80,7 @@ public class WheelGeometry extends AbstractGeometry {
 		}
 		out[0] = rim;
 		in[0] = ArrayMath.clone(rim);
+		addSelfLinks();
 		isValid = true;
 	}
 }

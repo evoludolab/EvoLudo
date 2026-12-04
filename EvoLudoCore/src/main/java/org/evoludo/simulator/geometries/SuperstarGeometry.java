@@ -87,6 +87,10 @@ public class SuperstarGeometry extends AbstractGeometry {
 	 *
 	 * @see <a href="http://dx.doi.org/10.1038/nature03204">Lieberman, Hauert
 	 *      &amp; Nowak (2005) Nature 433:312-316</a>
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
 	public void init() {
@@ -117,6 +121,7 @@ public class SuperstarGeometry extends AbstractGeometry {
 			addLinkAt(i, i + petals);
 		for (int i = 1; i <= petals; i++)
 			addLinkAt(pnodes - petals + i, 0);
+		addSelfLinks();
 		isValid = true;
 	}
 

@@ -215,13 +215,14 @@ public class HierarchicalGeometry extends AbstractLattice {
 		hierarchy = Arrays.copyOf(hierarchy, nHierarchy + 1);
 		switch (subType) {
 			case SQUARE_MOORE:
+			case SQUARE:
+				// demes of square lattices use the 3x3 (Moore) neighbourhood
 				connectivity = 8;
-				//$FALL-THROUGH$
+				nIndiv = calcSquareUnit(nHierarchy);
+				break;
 			case SQUARE_NEUMANN_2ND:
 			case SQUARE_NEUMANN:
-				connectivity = Math.max(connectivity, 4);
-				//$FALL-THROUGH$
-			case SQUARE:
+				connectivity = 4;
 				nIndiv = calcSquareUnit(nHierarchy);
 				break;
 			case COMPLETE:
@@ -233,7 +234,8 @@ public class HierarchicalGeometry extends AbstractLattice {
 					prod *= hierarchy[i];
 				int nUnit = Math.max(2, size > 0 ? size / Math.max(1, prod) : 2);
 				hierarchy[nHierarchy] = nUnit;
-				connectivity = Math.max(0, nUnit - 1);
+				// interspecies demes include the focal node itself
+				connectivity = isInterspecies() ? nUnit : Math.max(0, nUnit - 1);
 				nIndiv = nUnit * prod;
 				break;
 			default:
@@ -245,7 +247,8 @@ public class HierarchicalGeometry extends AbstractLattice {
 	/**
 	 * Calculate the unit size for square-lattice hierarchies, adjusting each level
 	 * to a perfect square with at least 2x2 units with at least 3x3 individuals
-	 * each.
+	 * each. For inter-species interactions the connectivity includes the link to
+	 * the focal node itself, consistent with the lattice geometries.
 	 * 
 	 * @param nHierarchy the number of hierarchy levels
 	 * @return the total size of the graph
@@ -264,6 +267,9 @@ public class HierarchicalGeometry extends AbstractLattice {
 		int subside = (int) Math.sqrt(nUnit);
 		nUnit = subside * subside;
 		connectivity = Math.min(nUnit - 1.0, connectivity);
+		// interspecies lattices add a self-loop on top of the spatial neighbours
+		if (isInterspecies())
+			connectivity += 1.0;
 		hierarchy[nHierarchy] = nUnit;
 		return nUnit * prod;
 	}

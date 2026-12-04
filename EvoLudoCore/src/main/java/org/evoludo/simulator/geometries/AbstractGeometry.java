@@ -813,16 +813,18 @@ public abstract class AbstractGeometry {
 		// structures without connectivity parameter impose their own restrictions
 		if (settings.rewire <= 0.0 || connectivity < 0.0)
 			return;
-		int rounded = (int) (connectivity + 1e-6);
-		String k = Formatter.format(connectivity, 2);
+		// links to the same site (inter-species interactions) are never rewired
+		double others = isInterspecies ? connectivity - 1 : connectivity;
+		int rounded = (int) (others + 1e-6);
+		String k = Formatter.format(others, 2);
 		if (rounded < 2)
 			rejectRewire("rewiring needs higher connectivity (should be >3 instead of " + k + ") - ignored");
 		else if (rounded == 2 && settings.fixed)
 			// degree preserving swaps mostly disconnect graphs with connectivity 2
 			warn("consider higher connectivity for rewiring with fixed degrees (should be >3 instead of " + k + ")");
-		if (connectivity > size - 2)
+		if (others > size - 2)
 			rejectRewire("graph is fully connected, rewiring impossible - ignored");
-		else if (connectivity > size / 2)
+		else if (others > size / 2)
 			warn("consider lower connectivity for rewiring (" + k + ")");
 	}
 
@@ -1110,8 +1112,9 @@ public abstract class AbstractGeometry {
 	 * exist when it is their turn. The number of links is preserved.</li>
 	 * <li>Directed graphs: the source is kept and the link is redirected. Hence,
 	 * out-degrees are preserved but in-degrees change.</li>
-	 * <li>Self-connections and double links are avoided. Nodes that are already
-	 * linked to all others are skipped.</li>
+	 * <li>Self-connections and double links are avoided. Existing self-links, i.e.
+	 * inter-species interactions with the individual at the same site, are never
+	 * rewired. Nodes that are already linked to all others are skipped.</li>
 	 * <li>Unlike the original procedure, rewiring that disconnects the graph (or
 	 * breaks strong connectivity of directed graphs) is reverted, i.e. every node
 	 * remains reachable from all others if this holds for the original
@@ -1121,10 +1124,14 @@ public abstract class AbstractGeometry {
 	 * @param prob the probability of rewiring a link
 	 */
 	private void rewireRandom(double prob) {
+		// links to the same site (inter-species interactions) are not counted
+		int self = isInterspecies ? 1 : 0;
 		int[][] original = ArrayMath.clone(out);
 		for (int a = 0; a < size; a++) {
 			for (int b : original[a]) {
-				if ((isUndirected && b <= a) || rng.random01() >= prob || out[a].length >= size - 1)
+				// self-links (interspecies interactions at the same site) are kept
+				if (b == a || (isUndirected && b < a) || rng.random01() >= prob
+						|| out[a].length - self >= size - 1)
 					continue;
 				// draw new neighbour (exclude 'a' and its existing neighbours), which
 				// exists because 'a' is not linked to everyone else
@@ -1160,10 +1167,10 @@ public abstract class AbstractGeometry {
 	 *
 	 * <h3>Requirements/notes:</h3>
 	 * <ol>
-	 * <li>Pairs of links swap their ends (Maslov and Sneppen, 2002), see
-	 * {@link #swapLinks(int, int, int, int)}, which preserves the (in- and out-)
-	 * degrees of all nodes. Undirected graphs swap edges, directed graphs the
-	 * destinations of links.</li>
+	 * <li>Pairs of links swap their ends (Maslov and Sneppen, 2002), which
+	 * preserves the (in- and out-) degrees of all nodes. Undirected graphs swap
+	 * edges and directed graphs the destinations of links, see
+	 * {@link #swapAt(int, int, int, int)}.</li>
 	 * <li>Links are rewired until a fraction {@code prob} of the original links is
 	 * rewired, i.e. no longer present. Links that return to their original place
 	 * no longer count as rewired. The fraction is capped at the level of a random
@@ -1197,7 +1204,9 @@ public abstract class AbstractGeometry {
 		int[][] original = ArrayMath.clone(out);
 		for (int[] neighs : original)
 			Arrays.sort(neighs);
-		int nLinks = 0;
+		// links to the same site (inter-species interactions) are not counted
+		int self = isInterspecies ? 1 : 0;
+		int nLinks = -self * size;
 		for (int[] neighs : out)
 			nLinks += neighs.length;
 		if (isUndirected)
@@ -1208,18 +1217,18 @@ public abstract class AbstractGeometry {
 		// links, which excludes nodes with a single link
 		int[][] links = isUndirected ? in : out;
 		int min = isUndirected ? 2 : 1;
-		IntPredicate swappable = n -> links[n].length >= min && links[n].length != size - 1;
+		IntPredicate swappable = n -> links[n].length - self >= min && links[n].length - self != size - 1;
 		int rewired = 0;
 		for (long attempts = 0; rewired < target && attempts < maxAttempts; attempts++) {
 			int first = drawNode(-1, swappable);
 			int firstneigh = links[first][rng.random0n(links[first].length)];
 			int second = drawNode(first, swappable);
 			int secondneigh = links[second][rng.random0n(links[second].length)];
-			if (!swapLinks(first, firstneigh, second, secondneigh))
+			if (!swapAt(first, firstneigh, second, secondneigh))
 				continue;
 			if (!isReachable(first, firstneigh) || !isReachable(second, secondneigh)) {
 				// revert swap that breaks reachability
-				swapLinks(first, secondneigh, second, firstneigh);
+				swapAt(first, secondneigh, second, firstneigh);
 				continue;
 			}
 			rewired += isLinked(original, first, firstneigh) + isLinked(original, second, secondneigh)
@@ -1272,34 +1281,88 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Utility method to swap the destinations of links {@code a -> an} and
-	 * {@code b -> bn}, which become {@code a -> bn} and {@code b -> an}. For
-	 * undirected graphs the reverse links are swapped as well, i.e. the edges
-	 * {@code a-an} and {@code b-bn} become {@code a-bn} and {@code b-an}. The swap
-	 * preserves the (in- and out-) degrees of all nodes and is rejected if it
-	 * would create self-connections or double links.
+	 * Swap the ends of the edges {@code a-an} and {@code b-bn} for undirected
+	 * graphs, see {@link #swapEdges(int, int, int, int)}, or the destinations of
+	 * the links {@code a -> an} and {@code b -> bn} for directed graphs, see
+	 * {@link #swapLinks(int, int, int, int)}.
 	 *
 	 * @param a  the first node
 	 * @param an the neighbour of {@code a} to replace
 	 * @param b  the second node
 	 * @param bn the neighbour of {@code b} to replace
 	 * @return {@code true} if the swap succeeded
+	 */
+	private boolean swapAt(int a, int an, int b, int bn) {
+		if (isUndirected)
+			return swapEdges(a, an, b, bn);
+		return swapLinks(a, an, b, bn);
+	}
+
+	/**
+	 * Utility method to check whether links {@code a -> an} and {@code b -> bn}
+	 * can swap their destinations, see {@link #swapLinks(int, int, int, int)} and
+	 * {@link #swapEdges(int, int, int, int)}. Swaps are rejected if they would
+	 * create self-connections or double links, or if either link is a self-link,
+	 * i.e. an inter-species interaction with the individual at the same site.
+	 * Rejecting self-links and self-connections also ensures that the four nodes
+	 * are distinct.
+	 *
+	 * @param a  the first node
+	 * @param an the neighbour of {@code a} to replace
+	 * @param b  the second node
+	 * @param bn the neighbour of {@code b} to replace
+	 * @return {@code true} if the links can be swapped
+	 */
+	private boolean isSwappable(int a, int an, int b, int bn) {
+		return a != an && b != bn && a != bn && b != an && an != bn && !isNeighborOf(a, bn)
+				&& !isNeighborOf(b, an);
+	}
+
+	/**
+	 * Utility method to swap the destinations of the directed links
+	 * {@code a -> an} and {@code b -> bn}, which become {@code a -> bn} and
+	 * {@code b -> an}. The swap preserves the in- and out-degrees of all nodes.
+	 *
+	 * @param a  the first node
+	 * @param an the neighbour of {@code a} to replace
+	 * @param b  the second node
+	 * @param bn the neighbour of {@code b} to replace
+	 * @return {@code true} if the swap succeeded, see
+	 *         {@link #isSwappable(int, int, int, int)}
 	 * 
 	 * @see #rewireFixed(double)
 	 */
 	private boolean swapLinks(int a, int an, int b, int bn) {
-		if (a == bn || b == an || an == bn || isNeighborOf(a, bn) || isNeighborOf(b, an))
+		if (!isSwappable(a, an, b, bn))
 			return false;
-		relink(out, a, an, bn);
-		relink(out, b, bn, an);
-		relink(in, an, a, b);
-		relink(in, bn, b, a);
-		if (isUndirected) {
-			relink(in, a, an, bn);
-			relink(in, b, bn, an);
-			relink(out, an, a, b);
-			relink(out, bn, b, a);
-		}
+		replaceLink(out, a, an, bn);
+		replaceLink(out, b, bn, an);
+		replaceLink(in, an, a, b);
+		replaceLink(in, bn, b, a);
+		return true;
+	}
+
+	/**
+	 * Utility method to swap the ends of the undirected edges {@code a-an} and
+	 * {@code b-bn}, which become {@code a-bn} and {@code b-an}. The swap preserves
+	 * the degrees of all nodes.
+	 *
+	 * @param a  the first node
+	 * @param an the neighbour of {@code a} to replace
+	 * @param b  the second node
+	 * @param bn the neighbour of {@code b} to replace
+	 * @return {@code true} if the swap succeeded, see
+	 *         {@link #isSwappable(int, int, int, int)}
+	 * 
+	 * @see #rewireFixed(double)
+	 */
+	private boolean swapEdges(int a, int an, int b, int bn) {
+		if (!isSwappable(a, an, b, bn))
+			return false;
+		replaceEdge(a, an, bn);
+		replaceEdge(b, bn, an);
+		replaceEdge(an, a, b);
+		replaceEdge(bn, b, a);
 		return true;
 	}
 
@@ -1312,8 +1375,41 @@ public abstract class AbstractGeometry {
 	 * @param prev  the neighbour to replace
 	 * @param next  the new neighbour
 	 */
-	private static void relink(int[][] links, int node, int prev, int next) {
+	private static void replaceLink(int[][] links, int node, int prev, int next) {
 		links[node][indexOf(links[node], links[node].length, prev)] = next;
+	}
+
+	/**
+	 * Utility method to replace neighbour {@code prev} of {@code node} by
+	 * {@code next} in both the outgoing and the incoming links of {@code node}.
+	 * This changes only the end of the edge at {@code node}; the ends at
+	 * {@code prev} and {@code next} require separate calls. Assumes that
+	 * {@code prev} is present.
+	 *
+	 * <h3>Requirements/notes:</h3>
+	 * <ol>
+	 * <li>Incoming links often list the neighbours in the same order as outgoing
+	 * links, e.g. in networks built with {@link #addEdgeAt(int, int)}, and the
+	 * position of {@code prev} is reused. Otherwise, e.g. for lattices, it is
+	 * searched.</li>
+	 * <li>Incoming and outgoing links may share the same array, e.g. in complete
+	 * graphs, which then is updated only once.</li>
+	 * </ol>
+	 *
+	 * @param node the node whose neighbourhood changes
+	 * @param prev the neighbour to replace
+	 * @param next the new neighbour
+	 */
+	private void replaceEdge(int node, int prev, int next) {
+		int[] outlinks = out[node];
+		int idx = indexOf(outlinks, outlinks.length, prev);
+		outlinks[idx] = next;
+		int[] inlinks = in[node];
+		if (inlinks == outlinks)
+			return;
+		if (idx >= inlinks.length || inlinks[idx] != prev)
+			idx = indexOf(inlinks, inlinks.length, prev);
+		inlinks[idx] = next;
 	}
 
 	/**
@@ -1321,10 +1417,14 @@ public abstract class AbstractGeometry {
 	 *
 	 * <h3>Requirements/notes:</h3>
 	 * The number of links added is \(N_\text{add}=N_\text{links}
-	 * p_\text{add}\). Self-connections and double links are avoided.
+	 * p_\text{add}\), where \(N_\text{links}\) excludes links to the same site
+	 * of inter-species interactions. Self-connections and double links are
+	 * avoided.
 	 */
 	private void addwire() {
-		int nLinks = (int) Math.floor(getFeatures().avgOut * size * settings.addwire / (isUndirected ? 2.0 : 1.0) + 0.5);
+		// links to the same site (inter-species interactions) are not counted
+		double avgOut = getFeatures().avgOut - (isInterspecies ? 1.0 : 0.0);
+		int nLinks = (int) Math.floor(avgOut * size * settings.addwire / (isUndirected ? 2.0 : 1.0) + 0.5);
 		while (nLinks > 0) {
 			int from = rng.random0n(size);
 			int to = randomNode(from);
@@ -2092,6 +2192,44 @@ public abstract class AbstractGeometry {
 			return;
 		}
 		deriveInlinks();
+	}
+
+	/**
+	 * Link every node to itself for inter-species interactions, i.e. to the
+	 * individual at the same site in the other species. Geometries that do not
+	 * account for this link while building their structure call this method at
+	 * the end of {@link #init()}; their connectivity must include the link, see
+	 * {@link #checkSettings()}. Does nothing for interactions within a species.
+	 *
+	 * <h3>Requirements/notes:</h3>
+	 * <ol>
+	 * <li>The node is listed first among its outgoing links, as in lattices.</li>
+	 * <li>Undirected graphs list the node first among its incoming links as well,
+	 * which keeps incoming and outgoing links in the same order (or shared, e.g.
+	 * in complete graphs). Directed graphs insert it in ascending order, see
+	 * {@link #reconstructInlinks()}.</li>
+	 * </ol>
+	 */
+	void addSelfLinks() {
+		if (!isInterspecies)
+			return;
+		for (int n = 0; n < size; n++) {
+			int[] outlinks = out[n];
+			out[n] = insert(outlinks, 0, n);
+			int[] inlinks = in[n];
+			if (inlinks == outlinks) {
+				in[n] = out[n];
+				continue;
+			}
+			int pos = 0;
+			if (!isUndirected) {
+				pos = Arrays.binarySearch(inlinks, n);
+				if (pos < 0)
+					pos = -pos - 1;
+			}
+			in[n] = insert(inlinks, pos, n);
+		}
+		features = null;
 	}
 
 	/**

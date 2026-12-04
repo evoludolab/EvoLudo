@@ -65,12 +65,18 @@ public class RandomRegularGeometry extends AbstractNetwork {
 	/**
 	 * Generates a connected undirected random regular graph with degree equal to
 	 * the requested connectivity, retrying construction if necessary.
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
 	public void init() {
 		isRegular = true;
 		final int[] degrees = new int[size];
-		Arrays.fill(degrees, (int) connectivity);
+		// the link to the same site (inter-species interactions) is added last
+		int k = (int) (isInterspecies() ? connectivity - 1 : connectivity);
+		Arrays.fill(degrees, k);
 		int trials = 0;
 		boolean success;
 		do {
@@ -80,6 +86,7 @@ public class RandomRegularGeometry extends AbstractNetwork {
 		} while (!success && ++trials < AbstractNetwork.MAX_TRIALS);
 		if (!success)
 			throw new IllegalStateException("Failed to construct random regular graph");
+		addSelfLinks();
 		isValid = true;
 	}
 
@@ -108,6 +115,9 @@ public class RandomRegularGeometry extends AbstractNetwork {
 	@Override
 	protected boolean checkSettings() {
 		connectivity = Math.min(connectivity, size - 1.0);
+		// inter-species interactions include the individual at the same site
+		if (isInterspecies())
+			connectivity += 1.0;
 		return false;
 	}
 }

@@ -57,6 +57,10 @@ public class HeawoodGeometry extends AbstractGeometry {
 	 *
 	 * @see <a href="https://en.wikipedia.org/wiki/Heawood_graph">Wikipedia:
 	 *      Heawood graph</a>
+	 * <p>
+	 * For inter-species interactions every node is also linked to itself, i.e. to
+	 * the individual at the same site in the other species, see
+	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
 	public void init() {
@@ -74,6 +78,7 @@ public class HeawoodGeometry extends AbstractGeometry {
 		addEdgeAt(8, 13);
 		addEdgeAt(10, 1);
 		addEdgeAt(12, 3);
+		addSelfLinks();
 		isValid = true;
 	}
 
@@ -89,7 +94,8 @@ public class HeawoodGeometry extends AbstractGeometry {
 
 	@Override
 	protected boolean checkSettings() {
-		connectivity = 3.0;
+		// inter-species interactions include the individual at the same site
+		connectivity = isInterspecies() ? 4.0 : 3.0;
 		return false;
 	}
 }
