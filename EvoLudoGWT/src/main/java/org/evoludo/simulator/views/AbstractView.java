@@ -1176,7 +1176,7 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 			PDE pde = (PDE) model;
 			symDiffMenu.setChecked(pde.isSymmetric());
 			AbstractGeometry space = pde.getGeometry();
-			symDiffMenu.setEnabled(space.isRegular() || space.isLattice());
+			symDiffMenu.setEnabled(space.isLattice());
 		}
 
 		// process fullscreen context menu

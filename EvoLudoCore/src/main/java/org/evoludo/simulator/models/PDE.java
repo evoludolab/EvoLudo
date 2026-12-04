@@ -297,12 +297,6 @@ public class PDE extends ODE {
 	}
 
 	/**
-	 * {@code true} if {@link #space} has been initialized for the current settings.
-	 * Structures with random elements are only generated in {@link #reset()}.
-	 */
-	private boolean isSpaceReady = false;
-
-	/**
 	 * Gets the geometry representing the spatial structure of this PDE.
 	 *
 	 * @return the geometry of the PDE
@@ -314,7 +308,6 @@ public class PDE extends ODE {
 	@Override
 	public void load() {
 		super.load();
-		isSpaceReady = false;
 		module = engine.getModule();
 		sorting = (o1, o2) -> Double.compare(o1[0], o2[0]);
 	}
@@ -344,19 +337,15 @@ public class PDE extends ODE {
 			engine.loadModel(ModelType.ODE);
 			return true;
 		}
-		if (space.updateSize(discretization)) {
-			doReset = true;
-			isSpaceReady = false;
-		}
+		doReset |= space.updateSize(discretization);
 		warnSize();
-		// unique structures are generated in reset(). lattices may have been rewired by
-		// IBS and need to be restored before checking their features.
-		if (!isSpaceReady && (space.getType().isLattice() || !space.isUnique())) {
+		// unique structures, including rewired ones, are generated in reset(); others
+		// already here such that their features are available for checks
+		if (!space.isValid() && !space.isUnique())
 			space.init();
-			isSpaceReady = true;
-		}
-		// some initialization types make only sense on lattices
-		if (!space.isLattice() && (initType == PDEInitialize.Type.CIRCLE || initType == PDEInitialize.Type.SQUARE
+		// some initialization types make only sense on lattices; node positions remain
+		// meaningful if links are rewired or added
+		if (!space.getType().isLattice() && (initType == PDEInitialize.Type.CIRCLE || initType == PDEInitialize.Type.SQUARE
 				|| initType == PDEInitialize.Type.GAUSSIAN
 				|| initType == PDEInitialize.Type.RING)) {
 			engine.logWarning("initialization type " + initType.getKey()
@@ -368,12 +357,13 @@ public class PDE extends ODE {
 		// shortcut since this is only single species - at least for now
 		dependent = dependents[0];
 		// some careful checking for suitable time steps is required!
-		if (isSpaceReady)
+		if (space.isValid())
 			checkDt();
 		// check if diffusion can and should preserve symmetry
 		// only makes sense on lattices but regardless of boundary conditions
 		// note: here we can only check geometry parameters, features such as
 		// space.isLattice are only available after geometry is initialized.
+		// symmetric diffusion is expensive and only sensible on lattices
 		isSymmetric = (requestSymmetric && space.isLattice());
 		if (requestSymmetric != isSymmetric)
 			engine.logWarning("request to preserve symmetry cannot be honoured.");
@@ -384,7 +374,7 @@ public class PDE extends ODE {
 	 * {@inheritDoc}
 	 * <p>
 	 * If the spatial structure includes random elements, e.g. random regular
-	 * graphs, a new structure is generated.
+	 * graphs, or links are rewired or added, a new structure is generated.
 	 */
 	@Override
 	public void reset() {
@@ -394,7 +384,7 @@ public class PDE extends ODE {
 
 		if (space.isUnique()) {
 			space.init();
-			isSpaceReady = true;
+			space.rewire();
 			// the degrees of the new structure may require smaller time steps
 			checkDt();
 		}
