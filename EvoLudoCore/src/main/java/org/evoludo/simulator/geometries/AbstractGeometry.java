@@ -1052,20 +1052,6 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Draw a node uniformly at random that is neither {@code node} itself nor
-	 * one of its (outgoing) neighbours and has at least {@code minIn} incoming
-	 * links.
-	 *
-	 * @param node  the node
-	 * @param minIn the minimum number of incoming links
-	 * @return the drawn node
-	 * @throws IllegalStateException if no such node exists
-	 */
-	private int drawNonNeighbor(int node, int minIn) {
-		return drawNode(node, n -> kin[n] >= minIn && !isNeighborOf(node, n));
-	}
-
-	/**
 	 * The marks of nodes visited by {@link #countReachable(int, int)}. Nodes
 	 * visited
 	 * in the current search are marked with {@link #reachStamp}, which avoids
@@ -1172,14 +1158,17 @@ public abstract class AbstractGeometry {
 	 * @param prob the probability of rewiring a link
 	 */
 	private void rewireRandom(double prob) {
-		int[][] original = new int[size][];
-		for (int a = 0; a < size; a++)
-			original[a] = Arrays.copyOf(out[a], kout[a]);
+		int[][] original = copyLinks();
 		for (int a = 0; a < size; a++) {
 			for (int b : original[a]) {
 				if ((isUndirected && b <= a) || rng.random01() >= prob || kout[a] >= size - 1)
 					continue;
-				int t = drawNonNeighbor(a, 0);
+				// draw new neighbour (exclude 'a' and its existing neighbours), which
+				// exists because 'a' is not linked to everyone else
+				int t;
+				do
+					t = randomNode(a);
+				while (isNeighborOf(a, t));
 				rewireAt(a, t, b);
 				if (!isReachable(a, b))
 					// revert rewiring that disconnects the graph
@@ -1208,34 +1197,68 @@ public abstract class AbstractGeometry {
 	 *
 	 * <h3>Requirements/notes:</h3>
 	 * <ol>
+	 * <li>Pairs of links swap their ends (Maslov and Sneppen, 2002), see
+	 * {@link #swapLinks(int, int, int, int)}, which preserves the (in- and out-)
+	 * degrees of all nodes. Undirected graphs swap edges, directed graphs the
+	 * destinations of links.</li>
 	 * <li>Links are rewired until a fraction {@code prob} of the original links is
 	 * rewired, i.e. no longer present. Links that return to their original place
 	 * no longer count as rewired. The fraction is capped at the level of a random
 	 * graph, see {@link #maxRewiredFraction()}, i.e. {@code prob=1} results in a
 	 * random graph with the same degrees.</li>
+	 * <li>Swaps that break the reachability of any node are reverted and do not
+	 * count: the swap is kept only if {@code an} remains reachable from
+	 * {@code a} and {@code bn} from {@code b}, such that paths along the old links
+	 * can be rerouted. Hence, connected undirected graphs remain connected and in
+	 * directed graphs every node remains reachable from all nodes it was reachable
+	 * from before, e.g. from the root of
+	 * {@link RandomDirectedGeometry#init() directed random graphs}.</li>
+	 * <li>Undirected graphs: nodes with a single link are never swapped.</li>
+	 * <li>Directed graphs: swaps cannot reach all graphs with the same in- and
+	 * out-degrees, e.g. reversing the orientation of a directed triangle
+	 * {@code a->b->c->a} requires three links to change at once. In sparse graphs
+	 * this rarely matters. Note that nodes without incoming links keep none and
+	 * hence remain unreachable.</li>
 	 * <li>Rewiring stops with a warning if the fraction {@code prob} cannot be
 	 * reached within a maximum number of attempts, which may happen e.g. in graphs
-	 * with low connectivity. In each attempt a random link is rewired. Rewiring all
-	 * {@code nLinks} original links requires on the order of
+	 * with low connectivity. In each attempt a random pair of links is swapped.
+	 * Rewiring all {@code nLinks} original links requires on the order of
 	 * {@code nLinks log(nLinks)} attempts (coupon collector), which the maximum
 	 * exceeds by a comfortable margin.</li>
 	 * </ol>
 	 *
 	 * @param prob the desired fraction of rewired links
-	 * 
-	 * @see #rewireFixedEdge(int[][], int, long)
-	 * @see #rewireFixedLink(int[][], int, long)
 	 */
 	private void rewireFixed(double prob) {
+		// sorted original links for binary searches, see isLinked()
 		int[][] original = copyLinks();
+		for (int[] neighs : original)
+			Arrays.sort(neighs);
 		int nLinks = ArrayMath.norm(kout) / (isUndirected ? 2 : 1);
 		int target = (int) Math.floor(Math.min(prob, maxRewiredFraction()) * nLinks + 0.5);
 		long maxAttempts = (long) (nLinks * (Math.log(nLinks + 1.0) + 10.0)) + 100L;
-		int rewired;
-		if (isUndirected)
-			rewired = rewireFixedEdge(original, target, maxAttempts);
-		else
-			rewired = rewireFixedLink(original, target, maxAttempts);
+		// links to swap: neighbours of undirected graphs are drawn from the incoming
+		// links, which excludes nodes with a single link
+		int[][] links = isUndirected ? in : out;
+		int[] degree = isUndirected ? kin : kout;
+		int min = isUndirected ? 2 : 1;
+		IntPredicate swappable = n -> degree[n] >= min && degree[n] != size - 1;
+		int rewired = 0;
+		for (long attempts = 0; rewired < target && attempts < maxAttempts; attempts++) {
+			int first = drawNode(-1, swappable);
+			int firstneigh = links[first][rng.random0n(degree[first])];
+			int second = drawNode(first, swappable);
+			int secondneigh = links[second][rng.random0n(degree[second])];
+			if (!swapLinks(first, firstneigh, second, secondneigh))
+				continue;
+			if (!isReachable(first, firstneigh) || !isReachable(second, secondneigh)) {
+				// revert swap that breaks reachability
+				swapLinks(first, secondneigh, second, firstneigh);
+				continue;
+			}
+			rewired += isLinked(original, first, firstneigh) + isLinked(original, second, secondneigh)
+					- isLinked(original, first, secondneigh) - isLinked(original, second, firstneigh);
+		}
 		if (rewired < target)
 			warn("rewiring with fixed degrees stopped at fraction "
 					+ Formatter.format((double) rewired / nLinks, 3) + " instead of "
@@ -1243,122 +1266,22 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Rewire undirected links while preserving the degrees of all nodes.
+	 * Copy the outgoing links of all nodes, trimmed to their out-degrees.
 	 *
-	 * <h3>Requirements/notes:</h3>
-	 * <ol>
-	 * <li>Pairs of links swap their ends, see
-	 * {@link #swapEdges(int, int, int, int)}, which preserves the degrees of all
-	 * nodes.</li>
-	 * <li>Swaps that disconnect the graph are reverted and do not count.</li>
-	 * </ol>
-	 *
-	 * @param original    the sorted links of the original graph, see
-	 *                    {@link #copyLinks()}
-	 * @param target      the desired number of rewired links
-	 * @param maxAttempts the maximum number of attempts
-	 * @return the number of rewired links
-	 */
-	private int rewireFixedEdge(int[][] original, int target, long maxAttempts) {
-		IntPredicate swappable = n -> kin[n] > 1 && kin[n] != size - 1;
-		int rewired = 0;
-		for (long attempts = 0; rewired < target && attempts < maxAttempts; attempts++) {
-			int first = drawNode(-1, swappable);
-			int firstneigh = in[first][rng.random0n(kin[first])];
-			int second = drawNode(first, swappable);
-			int secondneigh = in[second][rng.random0n(kin[second])];
-			if (!swapEdges(first, firstneigh, second, secondneigh))
-				continue;
-			if (!isGraphConnected()) {
-				// revert swap that disconnects the graph
-				swapEdges(first, secondneigh, second, firstneigh);
-				continue;
-			}
-			rewired += isLinked(original, first, firstneigh) + isLinked(original, second, secondneigh)
-					- isLinked(original, first, secondneigh) - isLinked(original, second, firstneigh);
-		}
-		return rewired;
-	}
-
-	/**
-	 * Rewire directed links while preserving the in- and out-degrees of all nodes.
-	 *
-	 * <h3>Requirements/notes:</h3>
-	 * <ol>
-	 * <li>Only undirected graphs are guaranteed to remain connected.</li>
-	 * <li>Resulting graph is obviously directed (even if original was
-	 * undirected).</li>
-	 * <li>Links are rewired in chains: redirecting a link to node {@code to}
-	 * leaves {@code to} with one inlink too many, hence another inlink of
-	 * {@code to} is redirected next, and so on. Chains end when they return to
-	 * their first node or are closed by redirecting a link to it. Closing the last
-	 * chain may change the number of rewired links by one.</li>
-	 * </ol>
-	 *
-	 * @param original    the sorted links of the original graph, see
-	 *                    {@link #copyLinks()}
-	 * @param target      the desired number of rewired links
-	 * @param maxAttempts the maximum number of attempts
-	 * @return the number of rewired links
-	 */
-	private int rewireFixedLink(int[][] original, int target, long maxAttempts) {
-		int rewired = 0;
-		int last = -1;
-		int from = -1;
-		int to = -1;
-		for (long attempts = 0; rewired < target && attempts < maxAttempts; attempts++) {
-			int prev = to;
-			if (to == last) {
-				// start new chain: node 'last' loses an inlink
-				prev = to = last = drawNode(-1, n -> kin[n] > 0 && kin[n] < size - 1);
-				from = in[last][rng.random0n(kin[last])];
-				if (kout[from] == size - 1)
-					continue; // already linked to everybody else
-			} else
-				from = drawChainSource(prev, from);
-			to = drawNonNeighbor(from, 1);
-			rewireLinkAt(from, to, prev);
-			rewired += isLinked(original, from, prev) - isLinked(original, from, to);
-		}
-		// close chain: node 'to' has one inlink too many and node 'last' one too few;
-		// redirect an inlink of 'to' that is neither from 'last' (no self-connections)
-		// nor from a node that already links to 'last' (no double links), or else
-		// continue the chain
-		int sink = last;
-		while (to != sink) {
-			int prev = to;
-			int src = pickAmong(in[prev], kin[prev], n -> n != sink && !isNeighborOf(n, sink));
-			if (src >= 0) {
-				rewireLinkAt(src, sink, prev);
-				break;
-			}
-			from = drawChainSource(prev, from);
-			to = drawNonNeighbor(from, 1);
-			rewireLinkAt(from, to, prev);
-		}
-		return rewired;
-	}
-
-	/**
-	 * Copy the links of all nodes. The copies of the outgoing links of each node
-	 * are sorted to permit binary searches, see
-	 * {@link #isLinked(int[][], int, int)}.
-	 *
-	 * @return the sorted outgoing links of all nodes
+	 * @return the outgoing links of all nodes
 	 */
 	private int[][] copyLinks() {
 		int[][] links = new int[size][];
-		for (int a = 0; a < size; a++) {
+		for (int a = 0; a < size; a++)
 			links[a] = Arrays.copyOf(out[a], kout[a]);
-			Arrays.sort(links[a]);
-		}
 		return links;
 	}
 
 	/**
 	 * Check whether the link {@code from -> to} is present in {@code links}.
 	 *
-	 * @param links the sorted outgoing links of all nodes, see {@link #copyLinks()}
+	 * @param links the sorted outgoing links of all nodes, see
+	 *              {@link #rewireFixed(double)}
 	 * @param from  the source of the link
 	 * @param to    the destination of the link
 	 * @return {@code 1} if the link is present and {@code 0} otherwise
@@ -1396,42 +1319,49 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Utility method to swap edges (undirected links) between nodes: change link
-	 * {@code a-an} to {@code a-bn} and {@code b-bn} to {@code b-an}.
-	 *
-	 * <h3>Requirements/notes:</h3>
-	 * Equivalent to invoking {@code rewireEdgeAt(a, bn, an);} followed by
-	 * {@code rewireEdgeAt(b, an, bn);} but avoids the additional allocations of
-	 * those helper methods.
+	 * Utility method to swap the destinations of links {@code a -> an} and
+	 * {@code b -> bn}, which become {@code a -> bn} and {@code b -> an}. For
+	 * undirected graphs the reverse links are swapped as well, i.e. the edges
+	 * {@code a-an} and {@code b-bn} become {@code a-bn} and {@code b-an}. The swap
+	 * preserves the (in- and out-) degrees of all nodes and is rejected if it
+	 * would create self-connections or double links.
 	 *
 	 * @param a  the first node
 	 * @param an the neighbour of {@code a} to replace
 	 * @param b  the second node
 	 * @param bn the neighbour of {@code b} to replace
 	 * @return {@code true} if the swap succeeded
+	 * 
+	 * @see #rewireFixed(double)
 	 */
-	boolean swapEdges(int a, int an, int b, int bn) {
+	private boolean swapLinks(int a, int an, int b, int bn) {
 		if (a == bn || b == an || an == bn || isNeighborOf(a, bn) || isNeighborOf(b, an))
 			return false;
-		swapNeighbor(a, an, bn);
-		swapNeighbor(b, bn, an);
-		swapNeighbor(an, a, b);
-		swapNeighbor(bn, b, a);
+		relink(out, kout, a, an, bn);
+		relink(out, kout, b, bn, an);
+		relink(in, kin, an, a, b);
+		relink(in, kin, bn, b, a);
+		if (isUndirected) {
+			relink(in, kin, a, an, bn);
+			relink(in, kin, b, bn, an);
+			relink(out, kout, an, a, b);
+			relink(out, kout, bn, b, a);
+		}
 		return true;
 	}
 
 	/**
 	 * Utility method to replace neighbour {@code prev} of {@code node} by
-	 * {@code next} in both, the outgoing and incoming links of {@code node}.
-	 * Assumes that {@code prev} is present in both lists.
+	 * {@code next} in {@code links}. Assumes that {@code prev} is present.
 	 *
-	 * @param node the node whose neighbourhood changes
-	 * @param prev the neighbour to replace
-	 * @param next the new neighbour
+	 * @param links  the (incoming or outgoing) links of all nodes
+	 * @param degree the number of links of all nodes
+	 * @param node   the node whose neighbourhood changes
+	 * @param prev   the neighbour to replace
+	 * @param next   the new neighbour
 	 */
-	private void swapNeighbor(int node, int prev, int next) {
-		out[node][indexOf(out[node], kout[node], prev)] = next;
-		in[node][indexOf(in[node], kin[node], prev)] = next;
+	private static void relink(int[][] links, int[] degree, int node, int prev, int next) {
+		links[node][indexOf(links[node], degree[node], prev)] = next;
 	}
 
 	/**
@@ -1457,35 +1387,14 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Draw the source of the next link in a chain of directed rewirings. Node
-	 * {@code to} just received the new link from {@code newest} and the source is
-	 * drawn uniformly at random among its other inlinks, excluding nodes that are
-	 * already linked to all others. Only if no such inlink exists is
-	 * {@code newest} returned.
-	 *
-	 * @param to     the node with an excess inlink
-	 * @param newest the source of the link that {@code to} just received
-	 * @return the source of the link to rewire next
-	 * @throws IllegalStateException if all sources are linked to all others
-	 */
-	private int drawChainSource(int to, int newest) {
-		int selected = pickAmong(in[to], kin[to], n -> n != newest && kout[n] < size - 1);
-		if (selected >= 0)
-			return selected;
-		if (kout[newest] < size - 1)
-			return newest;
-		throw new IllegalStateException("Rewiring troubles - giving up...");
-	}
-
-	/**
 	 * Draw a node, other than {@code exclude}, that satisfies {@code ok}. Cheap
 	 * random draws are tried first; most nodes are usually eligible, so this
-	 * almost always succeeds in O(1) and avoids the O(size) scan of
-	 * {@link #pickAmong(int[], int, IntPredicate)}. Draws are
-	 * with replacement, so 'size' attempts alone can still miss a rare eligible
-	 * node too often for small networks (e.g. 25% miss chance for size=2 with a
-	 * single eligible node); 8 is a cheap floor that keeps that miss chance well
-	 * under 1%.
+	 * almost always succeeds in O(1) and avoids the O(size) scan over all nodes,
+	 * which picks one of the eligible nodes uniformly at random (reservoir
+	 * sampling). Draws are with replacement, so 'size' attempts alone can still
+	 * miss a rare eligible node too often for small networks (e.g. 25% miss chance
+	 * for size=2 with a single eligible node); 8 is a cheap floor that keeps that
+	 * miss chance well under 1%.
 	 *
 	 * @param exclude the node to exclude or {@code -1} to consider all nodes
 	 * @param ok      the condition the node must satisfy
@@ -1498,7 +1407,11 @@ public abstract class AbstractGeometry {
 			if (ok.test(candidate))
 				return candidate;
 		}
-		int selected = pickAmong(null, size, n -> n != exclude && ok.test(n));
+		int selected = -1;
+		int seen = 0;
+		for (int n = 0; n < size; n++)
+			if (n != exclude && ok.test(n) && rng.random0n(++seen) == 0)
+				selected = n;
 		if (selected >= 0)
 			return selected;
 		throw new IllegalStateException("No feasible node for rewiring.");
@@ -1515,27 +1428,6 @@ public abstract class AbstractGeometry {
 			return rng.random0n(size);
 		int node = rng.random0n(size - 1);
 		return node >= exclude ? node + 1 : node;
-	}
-
-	/**
-	 * Pick one of the first {@code n} {@code candidates} that satisfy {@code ok}
-	 * uniformly at random (reservoir sampling).
-	 *
-	 * @param candidates the candidate nodes or {@code null} for nodes
-	 *                   {@code 0,...,n-1}
-	 * @param n          the number of candidates
-	 * @param ok         the condition the candidate must satisfy
-	 * @return the selected node or {@code -1} if no candidate is eligible
-	 */
-	private int pickAmong(int[] candidates, int n, IntPredicate ok) {
-		int selected = -1;
-		int seen = 0;
-		for (int i = 0; i < n; i++) {
-			int candidate = candidates == null ? i : candidates[i];
-			if (ok.test(candidate) && rng.random0n(++seen) == 0)
-				selected = candidate;
-		}
-		return selected;
 	}
 
 	/**
