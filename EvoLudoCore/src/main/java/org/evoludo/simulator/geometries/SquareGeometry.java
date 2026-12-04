@@ -106,8 +106,6 @@ public class SquareGeometry extends AbstractLattice {
 	protected int prepareSquareLattice() {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a square geometry");
-		isRewired = false;
-		isUndirected = true;
 		isRegular = true;
 		clear();
 		return (int) Math.floor(Math.sqrt(size) + 0.5);

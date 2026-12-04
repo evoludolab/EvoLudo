@@ -686,6 +686,38 @@ public abstract class Model implements CLOProvider {
 	}
 
 	/**
+	 * Request the fractions of links to rewire in the geometry of {@code mod},
+	 * see {@link Module#cloGeometryRewire}. By default, the first entry applies
+	 * to the geometry of the module, see {@link Module#getGeometry()}. Models with
+	 * several geometries per module, such as {@link IBS}, override this to assign
+	 * the remaining entries.
+	 *
+	 * @param mod    the module
+	 * @param rewire the fractions of links to rewire
+	 * @param fixed  the flags whether rewiring preserves degrees
+	 *
+	 * @see org.evoludo.simulator.geometries.AbstractGeometry#setRewire(double,
+	 *      boolean)
+	 */
+	public void setRewire(Module<?> mod, double[] rewire, boolean[] fixed) {
+		mod.getGeometry().setRewire(rewire[0], fixed[0]);
+	}
+
+	/**
+	 * Request the fractions of links to add to the geometry of {@code mod}, see
+	 * {@link Module#cloGeometryAddwire} and
+	 * {@link #setRewire(Module, double[], boolean[])}.
+	 *
+	 * @param mod     the module
+	 * @param addwire the fractions of links to add
+	 *
+	 * @see org.evoludo.simulator.geometries.AbstractGeometry#setAddwire(double)
+	 */
+	public void setAddwire(Module<?> mod, double[] addwire) {
+		mod.getGeometry().setAddwire(addwire[0]);
+	}
+
+	/**
 	 * Check consistency of parameters and adjust if necessary (and possible). All
 	 * issues and modifications should be reported through through the
 	 * <code>engine</code>'s logger. Some parameters can be adjusted while the model

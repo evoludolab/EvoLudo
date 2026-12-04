@@ -84,11 +84,7 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 			connectivity = size - 1.0;
 			warn("invalid connectivity - reduced to " + (size - 1));
 		}
-		if (pRewire > 0.0 || pAddwire > 0.0) {
-			pRewire = 0.0;
-			pAddwire = 0.0;
-			warn("adding or rewiring links not supported - ignoring requests.");
-		}
+		rejectWiring("adding or rewiring links not supported - ignoring requests.");
 		return false;
 	}
 
@@ -124,8 +120,6 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 			isValid = true;
 			return;
 		}
-		isRewired = false;
-		isUndirected = true;
 		isRegular = false;
 		clear();
 

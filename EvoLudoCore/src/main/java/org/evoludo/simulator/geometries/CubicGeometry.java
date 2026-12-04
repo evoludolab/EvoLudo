@@ -71,8 +71,6 @@ public class CubicGeometry extends AbstractLattice {
 	public void init() {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a cubic geometry");
-		isRewired = false;
-		isUndirected = true;
 		isRegular = true;
 		clear();
 

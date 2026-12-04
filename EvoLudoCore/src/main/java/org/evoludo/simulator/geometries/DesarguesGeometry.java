@@ -59,8 +59,6 @@ public class DesarguesGeometry extends AbstractGeometry {
 	 */
 	@Override
 	public void init() {
-		isRewired = false;
-		isUndirected = true;
 		isRegular = true;
 		clear();
 		for (int i = 0; i < size; i++)
@@ -75,6 +73,7 @@ public class DesarguesGeometry extends AbstractGeometry {
 		addEdgeAt(8, 17);
 		addEdgeAt(10, 15);
 		addEdgeAt(14, 19);
+		isValid = true;
 	}
 
 	/**

@@ -56,8 +56,6 @@ public class IcosahedronGeometry extends AbstractGeometry {
 	 */
 	@Override
 	public void init() {
-		isRewired = false;
-		isUndirected = true;
 		isRegular = true;
 		clear();
 
@@ -82,6 +80,7 @@ public class IcosahedronGeometry extends AbstractGeometry {
 		addEdgeAt(7, 9);
 		addEdgeAt(7, 11);
 		addEdgeAt(9, 11);
+		isValid = true;
 	}
 
 	/**

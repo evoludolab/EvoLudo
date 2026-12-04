@@ -58,8 +58,6 @@ public class DodekahedronGeometry extends AbstractGeometry {
 	 */
 	@Override
 	public void init() {
-		isRewired = false;
-		isUndirected = true;
 		isRegular = true;
 		clear();
 		for (int i = 0; i < size; i += 2) {
@@ -76,6 +74,7 @@ public class DodekahedronGeometry extends AbstractGeometry {
 		addEdgeAt(15, 19);
 		addEdgeAt(17, 1);
 		addEdgeAt(19, 3);
+		isValid = true;
 	}
 
 	/**

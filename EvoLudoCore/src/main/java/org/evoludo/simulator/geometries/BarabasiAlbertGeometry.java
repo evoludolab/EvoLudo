@@ -84,8 +84,6 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 			isValid = true;
 			return;
 		}
-		isRewired = false;
-		isUndirected = true;
 		isRegular = false;
 		clear();
 

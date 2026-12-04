@@ -62,8 +62,6 @@ public class FruchtGeometry extends AbstractGeometry {
 	public void init() {
 		if (size != 12)
 			throw new IllegalStateException("Frucht graph requires size 12");
-		isRewired = false;
-		isUndirected = true;
 		isRegular = true;
 		clear();
 

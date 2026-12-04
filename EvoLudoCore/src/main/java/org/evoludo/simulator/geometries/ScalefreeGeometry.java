@@ -175,8 +175,6 @@ public class ScalefreeGeometry extends AbstractNetwork {
 	public void init() {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a scale-free geometry");
-		isRewired = false;
-		isUndirected = true;
 		isRegular = false;
 		if (size == 1) {
 			clear();

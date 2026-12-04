@@ -62,6 +62,7 @@ public class SuperstarGeometry extends AbstractGeometry {
 	public SuperstarGeometry(EvoLudo engine) {
 		super(engine);
 		setType(GeometryType.SUPER_STAR);
+		isUndirected = false;
 	}
 
 	@Override
@@ -97,8 +98,6 @@ public class SuperstarGeometry extends AbstractGeometry {
 	public void init() {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a super-star geometry");
-		isRewired = false;
-		isUndirected = false;
 		isRegular = false;
 		clear();
 
@@ -156,7 +155,6 @@ public class SuperstarGeometry extends AbstractGeometry {
 			amplification = 3;
 			warn("requires amplification >=3 - using 3!");
 		}
-		isUndirected = false;
 		isRegular = false;
 		return doReset;
 	}

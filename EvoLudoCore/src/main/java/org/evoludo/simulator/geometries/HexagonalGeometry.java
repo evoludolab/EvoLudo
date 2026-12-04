@@ -77,8 +77,6 @@ public class HexagonalGeometry extends AbstractLattice {
 	public void init() {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a honeycomb geometry");
-		isRewired = false;
-		isUndirected = true;
 		isRegular = true;
 		boolean interspecies = isInterspecies();
 		clear();

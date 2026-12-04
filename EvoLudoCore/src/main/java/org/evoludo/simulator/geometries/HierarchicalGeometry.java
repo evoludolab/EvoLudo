@@ -277,9 +277,7 @@ public class HierarchicalGeometry extends AbstractLattice {
 	public void init() {
 		if (hierarchy == null || hierarchy.length == 0)
 			throw new IllegalStateException("hierarchy must be configured before initialization");
-		isRewired = false;
 		isRegular = false;
-		isUndirected = true;
 		clear();
 
 		initHierarchy(0, 0);
@@ -371,9 +369,7 @@ public class HierarchicalGeometry extends AbstractLattice {
 
 	@Override
 	public boolean isUnique() {
-		if (isRewired)
-			return true;
-		return subType.isUnique();
+		return isRewired() || subType.isUnique();
 	}
 
 	@Override

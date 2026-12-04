@@ -63,8 +63,6 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 	 */
 	@Override
 	public void init() {
-		isRewired = false;
-		isUndirected = true;
 		isRegular = false;
 		clear();
 		int unit13 = getUnit();
@@ -92,6 +90,7 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 				l--;
 			}
 		}
+		isValid = true;
 	}
 
 	/**

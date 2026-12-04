@@ -245,12 +245,9 @@ public abstract class IBS extends Model {
 			if (anyUnique)
 				continue;
 			AbstractGeometry geom = pop.interaction;
-			// note: links are rewired on reset, hence also check for pending requests
-			anyUnique |= geom.isUnique() || geom.getRewire() > 0.0 || geom.getAddwire() > 0.0;
-			if (!geom.isSingle()) {
-				geom = pop.competition;
-				anyUnique |= geom.isUnique() || geom.getRewire() > 0.0 || geom.getAddwire() > 0.0;
-			}
+			anyUnique |= geom.isUnique();
+			if (!geom.isSingle())
+				anyUnique |= pop.competition.isUnique();
 		}
 		// make sure all populations use same update scheme
 		for (Module<?> mod : species) {
@@ -1542,142 +1539,64 @@ public abstract class IBS extends Model {
 			});
 
 	/**
-	 * Command line option to set the fraction of links to rewire. By default,
-	 * links are rewired following Watts and Strogatz (1998), which changes the
-	 * degrees of nodes. For example, {@code --geometry l 4 --rewire 0.1} results in
-	 * the original small-world network. A trailing {@value #REWIRE_FIXED} preserves
-	 * the degrees of all nodes instead. Undirected graphs remain undirected and
-	 * directed graphs remain directed.
+	 * Request the fractions of links to rewire in the interaction and competition
+	 * geometries of {@code mod}. The geometries are those that
+	 * {@link IBSPopulation#check()} selects: the ones set with
+	 * {@link #cloGeometryInteraction} or {@link #cloGeometryCompetition}, if any,
+	 * and the geometry of the module, see {@link Module#cloGeometry}, otherwise.
+	 * The last entry applies to competition. If both are the same geometry, the
+	 * fraction for interaction applies to both.
 	 *
-	 * @see AbstractGeometry#rewire()
+	 * @param mod    the module
+	 * @param rewire the fractions of links to rewire for interaction and
+	 *               competition
+	 * @param fixed  the flags whether rewiring preserves degrees
 	 */
-	public final CLOption cloGeometryRewire = new CLOption("rewire", "0", CLOCategory.Model,
-			"--rewire <i[f][,c[f]]>  rewire fraction of links (interaction/competition)\n"
-					+ "                following Watts-Strogatz; f: fixed degrees",
-			new CLODelegate() {
-
-				/**
-				 * {@inheritDoc}
-				 * <p>
-				 * Parse fraction of links to rewire in geometry. {@code arg} rewiring of
-				 * interaction and competition graphs can be specified by two values separated
-				 * by {@value CLOParser#VECTOR_DELIMITER}. {@code arg} can be a single
-				 * value or an array of values with the separator
-				 * {@value CLOParser#SPECIES_DELIMITER}. The parser cycles through {@code arg}
-				 * until all populations/species have the rewiring set. A trailing
-				 * {@value #REWIRE_FIXED} after a fraction preserves the degrees of all nodes
-				 * when rewiring the respective graph. The fractions are applied only if all
-				 * are valid.
-				 * 
-				 * @param arg the (array of) rewiring fraction(s)
-				 * 
-				 * @see #parseWiring(String, boolean[][])
-				 */
-				@Override
-				public boolean parse(String arg) {
-					boolean[][] fixed = new boolean[species.size()][];
-					double[][] rewire = parseWiring(arg, fixed);
-					if (rewire == null)
-						return false;
-					int n = 0;
-					for (Module<?> mod : species) {
-						mod.getIBSPopulation().setRewire(rewire[n], fixed[n]);
-						n++;
-					}
-					return true;
-				}
-			});
+	@Override
+	public void setRewire(Module<?> mod, double[] rewire, boolean[] fixed) {
+		IBSPopulation<?, ?> pop = mod.getIBSPopulation();
+		AbstractGeometry inter = cloGeometryInteraction.isSet() ? pop.interaction : mod.getGeometry();
+		AbstractGeometry comp = cloGeometryCompetition.isSet() ? pop.getRequestedCompetition() : mod.getGeometry();
+		int c = rewire.length - 1;
+		inter.setRewire(rewire[0], fixed[0]);
+		if (comp != inter)
+			comp.setRewire(rewire[c], fixed[c]);
+		else if (rewire[c] != rewire[0] || fixed[c] != fixed[0])
+			warnSharedWiring(mod, "rewiring");
+	}
 
 	/**
-	 * Command line option to set the fraction of links to add. If graph is
-	 * undirected only undirected links are added and if graph is directed only
-	 * directed links are added.
-	 */
-	public final CLOption cloGeometryAddwire = new CLOption("addwire", "0", CLOCategory.Model,
-			"--addwire <i[,c]>  add fraction of links (interaction/competition)",
-			new CLODelegate() {
-
-				/**
-				 * {@inheritDoc}
-				 * <p>
-				 * Parse fraction of links to add in geometry. {@code arg} adding links to
-				 * interaction and competition graphs can be specified by two values separated
-				 * by {@value CLOParser#VECTOR_DELIMITER}. {@code arg} can be a single
-				 * value or an array of values with the separator
-				 * {@value CLOParser#SPECIES_DELIMITER}. The parser cycles through {@code arg}
-				 * until all populations/species have the fraction of added links set. The
-				 * fractions are applied only if all are valid.
-				 * 
-				 * @param arg the (array of) fraction(s) of links to add
-				 * 
-				 * @see #parseWiring(String, boolean[][])
-				 */
-				@Override
-				public boolean parse(String arg) {
-					double[][] add = parseWiring(arg, null);
-					if (add == null)
-						return false;
-					int n = 0;
-					for (Module<?> mod : species)
-						mod.getIBSPopulation().setAddwire(add[n++]);
-					return true;
-				}
-			});
-
-	/**
-	 * The suffix of rewiring fractions to preserve the degrees of all nodes, see
-	 * {@link #cloGeometryRewire}.
-	 */
-	public static final String REWIRE_FIXED = "f";
-
-	/**
-	 * Parse the fractions of links to rewire or add for all species, see
-	 * {@link #cloGeometryRewire} and {@link #cloGeometryAddwire}. The species
-	 * entries in {@code arg} are separated by {@value CLOParser#SPECIES_DELIMITER}
-	 * and the parser cycles through them until all species are set. Each entry is
-	 * either a single value for both the interaction and competition graphs or two
-	 * values separated by {@value CLOParser#VECTOR_DELIMITER}. If {@code fixed} is
-	 * not {@code null}, each value may carry the suffix {@value #REWIRE_FIXED},
-	 * which is recorded in {@code fixed}; otherwise suffixes are invalid.
-	 * <p>
-	 * All entries are parsed before any is applied, which ensures that an invalid
-	 * entry for one species does not leave the other species with new values.
+	 * Request the fractions of links to add to the interaction and competition
+	 * geometries of {@code mod}, see
+	 * {@link #setRewire(Module, double[], boolean[])}.
 	 *
-	 * @param arg   the (array of) fraction(s)
-	 * @param fixed the array to store the suffix flags for each species, or
-	 *              {@code null} if suffixes are not permitted
-	 * @return the fractions for each species or {@code null} if any entry is
-	 *         empty or invalid
+	 * @param mod     the module
+	 * @param addwire the fractions of links to add for interaction and competition
 	 */
-	private double[][] parseWiring(String arg, boolean[][] fixed) {
-		String[] args = arg.split(CLOParser.SPECIES_DELIMITER);
-		int nSpec = species.size();
-		double[][] wiring = new double[nSpec][];
-		for (int n = 0; n < nSpec; n++) {
-			String[] values = args[n % args.length].split(CLOParser.VECTOR_DELIMITER);
-			double[] fractions = new double[values.length];
-			boolean[] flags = new boolean[values.length];
-			for (int i = 0; i < values.length; i++) {
-				String value = values[i].trim();
-				if (fixed != null && value.endsWith(REWIRE_FIXED)) {
-					flags[i] = true;
-					value = value.substring(0, value.length() - REWIRE_FIXED.length()).trim();
-				}
-				// note: Double.parseDouble accepts type suffixes such as 'f' or 'd' in Java
-				// (but not in GWT), require a number instead
-				if (value.isEmpty() || !(Character.isDigit(value.charAt(value.length() - 1))
-						|| value.endsWith(".")))
-					return null;
-				double[] fraction = CLOParser.parseVector(value);
-				if (fraction.length != 1)
-					return null;
-				fractions[i] = fraction[0];
-			}
-			wiring[n] = fractions;
-			if (fixed != null)
-				fixed[n] = flags;
-		}
-		return wiring;
+	@Override
+	public void setAddwire(Module<?> mod, double[] addwire) {
+		IBSPopulation<?, ?> pop = mod.getIBSPopulation();
+		AbstractGeometry inter = cloGeometryInteraction.isSet() ? pop.interaction : mod.getGeometry();
+		AbstractGeometry comp = cloGeometryCompetition.isSet() ? pop.getRequestedCompetition() : mod.getGeometry();
+		int c = addwire.length - 1;
+		inter.setAddwire(addwire[0]);
+		if (comp != inter)
+			comp.setAddwire(addwire[c]);
+		else if (addwire[c] != addwire[0])
+			warnSharedWiring(mod, "adding links");
+	}
+
+	/**
+	 * Warn that the fraction of links to rewire or add for the competition
+	 * geometry of {@code mod} is ignored because it is the same geometry as the
+	 * interaction geometry.
+	 *
+	 * @param mod    the module
+	 * @param wiring the description of the wiring
+	 */
+	private void warnSharedWiring(Module<?> mod, String wiring) {
+		engine.logWarning((species.size() > 1 ? mod.getName() + ": " : "") + wiring
+				+ " of competition ignored because competition shares the interaction geometry.");
 	}
 
 	/**
@@ -1745,8 +1664,6 @@ public abstract class IBS extends Model {
 	@Override
 	public void collectCLO(CLOParser parser) {
 		super.collectCLO(parser);
-		parser.addCLO(cloGeometryRewire);
-		parser.addCLO(cloGeometryAddwire);
 		parser.addCLO(cloConsistency);
 		parser.addCLO(cloTags);
 		statisticsSettings.clo.clearKeys();

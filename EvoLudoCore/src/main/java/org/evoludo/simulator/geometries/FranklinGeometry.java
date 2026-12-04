@@ -59,8 +59,6 @@ public class FranklinGeometry extends AbstractGeometry {
 	 */
 	@Override
 	public void init() {
-		isRewired = false;
-		isUndirected = true;
 		isRegular = true;
 		clear();
 
@@ -73,6 +71,7 @@ public class FranklinGeometry extends AbstractGeometry {
 		addEdgeAt(3, 8);
 		addEdgeAt(4, 11);
 		addEdgeAt(5, 10);
+		isValid = true;
 	}
 
 	/**

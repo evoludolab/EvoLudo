@@ -46,14 +46,14 @@ public class DynamicGeometry extends AbstractGeometry {
 	public DynamicGeometry(EvoLudo engine) {
 		super(engine);
 		setType(GeometryType.DYNAMIC);
+		isUndirected = false;
 	}
 
 	@Override
 	public void init() {
-		isRewired = false;
-		isUndirected = false;
 		isRegular = false;
 		isSingle = true;
 		clear();
+		isValid = true;
 	}
 }

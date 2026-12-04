@@ -80,6 +80,7 @@ public class RandomRegularGeometry extends AbstractNetwork {
 		} while (!success && ++trials < AbstractNetwork.MAX_TRIALS);
 		if (!success)
 			throw new IllegalStateException("Failed to construct random regular graph");
+		isValid = true;
 	}
 
 	/**

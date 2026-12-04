@@ -47,6 +47,7 @@ public class RandomDirectedGeometry extends AbstractGeometry {
 	public RandomDirectedGeometry(EvoLudo engine) {
 		super(engine);
 		setType(GeometryType.RANDOM_GRAPH_DIRECTED);
+		isUndirected = false;
 	}
 
 	@Override
@@ -63,8 +64,6 @@ public class RandomDirectedGeometry extends AbstractGeometry {
 	public void init() {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a directed random graph geometry");
-		isRewired = false;
-		isUndirected = false;
 		isRegular = false;
 		if (size == 1) {
 			isValid = true;

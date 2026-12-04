@@ -59,8 +59,6 @@ public class TietzeGeometry extends AbstractGeometry {
 	 */
 	@Override
 	public void init() {
-		isRewired = false;
-		isUndirected = true;
 		isRegular = true;
 		clear();
 
@@ -73,6 +71,7 @@ public class TietzeGeometry extends AbstractGeometry {
 		addEdgeAt(3, 7);
 		addEdgeAt(5, 11);
 		addEdgeAt(9, 11);
+		isValid = true;
 	}
 
 	/**

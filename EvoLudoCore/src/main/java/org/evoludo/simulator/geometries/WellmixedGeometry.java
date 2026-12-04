@@ -55,8 +55,6 @@ public class WellmixedGeometry extends AbstractGeometry {
 	 */
 	@Override
 	public void init() {
-		isRewired = false;
-		isUndirected = true;
 		isRegular = true;
 		isValid = true;
 	}

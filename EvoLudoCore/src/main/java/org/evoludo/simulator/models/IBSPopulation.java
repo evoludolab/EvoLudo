@@ -4067,7 +4067,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 			int common = interaction.commonSize(competition, nPopulation);
 			if (common > 0) {
 				nPopulation = common;
-				doReset |= updateGeometry(competition, 1);
+				doReset |= competition.updateSize(nPopulation);
 			} else {
 				// the interaction geometry prevails. keep the requested competition geometry
 				// to recognize the same fallback in subsequent checks. if the fallback is
@@ -4088,7 +4088,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 				setGeometryNames();
 			}
 		}
-		doReset |= updateGeometry(interaction, 0);
+		doReset |= interaction.updateSize(nPopulation);
 		// population structure may require special population sizes
 		warnSize(request);
 		module.setNPopulation(interaction.getSize());
@@ -4140,26 +4140,6 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 				: (comp == null || comp.equals(inter) ? inter : inter + " and " + comp));
 		engine.logWarning("interaction and competition geometries require size " + size
 				+ (reasons == null ? "" : " (" + reasons + ")") + "!");
-	}
-
-	/**
-	 * Update the size of {@code geometry} as well as its probabilities for rewiring
-	 * and adding links, if requested.
-	 *
-	 * @param geometry the geometry to update
-	 * @param idx      the index of the probabilities, {@code 0} for interaction and
-	 *                 {@code 1} for competition
-	 * @return {@code true} if the geometry changed
-	 *
-	 * @see #pRewire
-	 * @see #rewireFixed
-	 * @see #pAddwire
-	 */
-	private boolean updateGeometry(AbstractGeometry geometry, int idx) {
-		return geometry.updateSize(nPopulation,
-				pRewire == null ? geometry.getRewire() : pRewire[idx],
-				pRewire == null ? geometry.isRewireFixed() : rewireFixed[idx],
-				pAddwire == null ? geometry.getAddwire() : pAddwire[idx]);
 	}
 
 	/**
@@ -4509,88 +4489,6 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 					+ "interactions on directed graphs have received very limited testing...");
 		if (vacantIdx >= 0 && module.getNGroup() > 2)
 			engine.logWarning("group interactions with vacant sites have NOT been tested...");
-	}
-
-	/**
-	 * The array containing the probabilities for rewiring links of the interaction
-	 * and competition graphs.
-	 * 
-	 * @see AbstractGeometry#rewire()
-	 */
-	protected double[] pRewire;
-
-	/**
-	 * The array containing the flags whether rewiring preserves degrees in the
-	 * interaction and competition graphs.
-	 *
-	 * @see AbstractGeometry#isRewireFixed()
-	 */
-	protected boolean[] rewireFixed;
-
-	/**
-	 * Set the probabilities for rewiring links of the interaction and competition
-	 * graphs and whether rewiring preserves the degrees of all nodes. A single
-	 * value applies to both graphs.
-	 * 
-	 * @param rewire the array
-	 *               <code>double[] {&lt;interaction&gt;, &lt;competition&gt;}</code>
-	 * @param fixed  the array
-	 *               <code>boolean[] {&lt;interaction&gt;, &lt;competition&gt;}</code>
-	 *               or {@code null} if rewiring changes degrees in both graphs
-	 *
-	 * @see AbstractGeometry#rewire()
-	 */
-	public void setRewire(double[] rewire, boolean[] fixed) {
-		if (pRewire == null) {
-			pRewire = new double[2];
-			rewireFixed = new boolean[2];
-		}
-		Arrays.fill(rewireFixed, false);
-		if (rewire == null || rewire.length < 1) {
-			Arrays.fill(pRewire, 0.0);
-			return;
-		}
-		pRewire[0] = Math.max(Math.min(rewire[0], 1.0), 0.0);
-		if (fixed != null && fixed.length > 0)
-			rewireFixed[0] = fixed[0];
-		if (rewire.length == 1) {
-			pRewire[1] = pRewire[0];
-			rewireFixed[1] = rewireFixed[0];
-			return;
-		}
-		pRewire[1] = Math.max(Math.min(rewire[1], 1.0), 0.0);
-		if (fixed != null && fixed.length > 1)
-			rewireFixed[1] = fixed[1];
-	}
-
-	/**
-	 * The array containing the probabilities for adding links to the interaction
-	 * and competition graphs.
-	 * 
-	 * @see AbstractGeometry#rewire()
-	 */
-	protected double[] pAddwire;
-
-	/**
-	 * Set the probabilities for adding links to the interaction
-	 * and competition graphs.
-	 * 
-	 * @param addwire the array
-	 *                <code>double[] {&lt;interaction&gt;, &lt;competition&gt;}</code>
-	 */
-	public void setAddwire(double[] addwire) {
-		if (pAddwire == null)
-			pAddwire = new double[2];
-		if (addwire == null || addwire.length < 1) {
-			Arrays.fill(pAddwire, 0.0);
-			return;
-		}
-		pAddwire[0] = Math.max(Math.min(addwire[0], 1.0), 0.0);
-		if (addwire.length == 1) {
-			pAddwire[1] = pAddwire[0];
-			return;
-		}
-		pAddwire[1] = Math.max(Math.min(addwire[1], 1.0), 0.0);
 	}
 
 	/**

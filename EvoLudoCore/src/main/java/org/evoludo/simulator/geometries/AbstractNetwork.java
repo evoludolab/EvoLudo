@@ -70,8 +70,6 @@ public abstract class AbstractNetwork extends AbstractGeometry {
 	 * @return {@code true} if a matching graph was constructed successfully
 	 */
 	protected boolean initGeometryDegreeDistr(int[] degree) {
-		isRewired = false;
-		isUndirected = true;
 		clear();
 
 		int[] core = initializeCore();

@@ -62,8 +62,6 @@ public class WheelGeometry extends AbstractGeometry {
 		if (size <= 1)
 			throw new IllegalStateException("wheel geometry requires at least two nodes");
 		int size1 = size - 1;
-		isRewired = false;
-		isUndirected = true;
 		isRegular = false;
 		clear();
 		// assign links of hub directly because adding them one by one takes time

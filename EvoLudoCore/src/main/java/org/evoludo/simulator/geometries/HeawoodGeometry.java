@@ -60,8 +60,6 @@ public class HeawoodGeometry extends AbstractGeometry {
 	 */
 	@Override
 	public void init() {
-		isRewired = false;
-		isUndirected = true;
 		isRegular = true;
 		clear();
 
@@ -76,6 +74,7 @@ public class HeawoodGeometry extends AbstractGeometry {
 		addEdgeAt(8, 13);
 		addEdgeAt(10, 1);
 		addEdgeAt(12, 3);
+		isValid = true;
 	}
 
 	/**

@@ -50,10 +50,7 @@ public class StarGeometry extends AbstractGeometry {
 
 	@Override
 	protected boolean checkSettings() {
-		if (pRewire > 0.0) {
-			warn("cannot rewire links - ignored!");
-			pRewire = 0.0;
-		}
+		rejectRewire("cannot rewire links - ignored!");
 		return false;
 	}
 
@@ -66,8 +63,6 @@ public class StarGeometry extends AbstractGeometry {
 	public void init() {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a star geometry");
-		isRewired = false;
-		isUndirected = true;
 		isRegular = false;
 		clear();
 		// assign links directly because adding them one by one takes time

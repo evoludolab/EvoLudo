@@ -107,14 +107,12 @@ public class LinearGeometry extends AbstractLattice {
 	public void init() {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a linear geometry");
-		isRewired = false;
 		isRegular = !fixedBoundary;
 		boolean interspecies = isInterspecies();
 
 		int neighbors = (int) (degree() + 0.5);
 		int left = (neighbors + linearAsymmetry) / 2;
 		int right = (neighbors - linearAsymmetry) / 2;
-		isUndirected = (left == right);
 		clear();
 
 		for (int i = 0; i < size; i++) {
@@ -128,12 +126,14 @@ public class LinearGeometry extends AbstractLattice {
 	}
 
 	/**
-	 * Set the left-right neighbour difference.
+	 * Set the left-right neighbour difference. Asymmetric neighbourhoods result in
+	 * directed graphs.
 	 *
 	 * @param asymmetry positive values favour neighbours on the left
 	 */
 	public void setLinearAsymmetry(int asymmetry) {
 		this.linearAsymmetry = asymmetry;
+		isUndirected = (asymmetry == 0);
 	}
 
 	/**
@@ -164,10 +164,8 @@ public class LinearGeometry extends AbstractLattice {
 		connectivity = (interspecies && k > 1.0 + RNGDistribution.EPS) ? k + 1 : k;
 		// degree preserving swaps disconnect rings with connectivity 2, while
 		// rewiring following Watts-Strogatz keeps them connected
-		if (pRewire > 0.0 && isRewireFixed && connectivity < 2.0 + 1.0 / size) {
-			warn("cannot rewire links with fixed degrees for '" + type + "' - ignored!");
-			pRewire = 0.0;
-		}
+		if (settings.fixed && connectivity < 2.0 + 1.0 / size)
+			rejectRewire("cannot rewire links with fixed degrees for '" + type + "' - ignored!");
 		return doReset;
 	}
 

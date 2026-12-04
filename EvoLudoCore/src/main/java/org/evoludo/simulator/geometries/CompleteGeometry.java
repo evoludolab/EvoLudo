@@ -54,11 +54,7 @@ public class CompleteGeometry extends AbstractGeometry {
 	@Override
 	protected boolean checkSettings() {
 		connectivity = Math.max(0, size - 1);
-		if (pRewire > 0.0 || pAddwire > 0.0) {
-			warn("cannot add or rewire links - ignored!");
-			pRewire = 0.0;
-			pAddwire = 0.0;
-		}
+		rejectWiring("cannot add or rewire links - ignored!");
 		return false;
 	}
 
@@ -75,8 +71,6 @@ public class CompleteGeometry extends AbstractGeometry {
 	public void init() {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before initializing a complete geometry");
-		isRewired = false;
-		isUndirected = true;
 		isRegular = true;
 		connectivity = size - 1.0;
 		initHierarchicalComplete(this, size, size, 0, false);

@@ -62,8 +62,6 @@ public class StrongSuppressorGeometry extends AbstractGeometry {
 	 */
 	@Override
 	public void init() {
-		isRewired = false;
-		isUndirected = true;
 		isRegular = false;
 		clear();
 
@@ -79,6 +77,7 @@ public class StrongSuppressorGeometry extends AbstractGeometry {
 			for (int w = w0; w < wn; w++)
 				addEdgeAt(v, w);
 		}
+		isValid = true;
 	}
 
 	/**
