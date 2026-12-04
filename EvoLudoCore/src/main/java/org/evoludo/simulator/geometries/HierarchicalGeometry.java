@@ -447,4 +447,80 @@ public class HierarchicalGeometry extends AbstractLattice {
 		if (hierarchy == null || hierarchy.length == 0)
 			hierarchy = new int[] { 1 };
 	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * In hierarchical structures the neighbour is drawn from the focal unit with
+	 * probability {@code 1-w}, where {@code w} denotes the
+	 * {@link #getHierarchyWeight() hierarchy weight}, and otherwise from the next
+	 * higher level of the hierarchy, excluding the lower level, with probability
+	 * {@code (1-w) w}, and so on. Within higher levels the neighbour is drawn
+	 * uniformly at random.
+	 *
+	 * <h3>Requirements/notes:</h3>
+	 * <ol>
+	 * <li>If individuals are linked to all other members of their unit, one
+	 * hierarchy level is lost. This applies to well-mixed units as well as e.g.
+	 * square lattices with Moore neighbourhood and 3x3 units.</li>
+	 * <li>Only well-mixed units and square lattices are supported.</li>
+	 * </ol>
+	 *
+	 * @throws UnsupportedOperationException if the geometry of units is not
+	 *                                       supported
+	 */
+	@Override
+	public int pickNeighbor(int focal, boolean downstream) {
+		if (subType != GeometryType.WELLMIXED && !subType.isSquareLattice())
+			throw new UnsupportedOperationException(
+					"hierachy geometry '" + subType.getTitle() + "' not supported");
+		int level = 0;
+		int levelSize = 1;
+		int exclSize = 1;
+		if (hierarchyWeight > 0.0) {
+			int maxLevel = hierarchy.length - 1;
+			int unitSize = hierarchy[maxLevel];
+			if ((int) Math.rint(getConnectivity()) == unitSize - 1) {
+				// linked to all members of unit: one hierarchy level is lost
+				maxLevel--;
+				levelSize = unitSize;
+			}
+			double rand = rng.random01();
+			double prob = hierarchyWeight;
+			while (rand < prob && level <= maxLevel) {
+				exclSize = levelSize;
+				levelSize *= hierarchy[maxLevel - level];
+				level++;
+				prob *= hierarchyWeight;
+			}
+		}
+		if (level == 0)
+			return super.pickNeighbor(focal, downstream);
+		if (subType == GeometryType.WELLMIXED) {
+			// draw random individual in focal level, excluding lower level
+			int levelStart = (focal / levelSize) * levelSize;
+			int exclStart = (focal / exclSize) * exclSize;
+			int model = levelStart + rng.random0n(levelSize - exclSize);
+			return model >= exclStart ? model + exclSize : model;
+		}
+		int side = (int) Math.sqrt(size);
+		int levelSide = (int) Math.sqrt(levelSize);
+		int levelX = ((focal % side) / levelSide) * levelSide;
+		int levelY = ((focal / side) / levelSide) * levelSide;
+		int levelStart = levelY * side + levelX;
+		int exclSide = (int) Math.sqrt(exclSize);
+		int exclX = ((focal % side) / exclSide) * exclSide;
+		int exclY = ((focal / side) / exclSide) * exclSide;
+		int exclStart = (exclY - levelY) * levelSide + exclX - levelX;
+		// draw random individual in focal level, excluding lower level
+		int model = rng.random0n(levelSize - exclSize);
+		for (int i = 0; i < exclSide; i++) {
+			if (model < exclStart)
+				break;
+			model += exclSide;
+			exclStart += levelSide;
+		}
+		// model relative to levelStart, transform to population level
+		return levelStart + (model / levelSide) * side + model % levelSide;
+	}
 }

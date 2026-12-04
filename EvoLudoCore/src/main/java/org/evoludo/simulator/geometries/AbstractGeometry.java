@@ -1617,6 +1617,25 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
+	 * Draw a neighbour of node {@code focal} uniformly at random.
+	 *
+	 * <h3>Requirements/notes:</h3>
+	 * Subclasses may draw neighbours differently, e.g. hierarchical structures
+	 * draw from higher levels of the hierarchy with some probability, see
+	 * {@link HierarchicalGeometry#pickNeighbor(int, boolean)}.
+	 *
+	 * @param focal      the index of the focal node
+	 * @param downstream {@code true} to draw from outgoing links, {@code false}
+	 *                   from incoming links
+	 * @return the index of the neighbour
+	 */
+	public int pickNeighbor(int focal, boolean downstream) {
+		if (downstream)
+			return out[focal][rng.random0n(kout[focal])];
+		return in[focal][rng.random0n(kin[focal])];
+	}
+
+	/**
 	 * Utility method to find {@code value} among the first {@code k} entries of
 	 * {@code links}.
 	 *
