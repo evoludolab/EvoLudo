@@ -372,6 +372,18 @@ public abstract class Module<T extends Module<T>>
 	}
 
 	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Discard the geometry, which may carry settings of the unloaded model, e.g.
+	 * {@code --rewire} in {@link IBS}. The geometry is created again when parsing
+	 * the options for the new model.
+	 */
+	@Override
+	public void modelUnloaded() {
+		structure = null;
+	}
+
+	/**
 	 * Check all parameters. After this call all parameters must be consistent. If
 	 * parameter adjustments require a reset then this method must return
 	 * {@code true}.
