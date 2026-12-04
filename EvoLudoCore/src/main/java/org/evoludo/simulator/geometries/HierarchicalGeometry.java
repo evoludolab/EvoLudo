@@ -150,11 +150,11 @@ public class HierarchicalGeometry extends AbstractLattice {
 	 */
 	@Override
 	protected int feasibleSize(int request) {
-		if (sizedLevels == null || !Objects.equals(sizedSpecs, specs)) {
+		if (sizedLevels == null || !Objects.equals(sizedSpecs, requested.specs)) {
 			HierarchicalGeometry probe = (HierarchicalGeometry) checkedCopy(request);
 			sizedLevels = Arrays.copyOf(probe.hierarchy, probe.hierarchy.length - 1);
 			sizedType = probe.subType;
-			sizedSpecs = specs;
+			sizedSpecs = requested.specs;
 		}
 		int prod = 1;
 		for (int level : sizedLevels)
@@ -404,7 +404,7 @@ public class HierarchicalGeometry extends AbstractLattice {
 	 * size).
 	 */
 	private void parseHierarchy() {
-		String hierarchySpecs = (specs == null ? "" : specs);
+		String hierarchySpecs = requested.specs;
 		CLOption clo = engine.getModule().cloGeometry;
 		GeometryType matchedSubType = null;
 		if (!hierarchySpecs.isEmpty() && !Character.isDigit(hierarchySpecs.charAt(0))

@@ -52,7 +52,7 @@ public class SquareGeometry extends AbstractLattice {
 	@Override
 	public boolean parse(String arg) {
 		String numeric = stripBoundary(arg);
-		if (numeric == null || numeric.isEmpty())
+		if (numeric.isEmpty())
 			// default 3x3 (Moore-equivalent) neighbourhood; interspecies geometries add
 			// a self-loop on top of the eight spatial neighbours, see #init()
 			connectivity = isInterspecies() ? 9 : 8;
@@ -68,8 +68,8 @@ public class SquareGeometry extends AbstractLattice {
 	 * @param numeric connectivity string passed on the CLI
 	 */
 	protected void warnIfConnectivityProvided(String numeric) {
-		if (numeric != null && !numeric.isEmpty())
-			engine.logWarning("connectivity ignored for " + getType() + " geometry");
+		if (!numeric.isEmpty())
+			warn("does not accept connectivity - ignored.");
 	}
 
 	/**

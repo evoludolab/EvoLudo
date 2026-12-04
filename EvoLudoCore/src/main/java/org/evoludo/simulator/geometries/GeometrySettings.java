@@ -30,13 +30,17 @@
 
 package org.evoludo.simulator.geometries;
 
+import java.util.Objects;
+
 /**
- * The settings of a geometry that are requested, e.g. through command line
- * options, but may be adjusted for the feasibility of the geometry, see
- * {@link AbstractGeometry#check()}. Geometries keep the requested settings
- * apart from the settings in effect, such that adjustments are reverted as
- * soon as they are no longer needed, e.g. after the size of the geometry
- * changed.
+ * The settings of a geometry: its specification, e.g. through
+ * {@code --geometry}, and the probabilities for rewiring and adding links,
+ * e.g. through {@code --rewire} and {@code --addwire}. Settings are requested,
+ * e.g. through command line options, but may be adjusted for the feasibility
+ * of the geometry, see {@link AbstractGeometry#check()}. Geometries keep the
+ * requested settings apart from the settings in effect, such that adjustments
+ * are reverted as soon as they are no longer needed, e.g. after the size of
+ * the geometry changed.
  * <p>
  * Settings are immutable. Hence, geometries and their copies can share them
  * and changes are always made by replacing the settings as a whole.
@@ -47,9 +51,18 @@ package org.evoludo.simulator.geometries;
 public final class GeometrySettings {
 
 	/**
-	 * The settings without rewiring or adding links.
+	 * The settings without specification, rewiring or adding links.
 	 */
-	public static final GeometrySettings NONE = new GeometrySettings(0.0, false, 0.0);
+	public static final GeometrySettings NONE = new GeometrySettings("", 0.0, false, 0.0);
+
+	/**
+	 * The specification of the geometry without its key, e.g. the connectivity,
+	 * in canonical form, see {@link #canonical(String)}. Never {@code null} but
+	 * empty if the geometry has no specification.
+	 *
+	 * @see AbstractGeometry#parse(String)
+	 */
+	public final String specs;
 
 	/**
 	 * The probability for rewiring links.
@@ -76,11 +89,14 @@ public final class GeometrySettings {
 	/**
 	 * Create new settings. Probabilities are restricted to {@code [0, 1]}.
 	 *
+	 * @param specs   the specification of the geometry in canonical form, never
+	 *                {@code null}
 	 * @param rewire  the probability for rewiring links
 	 * @param fixed   {@code true} if rewiring preserves the degrees of all nodes
 	 * @param addwire the probability for adding links
 	 */
-	private GeometrySettings(double rewire, boolean fixed, double addwire) {
+	private GeometrySettings(String specs, double rewire, boolean fixed, double addwire) {
+		this.specs = specs;
 		this.rewire = clamp(rewire);
 		this.fixed = fixed;
 		this.addwire = clamp(addwire);
@@ -105,7 +121,7 @@ public final class GeometrySettings {
 	 * @return the new settings
 	 */
 	public GeometrySettings withRewire(double rewire, boolean fixed) {
-		return new GeometrySettings(rewire, fixed, addwire);
+		return new GeometrySettings(specs, rewire, fixed, addwire);
 	}
 
 	/**
@@ -116,12 +132,35 @@ public final class GeometrySettings {
 	 * @return the new settings
 	 */
 	public GeometrySettings withAddwire(double addwire) {
-		return new GeometrySettings(rewire, fixed, addwire);
+		return new GeometrySettings(specs, rewire, fixed, addwire);
+	}
+
+	/**
+	 * Get a copy of these settings with the specification {@code specs} in its
+	 * canonical form, see {@link #canonical(String)}.
+	 *
+	 * @param specs the specification of the geometry, or {@code null} for none
+	 * @return the new settings
+	 */
+	public GeometrySettings withSpecs(String specs) {
+		return new GeometrySettings(canonical(specs), rewire, fixed, addwire);
+	}
+
+	/**
+	 * Get the canonical form of the geometry descriptor {@code spec}, i.e. without
+	 * any whitespace. For example, {@code "N 4 f"} becomes {@code "N4f"}.
+	 *
+	 * @param spec the geometry descriptor, with or without its key
+	 * @return the canonical descriptor, empty if {@code spec} is {@code null}
+	 */
+	public static String canonical(String spec) {
+		return spec == null ? "" : spec.replaceAll("\\s+", "");
 	}
 
 	@Override
 	public int hashCode() {
-		int result = Double.hashCode(rewire);
+		int result = Objects.hashCode(specs);
+		result = 31 * result + Double.hashCode(rewire);
 		result = 31 * result + Boolean.hashCode(fixed);
 		return 31 * result + Double.hashCode(addwire);
 	}
@@ -133,7 +172,8 @@ public final class GeometrySettings {
 		if (!(obj instanceof GeometrySettings))
 			return false;
 		GeometrySettings other = (GeometrySettings) obj;
-		return Double.doubleToLongBits(rewire) == Double.doubleToLongBits(other.rewire) && fixed == other.fixed
+		return Objects.equals(specs, other.specs)
+				&& Double.doubleToLongBits(rewire) == Double.doubleToLongBits(other.rewire) && fixed == other.fixed
 				&& Double.doubleToLongBits(addwire) == Double.doubleToLongBits(other.addwire);
 	}
 }

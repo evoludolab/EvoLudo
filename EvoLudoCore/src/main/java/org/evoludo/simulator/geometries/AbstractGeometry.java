@@ -83,16 +83,17 @@ public abstract class AbstractGeometry {
 	public static AbstractGeometry create(EvoLudo engine, String cli, AbstractGeometry current) {
 		if (engine == null)
 			throw new IllegalArgumentException("engine must not be null");
-		String canonical = cli == null ? "" : cli.trim().replaceAll("\\s+", "");
+		String canonical = GeometrySettings.canonical(cli);
 		if (canonical.isEmpty())
 			throw new IllegalArgumentException("geometry specification must not be empty");
-		if (current != null && canonical.equals(
-				current.cli != null ? current.cli : current.type.getKey() + Objects.toString(current.specs, "")))
-			return current;
 		GeometryType type = (GeometryType) engine.getModule().cloGeometry.match(canonical);
+		if (type == null)
+			throw new IllegalArgumentException("type must not be null");
+		String specs = canonical.substring(Math.min(type.key.length(), canonical.length()));
+		if (current != null && current.type == type && specs.equals(current.requested.specs))
+			return current;
 		AbstractGeometry geometry = create(engine, type);
-		geometry.specs = canonical.substring(Math.min(type.key.length(), canonical.length()));
-		geometry.cli = canonical;
+		geometry.requested = geometry.requested.withSpecs(specs);
 		return geometry;
 	}
 
@@ -167,17 +168,6 @@ public abstract class AbstractGeometry {
 	Network3D network3D = null;
 
 	/**
-	 * Optional CLI specification used to configure this geometry.
-	 */
-	String specs;
-
-	/**
-	 * Optional canonical CLI string used to create this geometry, with whitespace
-	 * removed.
-	 */
-	String cli;
-
-	/**
 	 * Optional descriptive name.
 	 */
 	String name;
@@ -228,26 +218,25 @@ public abstract class AbstractGeometry {
 	 * Warnings collected while updating the geometry, or {@code null} if warnings
 	 * are logged immediately.
 	 *
-	 * @see #updateSize(int, double, boolean, double)
+	 * @see #updateSize(int)
 	 */
 	private List<String> deferredWarnings = null;
 
 	/**
-	 * The settings requested in the most recent update of the geometry that
-	 * resulted in warnings, or {@code null} if none. The size is excluded because
-	 * different models may request different sizes for the same geometry. The
-	 * connectivity is excluded because it is derived from the specification,
-	 * {@link #specs}, and possibly limited by the size.
+	 * The settings requested in the most recent update of the geometry if it
+	 * resulted in warnings, or {@code null} if it did not. The size is not part
+	 * of the request because different models may request different sizes for
+	 * the same geometry.
 	 *
-	 * @see #updateSize(int, double, boolean, double)
+	 * @see #updateSize(int)
 	 */
-	private String warnedRequest = null;
+	private GeometrySettings warnedRequest = null;
 
 	/**
 	 * The warnings logged for {@link #warnedRequest}. The same warnings for the
 	 * same request are not repeated, e.g. when re-applying the same options.
 	 *
-	 * @see #updateSize(int, double, boolean, double)
+	 * @see #updateSize(int)
 	 */
 	private List<String> warned = null;
 
@@ -278,7 +267,8 @@ public abstract class AbstractGeometry {
 	 * The connectivity of the geometry, i.e. the number of interaction partners
 	 * of each node, or their targeted average for heterogeneous structures. This
 	 * is a parameter of the geometry: the requested connectivity, which is
-	 * retained in {@link #specs}, see {@link #parseConnectivity(String)}, adjusted
+	 * retained in the specification of {@link #requested}, see
+	 * {@link #parseConnectivity(String)}, adjusted
 	 * to the size and type of the geometry. Includes the partner at the same
 	 * location for lattices with interspecies interactions. Structures without
 	 * such a parameter, e.g. star, wheel or superstar graphs, leave it at
@@ -482,69 +472,47 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Get the CLI specification string that configured this geometry.
-	 * 
-	 * @return the CLI specification string that configured this geometry, or
-	 *         {@code null}
-	 */
-	public String getSpecs() {
-		return specs;
-	}
-
-	/**
-	 * Get the canonical CLI string that created this geometry (if available).
-	 *
-	 * @return the canonical CLI specification string, or {@code null}
-	 */
-	public String getCLI() {
-		return cli;
-	}
-
-	/**
 	 * Get the canonical, re-parseable command line argument for this geometry,
 	 * with the key separated from its specification by a single space, e.g.
-	 * {@code "N 4f"}, rather than either the fully fused {@link #getCLI()} form
-	 * ({@code "N4f"}) or the original, possibly whitespace-scattered, input
-	 * ({@code "N 4 f"}). Keeping the key on its own isolates it as a single
-	 * token for the generic {@link CLOption} argument report, so a
-	 * comma-separated specification (e.g. hierarchical geometry level sizes)
-	 * round-trips as a single, correctly comma-joined item instead of being
-	 * torn apart by a key fused to its first element.
+	 * {@code "N 4f"}, rather than the fused ({@code "N4f"}) or the original,
+	 * possibly whitespace-scattered, input ({@code "N 4 f"}). Keeping the key on
+	 * its own isolates it as a single token for the generic {@link CLOption}
+	 * argument report, so a comma-separated specification (e.g. hierarchical
+	 * geometry level sizes) round-trips as a single, correctly comma-joined item
+	 * instead of being torn apart by a key fused to its first element.
 	 *
 	 * @return the key and specification, separated by a single space if a
 	 *         specification is present
+	 *
+	 * @see GeometrySettings#canonical(String)
 	 */
-	public String getCLOArg() {
-		return specs == null || specs.isEmpty() ? type.getKey() : type.getKey() + " " + specs;
+	public String getArg() {
+		String specs = requested.specs;
+		return specs.isEmpty() ? type.getKey() : type.getKey() + " " + specs;
 	}
 
 	/**
-	 * Parse geometry-specific CLI options.
+	 * Parse geometry-specific CLI options. Called in every {@link #check()} with
+	 * the requested specification. Hence, implementations must set all
+	 * parameters they derive from {@code spec}, regardless of earlier calls, and
+	 * report issues through {@link #warn(String)}, which avoids repeating them.
 	 *
-	 * @param spec the argument string without the geometry key
+	 * @param spec the argument string without the geometry key, never
+	 *             {@code null} but empty if there is none
 	 * @return {@code true} if parsing succeeded, {@code false} if invalid
 	 */
 	boolean parse(String spec) {
-		if (spec == null || spec.isEmpty())
+		if (spec.isEmpty())
 			return true;
 		warn("geometry '" + type + "' does not accept parameters - ignoring '" + spec + "'");
 		return false;
 	}
 
 	/**
-	 * Re-parse the stored specification string.
-	 *
-	 * @return {@code true} if parsing succeeded
-	 */
-	public boolean parse() {
-		return parse(specs);
-	}
-
-	/**
 	 * Parse the requested connectivity from the geometry specification. Because
-	 * the specification is retained in {@link #specs}, the requested connectivity
-	 * can be recovered after {@link #connectivity} was limited, e.g. by the size
-	 * of the geometry.
+	 * the specification is retained in {@link #requested}, the requested
+	 * connectivity can be recovered after {@link #connectivity} was limited, e.g.
+	 * by the size of the geometry.
 	 *
 	 * The connectivity is the first entry of the specification, followed by
 	 * optional geometry specific parameters separated by
@@ -736,7 +704,7 @@ public abstract class AbstractGeometry {
 	 * @return {@code true} if adjustments require a reset
 	 */
 	public final boolean check() {
-		settings = requested;
+		applyRequests();
 		boolean doReset = setSize(feasibleSize(size));
 		doReset |= checkSettings();
 		validateRewiring();
@@ -744,6 +712,15 @@ public abstract class AbstractGeometry {
 			isValid = false;
 		alloc();
 		return doReset;
+	}
+
+	/**
+	 * Reset the settings in effect to the requested ones, see {@link #requested},
+	 * and parse the specification, before checks may adjust them.
+	 */
+	private void applyRequests() {
+		settings = requested;
+		parse(settings.specs);
 	}
 
 	/**
@@ -812,7 +789,7 @@ public abstract class AbstractGeometry {
 		AbstractGeometry probe = cloneConfig();
 		probe.deferredWarnings = new ArrayList<>();
 		probe.size = request;
-		probe.settings = probe.requested;
+		probe.applyRequests();
 		probe.checkSettings();
 		return probe;
 	}
@@ -844,7 +821,7 @@ public abstract class AbstractGeometry {
 			// degree preserving swaps mostly disconnect graphs with connectivity 2
 			warn("consider higher connectivity for rewiring with fixed degrees (should be >3 instead of " + k + ")");
 		if (connectivity > size - 2)
-			rejectRewire("complete graph, rewiring impossible - ignored");
+			rejectRewire("graph is fully connected, rewiring impossible - ignored");
 		else if (connectivity > size / 2)
 			warn("consider lower connectivity for rewiring (" + k + ")");
 	}
@@ -1831,8 +1808,6 @@ public abstract class AbstractGeometry {
 	 */
 	protected AbstractGeometry cloneConfig() {
 		AbstractGeometry clone = AbstractGeometry.create(engine, type);
-		clone.specs = specs;
-		clone.cli = cli;
 		clone.name = name;
 		clone.size = size;
 		clone.type = type;
@@ -1864,9 +1839,10 @@ public abstract class AbstractGeometry {
 	 * <li>The size is adjusted to the closest feasible size, see
 	 * {@link #feasibleSize(int)}, without warning. Reporting adjusted sizes is up
 	 * to the caller.</li>
-	 * <li>Other warnings are not repeated for the same request, regardless of the
-	 * requested size. In particular, re-applying the same options does not repeat
-	 * them.</li>
+	 * <li>Other warnings are not repeated for consecutive updates with the same
+	 * request, regardless of the requested size. In particular, re-applying the
+	 * same options does not repeat them. An update without warnings resets this,
+	 * e.g. after increasing and then again reducing the size.</li>
 	 * </ol>
 	 *
 	 * @param request the requested size
@@ -1878,18 +1854,20 @@ public abstract class AbstractGeometry {
 	public boolean updateSize(int request) {
 		AbstractGeometry previous = cloneConfig();
 		setSize(request);
-		String key = getCLOArg() + "|" + requested.rewire + "|" + requested.fixed + "|" + requested.addwire + "|"
-				+ isInterspecies;
 		deferredWarnings = new ArrayList<>();
 		try {
 			check();
 		} finally {
 			List<String> warnings = deferredWarnings;
 			deferredWarnings = null;
-			if (!warnings.isEmpty() && !(key.equals(warnedRequest) && warnings.equals(warned))) {
+			if (warnings.isEmpty()) {
+				// warn again if a later update brings the warnings back
+				warnedRequest = null;
+				warned = null;
+			} else if (!(requested.equals(warnedRequest) && warnings.equals(warned))) {
 				for (String warning : warnings)
 					engine.logWarning(warning);
-				warnedRequest = key;
+				warnedRequest = requested;
 				warned = warnings;
 			}
 		}
@@ -1951,7 +1929,7 @@ public abstract class AbstractGeometry {
 	 */
 	@Override
 	public final int hashCode() {
-		int result = Objects.hash(specs, type, size, isUndirected, isRegular,
+		int result = Objects.hash(type, size, isUndirected, isRegular,
 				isInterspecies, isSingle, connectivity, settings);
 		result = 31 * result + hashParameters();
 		result = 31 * result + Objects.hash(engine, name, isValid, features);
@@ -1998,8 +1976,7 @@ public abstract class AbstractGeometry {
 				&& isInterspecies == other.isInterspecies
 				&& isSingle == other.isSingle
 				&& Double.doubleToLongBits(connectivity) == Double.doubleToLongBits(other.connectivity)
-				&& settings.equals(other.settings)
-				&& Objects.equals(specs, other.specs) && type == other.type
+				&& settings.equals(other.settings) && type == other.type
 				&& equalParameters(other);
 	}
 

@@ -1437,17 +1437,16 @@ public abstract class Module<T extends Module<T>>
 						AbstractGeometry current = mod.structure;
 						AbstractGeometry next = AbstractGeometry.create(engine, geomarg, current);
 						if (next != current) {
-							next.parse();
 							mod.structure = next;
 							doReset = true;
 						}
 						if (n > 1)
 							canonical.append(CLOParser.SPECIES_DELIMITER);
-						canonical.append(mod.structure.getCLOArg());
+						canonical.append(mod.structure.getArg());
 					}
 					engine.requiresReset(doReset);
 					// store the canonical, re-parseable form (e.g. 'N 4f' rather than
-					// 'N 4 f'), see AbstractGeometry#getCLOArg()
+					// 'N 4 f'), see AbstractGeometry#getArg()
 					cloGeometry.setArg(canonical.toString());
 					return true;
 				}

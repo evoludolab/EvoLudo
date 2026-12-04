@@ -68,14 +68,8 @@ public class SuperstarGeometry extends AbstractGeometry {
 	@Override
 	public boolean parse(String arg) {
 		int[] values = CLOParser.parseIntVector(arg);
-		if (values.length > 0)
-			petals = Math.max(1, values[0]);
-		if (values.length > 1)
-			amplification = values[1];
-		if (petals <= 0)
-			petals = 1;
-		if (amplification <= 0)
-			amplification = 3;
+		petals = values.length > 0 ? Math.max(1, values[0]) : 1;
+		amplification = values.length > 1 && values[1] > 0 ? values[1] : 3;
 		return true;
 	}
 

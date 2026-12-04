@@ -79,7 +79,6 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 	 */
 	@Override
 	protected boolean checkSettings() {
-		connectivity = (int) parseConnectivity(specs);
 		if (size > 1 && connectivity > size - 1.0) {
 			connectivity = size - 1.0;
 			warn("invalid connectivity - reduced to " + (size - 1));

@@ -1463,17 +1463,16 @@ public abstract class IBS extends Model {
 							AbstractGeometry current = ibs.interaction;
 							AbstractGeometry next = AbstractGeometry.create(engine, geomarg, current);
 							if (next != current) {
-								next.parse();
 								ibs.interaction = next;
 								doReset = true;
 							}
 							if (n > 1)
 								canonical.append(CLOParser.SPECIES_DELIMITER);
-							canonical.append(ibs.interaction.getCLOArg());
+							canonical.append(ibs.interaction.getArg());
 						}
 						engine.requiresReset(doReset);
 						// store the canonical, re-parseable form (e.g. 'N 4f' rather than
-						// 'N 4 f'), see AbstractGeometry#getCLOArg()
+						// 'N 4 f'), see AbstractGeometry#getArg()
 						cloGeometryInteraction.setArg(canonical.toString());
 					}
 					return true;
@@ -1520,18 +1519,17 @@ public abstract class IBS extends Model {
 							AbstractGeometry current = ibs.getRequestedCompetition();
 							AbstractGeometry next = AbstractGeometry.create(engine, geomarg, current);
 							if (next != current) {
-								next.parse();
 								ibs.setRequestedCompetition(next);
 								doReset = true;
 							}
 							if (n > 0)
 								canonical.append(CLOParser.SPECIES_DELIMITER);
-							canonical.append(next.getCLOArg());
+							canonical.append(next.getArg());
 							n++;
 						}
 						engine.requiresReset(doReset);
 						// store the canonical, re-parseable form (e.g. 'N 4f' rather than
-						// 'N 4 f'), see AbstractGeometry#getCLOArg()
+						// 'N 4 f'), see AbstractGeometry#getArg()
 						cloGeometryCompetition.setArg(canonical.toString());
 					}
 					return true;

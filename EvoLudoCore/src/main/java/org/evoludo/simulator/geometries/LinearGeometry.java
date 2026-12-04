@@ -60,7 +60,7 @@ public class LinearGeometry extends AbstractLattice {
 		String numeric = stripBoundary(arg);
 		int[] conn = CLOParser.parseIntVector(numeric);
 		if (conn.length > 2)
-			engine.logWarning("too many arguments for linear geometry.");
+			warn("too many arguments for linear geometry.");
 		double k;
 		if (conn.length >= 2) {
 			k = Math.max(2, conn[0] + conn[1]);
@@ -69,8 +69,7 @@ public class LinearGeometry extends AbstractLattice {
 			k = Math.max(2, conn[0]);
 			setLinearAsymmetry(0);
 		} else {
-			// keep the previously configured spatial neighbour count
-			k = Math.max(2, connectivity > 0 ? degree() : 2);
+			k = 2;
 			setLinearAsymmetry(0);
 		}
 		// interspecies geometries add a self-loop on top of the spatial neighbours

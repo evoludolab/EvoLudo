@@ -128,7 +128,6 @@ public class RandomGeometry extends AbstractGeometry {
 	 */
 	@Override
 	protected boolean checkSettings() {
-		connectivity = (int) parseConnectivity(specs);
 		if (size > 0) {
 			double maxConn = Math.max(0, size - 1);
 			double minConn = size > 2 ? 2.0 : maxConn;

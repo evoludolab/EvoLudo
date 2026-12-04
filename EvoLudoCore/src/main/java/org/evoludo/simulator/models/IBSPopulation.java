@@ -4116,7 +4116,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 		int size = interaction.getSize();
 		// note: identical geometries are only recognized as such once initialized.
 		// hence, always include the requested competition geometry
-		String geometries = ":" + interaction.getCLOArg() + ":" + getRequestedCompetition().getCLOArg();
+		String geometries = ":" + interaction.getArg() + ":" + getRequestedCompetition().getArg();
 		if (request == size) {
 			// forget adjustments of other geometries, such that switching back warns again
 			if (sizeAdjustment != null && !sizeAdjustment.endsWith(geometries))

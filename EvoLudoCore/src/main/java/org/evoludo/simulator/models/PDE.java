@@ -146,7 +146,7 @@ public class PDE extends ODE {
 	 */
 	private void warnSize() {
 		int size = space.getSize();
-		String geometry = ":" + space.getCLOArg();
+		String geometry = ":" + space.getArg();
 		if (discretization == size) {
 			// forget adjustments of other geometries, such that switching back warns again
 			if (sizeAdjustment != null && !sizeAdjustment.endsWith(geometry))

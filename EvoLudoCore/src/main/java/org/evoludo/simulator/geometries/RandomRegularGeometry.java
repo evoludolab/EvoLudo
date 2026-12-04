@@ -91,7 +91,7 @@ public class RandomRegularGeometry extends AbstractNetwork {
 	 */
 	@Override
 	protected int feasibleSize(int request) {
-		int nConn = Math.min((int) parseConnectivity(specs), request - 1);
+		int nConn = Math.min((int) parseConnectivity(requested.specs), request - 1);
 		return (request * nConn) % 2 == 1 ? request + 1 : request;
 	}
 
@@ -107,7 +107,7 @@ public class RandomRegularGeometry extends AbstractNetwork {
 	 */
 	@Override
 	protected boolean checkSettings() {
-		connectivity = Math.min((int) parseConnectivity(specs), size - 1);
+		connectivity = Math.min(connectivity, size - 1.0);
 		return false;
 	}
 }

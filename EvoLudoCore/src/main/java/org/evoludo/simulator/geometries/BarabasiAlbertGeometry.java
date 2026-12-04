@@ -52,7 +52,7 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 	@Override
 	public boolean parse(String arg) {
 		connectivity = parseConnectivity(arg);
-		if (arg == null || arg.isEmpty())
+		if (arg.isEmpty())
 			warn("requires connectivity argument - using " + Formatter.format(connectivity, 3) + ".");
 		return true;
 	}
@@ -64,7 +64,6 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 	 */
 	@Override
 	protected boolean checkSettings() {
-		connectivity = parseConnectivity(specs);
 		if (size > 1 && connectivity > size - 1.0) {
 			connectivity = size - 1.0;
 			warn("invalid connectivity - reduced to " + (size - 1));

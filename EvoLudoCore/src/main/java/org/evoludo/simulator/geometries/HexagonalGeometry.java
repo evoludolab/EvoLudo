@@ -62,7 +62,7 @@ public class HexagonalGeometry extends AbstractLattice {
 		}
 		connectivity = CLOParser.parseInteger(numeric);
 		if (connectivity != 1 && connectivity != k) {
-			engine.logWarning("invalid connectivity " + connectivity + " - using default k=" + (int) k + ".");
+			warn("invalid connectivity " + connectivity + " - using default k=" + (int) k + ".");
 			connectivity = k;
 		}
 		return true;

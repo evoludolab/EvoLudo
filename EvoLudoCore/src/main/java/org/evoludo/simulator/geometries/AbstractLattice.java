@@ -75,12 +75,12 @@ public abstract class AbstractLattice extends AbstractGeometry {
 	 * Helper to strip {@code f|F} boundary markers from the argument string and
 	 * store the result on the instance.
 	 * 
-	 * @param spec CLI fragment describing the geometry
+	 * @param spec CLI fragment describing the geometry, never {@code null}
 	 * @return the cleaned specification without boundary decorators
 	 */
 	protected String stripBoundary(String spec) {
-		if (spec == null || spec.isEmpty())
-			return "";
+		if (spec.isEmpty())
+			return spec;
 		String working = spec;
 		boolean fixed = false;
 		if (GeometryType.isFixedBoundaryToken(working.charAt(0))) {
