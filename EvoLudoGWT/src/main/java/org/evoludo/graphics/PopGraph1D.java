@@ -181,7 +181,7 @@ public class PopGraph1D extends PopGraph2D {
 	public void rebinGraphData(int oldBins, int newBins) {
 		if (newBins <= 0 || oldBins <= 0 || geometry == null)
 			return;
-		String[] oldData = (data == null ? null : Arrays.copyOf(data, data.length));
+		String[] oldData = ArrayMath.clone(data);
 		ColorMap.Gradient1D<String> cMap = null;
 		if (getColorMap() instanceof ColorMap.Gradient1D)
 			cMap = (ColorMap.Gradient1D<String>) getColorMap();
@@ -191,7 +191,7 @@ public class PopGraph1D extends PopGraph2D {
 			Iterator<String[]> it = buffer.ordered();
 			while (it.hasNext()) {
 				String[] row = it.next();
-				oldHistory.add(Arrays.copyOf(row, row.length));
+				oldHistory.add(ArrayMath.clone(row));
 			}
 		}
 		AbstractGeometry rebinnedGeometry = geometry.clone();

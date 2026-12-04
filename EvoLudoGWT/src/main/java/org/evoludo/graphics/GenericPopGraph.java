@@ -30,10 +30,10 @@
 
 package org.evoludo.graphics;
 
-import java.util.Arrays;
 import java.util.function.Consumer;
 
 import org.evoludo.graphics.AbstractGraph.Zooming;
+import org.evoludo.math.ArrayMath;
 import org.evoludo.simulator.ColorMap;
 import org.evoludo.simulator.Network;
 import org.evoludo.simulator.Network.Status;
@@ -391,7 +391,7 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	 */
 	@Override
 	protected T[] toEntry(double time, T[] data) {
-		return Arrays.copyOf(data, data.length);
+		return ArrayMath.clone(data);
 	}
 
 	/**

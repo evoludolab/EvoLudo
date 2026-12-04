@@ -33,6 +33,7 @@ package org.evoludo.simulator.geometries;
 import java.util.Arrays;
 import java.util.Objects;
 
+import org.evoludo.math.ArrayMath;
 import org.evoludo.simulator.EvoLudo;
 import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOption;
@@ -379,8 +380,7 @@ public class HierarchicalGeometry extends AbstractLattice {
 	protected HierarchicalGeometry cloneConfig() {
 		HierarchicalGeometry clone = (HierarchicalGeometry) super.cloneConfig();
 		clone.subType = subType;
-		if (hierarchy != null)
-			clone.hierarchy = Arrays.copyOf(hierarchy, hierarchy.length);
+		clone.hierarchy = ArrayMath.clone(hierarchy);
 		clone.hierarchyWeight = hierarchyWeight;
 		return clone;
 	}

@@ -1778,8 +1778,8 @@ public abstract class AbstractGeometry {
 	@SuppressWarnings("all")
 	public final AbstractGeometry clone() {
 		AbstractGeometry clone = cloneConfig();
-		clone.in = in == null ? null : ArrayMath.clone(in);
-		clone.out = out == null ? null : ArrayMath.clone(out);
+		clone.in = ArrayMath.clone(in);
+		clone.out = ArrayMath.clone(out);
 		return clone;
 	}
 

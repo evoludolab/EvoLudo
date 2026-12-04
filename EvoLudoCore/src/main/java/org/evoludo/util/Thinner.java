@@ -33,6 +33,8 @@ package org.evoludo.util;
 import java.util.Arrays;
 import java.util.function.Consumer;
 
+import org.evoludo.math.ArrayMath;
+
 /**
  * Thinning of time series with a guaranteed precision, e.g. for the histories
  * of graphs or for writing the trajectories of simulations to files. Samples,
@@ -224,7 +226,7 @@ public class Thinner {
 	 *         dropped, and {@code false} if it is appended
 	 */
 	public boolean add(double[] sample) {
-		double[] entry = Arrays.copyOf(sample, sample.length);
+		double[] entry = ArrayMath.clone(sample);
 		received++;
 		updateExtent(entry);
 		if (anchor == null) {
@@ -253,7 +255,7 @@ public class Thinner {
 	 */
 	public void anchor(double[] sample) {
 		flush();
-		keep(Arrays.copyOf(sample, sample.length));
+		keep(ArrayMath.clone(sample));
 	}
 
 	/**
