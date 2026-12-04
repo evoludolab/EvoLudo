@@ -1283,7 +1283,7 @@ public class ArrayMath {
 			dst = new int[src.length][];
 		int dim = src.length;
 		for (int n = 0; n < dim; n++)
-			copy(src[n], dst[n]);
+			dst[n] = copy(src[n], dst[n]);
 		return dst;
 	}
 
@@ -1299,7 +1299,7 @@ public class ArrayMath {
 			dst = new double[src.length][];
 		int dim = src.length;
 		for (int n = 0; n < dim; n++)
-			copy(src[n], dst[n]);
+			dst[n] = copy(src[n], dst[n]);
 		return dst;
 	}
 
@@ -2314,14 +2314,16 @@ public class ArrayMath {
 	}
 
 	/**
-	 * GWT has an aversion to clone()ing - provide alternatives.
+	 * GWT has an aversion to clone()ing, arrays included - provide alternatives.
 	 * 
 	 * @param orig the boolean array to clone.
-	 * @return the clone of boolean array <code>orig</code>.
+	 * @return the clone of boolean array <code>orig</code>,
+	 *         or {@code null} if <code>orig</code> is {@code null}.
 	 */
+	@SuppressWarnings("java:S1168") // null is passed through
 	public static boolean[] clone(boolean[] orig) {
 		if (orig == null)
-			return new boolean[0];
+			return null;
 		int len = orig.length;
 		boolean[] clone = new boolean[len];
 		System.arraycopy(orig, 0, clone, 0, len);
@@ -2329,14 +2331,16 @@ public class ArrayMath {
 	}
 
 	/**
-	 * GWT has an aversion to clone()ing - provide alternatives.
+	 * GWT has an aversion to clone()ing, arrays included - provide alternatives.
 	 * 
 	 * @param orig the int array to clone.
-	 * @return the clone of int array <code>orig</code>.
+	 * @return the clone of int array <code>orig</code>,
+	 *         or {@code null} if <code>orig</code> is {@code null}.
 	 */
+	@SuppressWarnings("java:S1168") // null is passed through
 	public static int[] clone(int[] orig) {
 		if (orig == null)
-			return new int[0];
+			return null;
 		int len = orig.length;
 		int[] clone = new int[len];
 		System.arraycopy(orig, 0, clone, 0, len);
@@ -2344,14 +2348,16 @@ public class ArrayMath {
 	}
 
 	/**
-	 * GWT has an aversion to clone()ing - provide alternatives.
+	 * GWT has an aversion to clone()ing, arrays included - provide alternatives.
 	 * 
 	 * @param orig the double array to clone.
-	 * @return the clone of double array <code>orig</code>.
+	 * @return the clone of double array <code>orig</code>,
+	 *         or {@code null} if <code>orig</code> is {@code null}.
 	 */
+	@SuppressWarnings("java:S1168") // null is passed through
 	public static double[] clone(double[] orig) {
 		if (orig == null)
-			return new double[0];
+			return null;
 		int len = orig.length;
 		double[] clone = new double[len];
 		System.arraycopy(orig, 0, clone, 0, len);
@@ -2359,13 +2365,14 @@ public class ArrayMath {
 	}
 
 	/**
-	 * GWT has an aversion to clone()ing - provide alternatives.
+	 * GWT has an aversion to clone()ing, arrays included - provide alternatives.
 	 * 
 	 * @param <T>  the reference type stored in the array
 	 * @param orig the object array to clone.
 	 * @return the clone of array <code>orig</code>, or {@code null} if
 	 *         <code>orig</code> is {@code null}.
 	 */
+	@SuppressWarnings("java:S1168") // null is passed through
 	public static <T> T[] clone(T[] orig) {
 		if (orig == null)
 			return null;
@@ -2373,15 +2380,17 @@ public class ArrayMath {
 	}
 
 	/**
-	 * GWT has an aversion to clone()ing - provide alternatives. Rows may differ
-	 * in length.
+	 * GWT has an aversion to clone()ing, arrays included - provide alternatives.
+	 * Deep copy; rows may differ in length.
 	 * 
 	 * @param orig the two dimensional int array to clone.
-	 * @return the clone of <code>orig</code>.
+	 * @return the clone of <code>orig</code>,
+	 *         or {@code null} if <code>orig</code> is {@code null}.
 	 */
+	@SuppressWarnings("java:S1168") // null is passed through
 	public static int[][] clone(int[][] orig) {
 		if (orig == null)
-			return new int[0][0];
+			return null;
 		int len = orig.length;
 		int[][] clone = new int[len][];
 		for (int i = 0; i < len; i++)
@@ -2390,14 +2399,17 @@ public class ArrayMath {
 	}
 
 	/**
-	 * GWT has an aversion to clone()ing - provide alternatives.
+	 * GWT has an aversion to clone()ing, arrays included - provide alternatives.
+	 * Deep copy.
 	 * 
 	 * @param orig the two dimensional array (matrix) to clone.
-	 * @return the clone of matrix <code>orig</code>.
+	 * @return the clone of matrix <code>orig</code>,
+	 *         or {@code null} if <code>orig</code> is {@code null}.
 	 */
+	@SuppressWarnings("java:S1168") // null is passed through
 	public static double[][] clone(double[][] orig) {
 		if (orig == null)
-			return new double[0][0];
+			return null;
 		int len = orig.length;
 		double[][] clone = new double[len][];
 		for (int i = 0; i < len; i++)
