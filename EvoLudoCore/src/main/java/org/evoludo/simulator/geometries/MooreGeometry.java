@@ -63,6 +63,7 @@ public class MooreGeometry extends SquareGeometry {
 	public void init() {
 		int side = prepareSquareLattice();
 		initMoore(this, side, side, 0, fixedBoundary);
+		deriveInlinks();
 		isValid = true;
 	}
 
@@ -84,7 +85,8 @@ public class MooreGeometry extends SquareGeometry {
 	}
 
 	/**
-	 * Initialize a Moore square lattice.
+	 * Initialize a Moore square lattice. Sets the outgoing links only, see
+	 * {@link AbstractGeometry#deriveInlinks()}.
 	 *
 	 * @param geometry      geometry receiving the links
 	 * @param side          side length of the (sub) lattice

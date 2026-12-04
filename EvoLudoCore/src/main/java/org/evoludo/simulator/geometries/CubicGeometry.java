@@ -65,7 +65,9 @@ public class CubicGeometry extends AbstractLattice {
 	/**
 	 * Generates a cubic (3D) regular lattice. Supports von-Neumann style
 	 * connectivity \(k=6\) as well as larger interaction ranges and optional
-	 * fixed boundaries.
+	 * fixed boundaries. The outgoing links of each node are assigned in one go and
+	 * the incoming links derived from them, see
+	 * {@link AbstractGeometry#deriveInlinks()}.
 	 */
 	@Override
 	public void init() {
@@ -86,37 +88,28 @@ public class CubicGeometry extends AbstractLattice {
 		// the six lattice neighbours
 		int six = isInterspecies() ? 7 : 6;
 		if (conn == 1)
-			initSelf(l, lz);
+			initSelf();
 		else if (conn == six)
 			initSixNeighbors(l, lz);
 		else
 			initRange(l, lz);
+		deriveInlinks();
 		isValid = true;
 	}
 
 	/**
 	 * Connect each node exclusively to itself (used when connectivity is 1).
-	 *
-	 * @param l  side length of the lattice
-	 * @param lz number of layers along the z-direction
 	 */
-	private void initSelf(int l, int lz) {
-		int l2 = l * l;
-		for (int k = 0; k < lz; k++) {
-			int z = k * l2;
-			for (int i = 0; i < l; i++) {
-				int x = i * l;
-				for (int j = 0; j < l; j++) {
-					int aPlayer = z + x + j;
-					addLinkAt(aPlayer, aPlayer);
-				}
-			}
-		}
+	private void initSelf() {
+		for (int n = 0; n < size; n++)
+			out[n] = new int[] { n };
 	}
 
 	/**
-	 * Populate the lattice with von-Neumann (6-neighbour) connectivity, respecting
-	 * the configured boundary conditions.
+	 * Populate the lattice with von-Neumann (6-neighbour) connectivity. Neighbours
+	 * are listed north, east, south, west, up and down, preceded by the focal node
+	 * itself for inter-species interactions. With fixed boundaries, links that
+	 * would wrap around the faces of the lattice are omitted.
 	 *
 	 * @param l  side length of the lattice
 	 * @param lz number of layers along the z-direction
@@ -124,199 +117,86 @@ public class CubicGeometry extends AbstractLattice {
 	private void initSixNeighbors(int l, int lz) {
 		boolean interspecies = isInterspecies();
 		int l2 = l * l;
-		if (fixedBoundary) {
-			for (int k = 0; k < lz; k++) {
-				int z = k * l2;
-				int up = (k >= lz - 1) ? -1 : z + l2;
-				int down = (k > 0) ? z - l2 : -1;
-				addSixNeighborsFixed(interspecies, z, up, down, l);
-			}
-		} else {
-			for (int k = 0; k < lz; k++) {
-				int z = k * l2;
-				int up = ((k + 1) % lz) * l2;
-				int down = ((k - 1 + lz) % lz) * l2;
-				addSixNeighborsToroidal(interspecies, z, up, down, l);
+		int[] links = new int[7];
+		for (int k = 0; k < lz; k++) {
+			int z = k * l2;
+			int up = ((k + 1) % lz) * l2;
+			int down = ((k - 1 + lz) % lz) * l2;
+			boolean hasUp = !fixedBoundary || k < lz - 1;
+			boolean hasDown = !fixedBoundary || k > 0;
+			for (int i = 0; i < l; i++) {
+				int x = i * l;
+				int north = ((i - 1 + l) % l) * l;
+				int south = ((i + 1) % l) * l;
+				boolean hasNorth = !fixedBoundary || i > 0;
+				boolean hasSouth = !fixedBoundary || i < l - 1;
+				for (int j = 0; j < l; j++) {
+					int aPlayer = z + x + j;
+					int count = 0;
+					if (interspecies)
+						links[count++] = aPlayer;
+					if (hasNorth)
+						links[count++] = z + north + j;
+					if (!fixedBoundary || j < l - 1)
+						links[count++] = z + x + (j + 1) % l;
+					if (hasSouth)
+						links[count++] = z + south + j;
+					if (!fixedBoundary || j > 0)
+						links[count++] = z + x + (j - 1 + l) % l;
+					if (hasUp)
+						links[count++] = up + x + j;
+					if (hasDown)
+						links[count++] = down + x + j;
+					setOutlinksAt(aPlayer, links, count);
+				}
 			}
 		}
 		isRegular = !fixedBoundary;
 	}
 
 	/**
-	 * Adds the six nearest-neighbors with fixed boundary conditions.
-	 *
-	 * @param interspecies whether self-links are permitted
-	 * @param z            layer offset
-	 * @param up           index offset of the layer above
-	 * @param down         index offset of the layer below
-	 * @param l            side length of the lattice
-	 */
-	private void addSixNeighborsFixed(boolean interspecies, int z, int up, int down, int l) {
-		for (int i = 0; i < l; i++) {
-			int x = i * l;
-			int north = x - l;
-			int south = (i < l - 1) ? x + l : -1;
-			for (int j = 0; j < l; j++) {
-				int east = (j < l - 1) ? j + 1 : -1;
-				int west = j - 1;
-				int aPlayer = z + x + j;
-				if (interspecies)
-					addLinkAt(aPlayer, aPlayer);
-				addNeighbor(aPlayer, z, north, j);
-				addNeighbor(aPlayer, z, x, east);
-				addNeighbor(aPlayer, z, south, j);
-				addNeighbor(aPlayer, z, x, west);
-				addNeighbor(aPlayer, up, x, j);
-				addNeighbor(aPlayer, down, x, j);
-			}
-		}
-	}
-
-	/**
-	 * Adds a neighbor if all indices are valid (non-negative).
-	 *
-	 * @param aPlayer the focal node
-	 * @param z       layer offset
-	 * @param y       row offset within the layer
-	 * @param x       column offset within the row
-	 */
-	private void addNeighbor(int aPlayer, int z, int y, int x) {
-		if (z >= 0 && y >= 0 && x >= 0) {
-			addLinkAt(aPlayer, z + y + x);
-		}
-	}
-
-	/**
-	 * Adds the six nearest-neighbors with toroidal boundary conditions.
-	 *
-	 * @param interspecies whether self-links are permitted
-	 * @param z            layer offset
-	 * @param up           index offset of the layer above
-	 * @param down         index offset of the layer below
-	 * @param l            side length of the lattice
-	 */
-	private void addSixNeighborsToroidal(boolean interspecies, int z, int up, int down, int l) {
-		for (int i = 0; i < l; i++) {
-			int x = i * l;
-			int north = ((i - 1 + l) % l) * l;
-			int south = ((i + 1) % l) * l;
-			for (int j = 0; j < l; j++) {
-				int east = (j + 1) % l;
-				int west = (j - 1 + l) % l;
-				int aPlayer = z + x + j;
-				if (interspecies)
-					addLinkAt(aPlayer, aPlayer);
-				addLinkAt(aPlayer, z + north + j);
-				addLinkAt(aPlayer, z + x + east);
-				addLinkAt(aPlayer, z + south + j);
-				addLinkAt(aPlayer, z + x + west);
-				addLinkAt(aPlayer, up + x + j);
-				addLinkAt(aPlayer, down + x + j);
-			}
-		}
-	}
-
-	/**
 	 * Populate the lattice with a larger interaction range than the von-Neumann
-	 * stencil, optionally with toroidal wrapping.
+	 * stencil: each node is linked to all nodes in the surrounding cube. With fixed
+	 * boundaries, links that would wrap around the faces of the lattice are
+	 * omitted.
 	 *
 	 * @param l  side length of the lattice
 	 * @param lz number of layers along the z-direction
 	 */
 	private void initRange(int l, int lz) {
-		if (fixedBoundary)
-			initFixed(l, lz);
-		else
-			initToroidal(l, lz);
-		isRegular = !fixedBoundary;
-	}
-
-	/**
-	 * Populate the lattice with a larger interaction range than the von-Neumann
-	 * stencil, with fixed boundaries.
-	 * 
-	 * @param l  side length of the lattice
-	 * @param lz number of layers along the z-direction
-	 * 
-	 * @see #initToroidal(int, int)
-	 */
-	private void initFixed(int l, int lz) {
 		boolean interspecies = isInterspecies();
 		int l2 = l * l;
 		int range = Math.min(l / 2, Math.max(1, (int) (Math.pow(connectivity + 1.5, 1.0 / 3.0) / 2.0)));
+		int width = 2 * range + 1;
+		int[] links = new int[width * width * width];
 		for (int k = 0; k < lz; k++) {
-			int z = k * l2;
 			for (int i = 0; i < l; i++) {
-				int x = i * l;
 				for (int j = 0; j < l; j++) {
-					int aPlayer = z + x + j;
-					int krmin = Math.max(0, k - range);
-					int krmax = Math.min(lz - 1, k + range);
-					int irmin = Math.max(0, i - range);
-					int irmax = Math.min(l - 1, i + range);
-					int jrmin = Math.max(0, j - range);
-					int jrmax = Math.min(l - 1, j + range);
-					for (int kr = krmin; kr <= krmax; kr++) {
-						int zr = kr * l2;
-						for (int ir = irmin; ir <= irmax; ir++) {
-							int yr = ir * l;
-							linkNeighboursAt(aPlayer, zr + yr, jrmin, jrmax, l, interspecies);
-						}
-					}
-				}
-			}
-		}
-	}
-
-	/**
-	 * Populate the lattice with a larger interaction range than the von-Neumann
-	 * stencil, with toroidal wrapping.
-	 * 
-	 * @param l  side length of the lattice
-	 * @param lz number of layers along the z-direction
-	 * 
-	 * @see #initFixed(int, int)
-	 */
-	private void initToroidal(int l, int lz) {
-		boolean interspecies = isInterspecies();
-		int l2 = l * l;
-		int range = Math.min(l / 2, Math.max(1, (int) (Math.pow(connectivity + 1.5, 1.0 / 3.0) / 2.0)));
-		for (int k = 0; k < lz; k++) {
-			int z = k * l2;
-			for (int i = 0; i < l; i++) {
-				int x = i * l;
-				for (int j = 0; j < l; j++) {
-					int aPlayer = z + x + j;
+					int aPlayer = k * l2 + i * l + j;
+					int count = 0;
 					for (int kr = k - range; kr <= k + range; kr++) {
+						if (fixedBoundary && (kr < 0 || kr >= lz))
+							continue;
 						int zr = ((kr + lz) % lz) * l2;
 						for (int ir = i - range; ir <= i + range; ir++) {
-							int yr = ((ir + l) % l) * l;
-							linkNeighboursAt(aPlayer, zr + yr, j - range, j + range, l, interspecies);
+							if (fixedBoundary && (ir < 0 || ir >= l))
+								continue;
+							int yr = zr + ((ir + l) % l) * l;
+							for (int jr = j - range; jr <= j + range; jr++) {
+								if (fixedBoundary && (jr < 0 || jr >= l))
+									continue;
+								int bPlayer = yr + (jr + l) % l;
+								if (aPlayer == bPlayer && !interspecies)
+									continue;
+								links[count++] = bPlayer;
+							}
 						}
 					}
+					setOutlinksAt(aPlayer, links, count);
 				}
 			}
 		}
-	}
-
-	/**
-	 * Links all neighbors in the specified range [min, max] around bOffset to
-	 * aPlayer.
-	 * 
-	 * @param aPlayer      the player to link from
-	 * @param bOffset      the base offset for the target players
-	 * @param min          the minimum index offset
-	 * @param max          the maximum index offset
-	 * @param l            the side length of the lattice
-	 * @param interspecies whether to allow self-links
-	 */
-	private void linkNeighboursAt(int aPlayer, int bOffset, int min, int max, int l, boolean interspecies) {
-		for (int jr = min; jr <= max; jr++) {
-			int bPlayer = bOffset + ((jr + l) % l);
-			if (aPlayer == bPlayer && !interspecies)
-				continue;
-			addLinkAt(aPlayer, bPlayer);
-		}
+		isRegular = !fixedBoundary;
 	}
 
 	/**

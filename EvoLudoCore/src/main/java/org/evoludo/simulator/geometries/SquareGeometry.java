@@ -95,6 +95,7 @@ public class SquareGeometry extends AbstractLattice {
 			SquareGeometry.initSquareSelf(this, side, side, 0);
 		else
 			SquareGeometry.initSquare(this, side, side, 0, fixedBoundary);
+		deriveInlinks();
 		isValid = true;
 	}
 
@@ -113,7 +114,8 @@ public class SquareGeometry extends AbstractLattice {
 
 	/**
 	 * Initialize a square lattice that only connects nodes to themselves (used
-	 * when connectivity equals one).
+	 * when connectivity equals one). Sets the outgoing links only, see
+	 * {@link AbstractGeometry#deriveInlinks()}.
 	 *
 	 * @param geometry geometry receiving the links
 	 * @param side     side length of the (sub) lattice
@@ -125,7 +127,7 @@ public class SquareGeometry extends AbstractLattice {
 			int x = offset + i * fullside;
 			for (int j = 0; j < side; j++) {
 				int aPlayer = x + j;
-				geometry.addLinkAt(aPlayer, aPlayer);
+				geometry.out[aPlayer] = new int[] { aPlayer };
 			}
 		}
 	}
@@ -147,7 +149,10 @@ public class SquareGeometry extends AbstractLattice {
 	}
 
 	/**
-	 * Initialize a square lattice with arbitrary (odd) neighbourhood sizes.
+	 * Initialize a square lattice with arbitrary (odd) neighbourhood sizes. Sets
+	 * the outgoing links only, see {@link AbstractGeometry#deriveInlinks()}. With
+	 * fixed boundaries, links that would wrap around the edges of the lattice are
+	 * omitted.
 	 *
 	 * @param geometry      geometry receiving the links
 	 * @param side          side length of the (sub) lattice
@@ -159,68 +164,33 @@ public class SquareGeometry extends AbstractLattice {
 			boolean fixedBoundary) {
 		boolean interspecies = geometry.isInterspecies();
 		int range = Math.min(side / 2, Math.max(1, (int) (Math.sqrt(geometry.connectivity + 1.5) / 2.0)));
+		int width = 2 * range + 1;
+		int[] links = new int[width * width];
 		for (int i = 0; i < side; i++) {
 			int x = i * fullside;
 			for (int j = 0; j < side; j++) {
 				int aPlayer = offset + x + j;
+				int count = 0;
 				for (int u = i - range; u <= i + range; u++) {
+					if (fixedBoundary && (u < 0 || u >= side))
+						continue;
 					int y = offset + ((u + side) % side) * fullside;
 					for (int v = j - range; v <= j + range; v++) {
+						if (fixedBoundary && (v < 0 || v >= side))
+							continue;
 						int bPlayer = y + (v + side) % side;
 						if (aPlayer == bPlayer && !interspecies)
 							continue;
-						geometry.addLinkAt(aPlayer, bPlayer);
+						links[count++] = bPlayer;
 					}
 				}
+				geometry.setOutlinksAt(aPlayer, links, count);
 			}
 		}
-		if (fixedBoundary) {
-			// all boundary nodes
-			for (int i = 0; i < side; i++) {
-				adjustBoundaryAt(geometry, range, side, fullside, offset, 0, i);
-				adjustBoundaryAt(geometry, range, side, fullside, offset, side - 1, i);
-				adjustBoundaryAt(geometry, range, side, fullside, offset, i, 0);
-				adjustBoundaryAt(geometry, range, side, fullside, offset, i, side - 1);
-			}
+		if (fixedBoundary)
 			geometry.isRegular = false;
-		}
 	}
 
-	/**
-	 * Remove wrapped links for a boundary node so only fixed-boundary neighbours
-	 * remain.
-	 *
-	 * @param geometry geometry receiving the links
-	 * @param range    interaction range
-	 * @param side     side length of the (sub) lattice
-	 * @param fullside global side length
-	 * @param offset   index offset into the population
-	 * @param row      boundary row
-	 * @param col      boundary column
-	 */
-	private static void adjustBoundaryAt(AbstractGeometry geometry, int range, int side, int fullside,
-			int offset, int row, int col) {
-		int aPlayer = offset + row * fullside + col;
-		for (int u = row - range; u <= row + range; u++) {
-			boolean rowWrapped = (u < 0 || u >= side);
-			int wrappedRow = (u + side) % side;
-			int r = offset + wrappedRow * fullside;
-			for (int v = col - range; v <= col + range; v++) {
-				boolean colWrapped = (v < 0 || v >= side);
-				if (!rowWrapped && !colWrapped)
-					continue;
-				int wrappedCol = (v + side) % side;
-				int bPlayer = r + wrappedCol;
-				geometry.removeLinkAt(aPlayer, bPlayer);
-			}
-		}
-	}
-
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * Requires square lattices.
-	 */
 	@Override
 	protected int feasibleSize(int request) {
 		return squareSize(request, false);

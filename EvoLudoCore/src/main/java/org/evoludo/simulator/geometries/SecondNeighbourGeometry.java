@@ -62,6 +62,7 @@ public class SecondNeighbourGeometry extends SquareGeometry {
 	public void init() {
 		int side = prepareSquareLattice();
 		initSecondNeighbour(this, side, side, 0, fixedBoundary);
+		deriveInlinks();
 		isValid = true;
 	}
 
@@ -83,7 +84,11 @@ public class SecondNeighbourGeometry extends SquareGeometry {
 	}
 
 	/**
-	 * Initialize a second-neighbour square lattice.
+	 * Initialize a second-neighbour square lattice. Neighbours are listed
+	 * north-east, north-west, south-east and south-west, preceded by the focal
+	 * node itself for inter-species interactions. Sets the outgoing links only, see
+	 * {@link AbstractGeometry#deriveInlinks()}. With fixed boundaries, links that
+	 * would wrap around the edges of the lattice are omitted.
 	 *
 	 * @param geometry      geometry receiving the links
 	 * @param side          side length of the (sub) lattice
@@ -94,92 +99,35 @@ public class SecondNeighbourGeometry extends SquareGeometry {
 	public static void initSecondNeighbour(AbstractGeometry geometry, int side, int fullside, int offset,
 			boolean fixedBoundary) {
 		boolean interspecies = geometry.isInterspecies();
+		int[] links = new int[5];
 		for (int i = 0; i < side; i++) {
-			int x = i * fullside;
-			int u = ((i - 1 + side) % side) * fullside;
-			int d = ((i + 1) % side) * fullside;
+			int x = offset + i * fullside;
+			int u = offset + ((i - 1 + side) % side) * fullside;
+			int d = offset + ((i + 1) % side) * fullside;
+			boolean north = !fixedBoundary || i > 0;
+			boolean south = !fixedBoundary || i < side - 1;
 			for (int j = 0; j < side; j++) {
 				int r = (j + 1) % side;
 				int l = (j - 1 + side) % side;
-				int aPlayer = offset + x + j;
+				boolean east = !fixedBoundary || j < side - 1;
+				boolean west = !fixedBoundary || j > 0;
+				int aPlayer = x + j;
+				int count = 0;
 				if (interspecies)
-					geometry.addLinkAt(aPlayer, aPlayer);
-				geometry.addLinkAt(aPlayer, offset + u + r);
-				geometry.addLinkAt(aPlayer, offset + u + l);
-				geometry.addLinkAt(aPlayer, offset + d + r);
-				geometry.addLinkAt(aPlayer, offset + d + l);
+					links[count++] = aPlayer;
+				if (north && east)
+					links[count++] = u + r;
+				if (north && west)
+					links[count++] = u + l;
+				if (south && east)
+					links[count++] = d + r;
+				if (south && west)
+					links[count++] = d + l;
+				geometry.setOutlinksAt(aPlayer, links, count);
 			}
 		}
-		if (fixedBoundary) {
-			adjustBoundaries(geometry, side, fullside, offset, interspecies);
+		if (fixedBoundary)
 			geometry.isRegular = false;
-		}
-	}
-
-	/**
-	 * Adjust second-neighbour von Neumann stencils along fixed boundaries.
-	 *
-	 * @param geometry     geometry receiving the links
-	 * @param side         side length of the (sub) lattice
-	 * @param fullside     global side length
-	 * @param offset       index offset into the population
-	 * @param interspecies {@code true} if self-links are required
-	 */
-	private static void adjustBoundaries(AbstractGeometry geometry, int side, int fullside, int offset,
-			boolean interspecies) {
-		int aPlayer = offset;
-		geometry.clearLinksFrom(aPlayer);
-		if (interspecies)
-			geometry.addLinkAt(aPlayer, aPlayer);
-		geometry.addLinkAt(aPlayer, aPlayer + fullside + 1);
-
-		aPlayer = offset + side - 1;
-		geometry.clearLinksFrom(aPlayer);
-		if (interspecies)
-			geometry.addLinkAt(aPlayer, aPlayer);
-		geometry.addLinkAt(aPlayer, aPlayer + fullside - 1);
-
-		aPlayer = offset + (side - 1) * fullside;
-		geometry.clearLinksFrom(aPlayer);
-		if (interspecies)
-			geometry.addLinkAt(aPlayer, aPlayer);
-		geometry.addLinkAt(aPlayer, aPlayer - fullside + 1);
-
-		aPlayer = offset + (side - 1) * (fullside + 1);
-		geometry.clearLinksFrom(aPlayer);
-		if (interspecies)
-			geometry.addLinkAt(aPlayer, aPlayer);
-		geometry.addLinkAt(aPlayer, aPlayer - fullside - 1);
-
-		for (int i = 1; i < side - 1; i++) {
-			aPlayer = offset + i;
-			geometry.clearLinksFrom(aPlayer);
-			if (interspecies)
-				geometry.addLinkAt(aPlayer, aPlayer);
-			geometry.addLinkAt(aPlayer, aPlayer + fullside - 1);
-			geometry.addLinkAt(aPlayer, aPlayer + fullside + 1);
-
-			aPlayer = offset + (side - 1) * fullside + i;
-			geometry.clearLinksFrom(aPlayer);
-			if (interspecies)
-				geometry.addLinkAt(aPlayer, aPlayer);
-			geometry.addLinkAt(aPlayer, aPlayer - fullside - 1);
-			geometry.addLinkAt(aPlayer, aPlayer - fullside + 1);
-
-			aPlayer = offset + fullside * i;
-			geometry.clearLinksFrom(aPlayer);
-			if (interspecies)
-				geometry.addLinkAt(aPlayer, aPlayer);
-			geometry.addLinkAt(aPlayer, aPlayer - fullside + 1);
-			geometry.addLinkAt(aPlayer, aPlayer + fullside + 1);
-
-			aPlayer = offset + fullside * i + side - 1;
-			geometry.clearLinksFrom(aPlayer);
-			if (interspecies)
-				geometry.addLinkAt(aPlayer, aPlayer);
-			geometry.addLinkAt(aPlayer, aPlayer - fullside - 1);
-			geometry.addLinkAt(aPlayer, aPlayer + fullside - 1);
-		}
 	}
 
 	/**

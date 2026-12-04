@@ -71,7 +71,9 @@ public class HexagonalGeometry extends AbstractLattice {
 	/**
 	 * Generates a hexagonal (honeycomb) regular lattice with degree \(6\) (or
 	 * optional self-links when connectivity is set to {@code 1}). Fixed boundaries
-	 * truncate neighbours; periodic boundaries wrap the lattice.
+	 * truncate neighbours; periodic boundaries wrap the lattice. The outgoing links
+	 * of each node are assigned in one go and the incoming links derived from
+	 * them, see {@link AbstractGeometry#deriveInlinks()}.
 	 */
 	@Override
 	public void init() {
@@ -84,20 +86,24 @@ public class HexagonalGeometry extends AbstractLattice {
 		int side = (int) Math.floor(Math.sqrt(size) + 0.5);
 		if ((int) Math.rint(connectivity) == 1) {
 			initK1();
+			deriveInlinks();
+			isValid = true;
 			return;
 		}
+		int[] links = new int[7];
 		for (int i = 0; i < side; i += 2) {
 			int x = i * side;
 			int u = ((i - 1 + side) % side) * side;
 			boolean uNowrap = (i > 0);
 			int d = ((i + 1) % side) * side;
-			fillEvenIRows(side, interspecies, x, u, uNowrap, d);
+			fillEvenIRows(side, interspecies, x, u, uNowrap, d, links);
 			x = ((i + 1) % side) * side;
 			u = i * side;
 			d = ((i + 2) % side) * side;
 			boolean dNowrap = (i < side - 2);
-			fillOddIRows(side, interspecies, x, u, d, dNowrap);
+			fillOddIRows(side, interspecies, x, u, d, dNowrap, links);
 		}
+		deriveInlinks();
 		isValid = true;
 	}
 
@@ -110,10 +116,9 @@ public class HexagonalGeometry extends AbstractLattice {
 			int x = i * side;
 			for (int j = 0; j < side; j++) {
 				int aPlayer = x + j;
-				addLinkAt(aPlayer, aPlayer);
+				out[aPlayer] = new int[] { aPlayer };
 			}
 		}
-		isValid = true;
 	}
 
 	/**
@@ -127,25 +132,28 @@ public class HexagonalGeometry extends AbstractLattice {
 	 * @param u            index offset for the row above
 	 * @param uNowrap      {@code true} if wrapping upward is allowed
 	 * @param d            index offset for the row below
+	 * @param links        buffer for collecting the neighbours of each node
 	 */
-	private void fillEvenIRows(int side, boolean interspecies, int x, int u, boolean uNowrap, int d) {
+	private void fillEvenIRows(int side, boolean interspecies, int x, int u, boolean uNowrap, int d, int[] links) {
 		for (int j = 0; j < side; j++) {
 			int aPlayer = x + j;
+			int count = 0;
 			if (interspecies)
-				addLinkAt(aPlayer, aPlayer);
+				links[count++] = aPlayer;
 			if (!fixedBoundary || uNowrap)
-				addLinkAt(aPlayer, u + j);
+				links[count++] = u + j;
 			int r = (j + 1) % side;
 			if (!fixedBoundary || r > 0)
-				addLinkAt(aPlayer, x + r);
-			addLinkAt(aPlayer, d + j);
+				links[count++] = x + r;
+			links[count++] = d + j;
 			int l = (j - 1 + side) % side;
 			if (!fixedBoundary || l < side - 1) {
-				addLinkAt(aPlayer, d + l);
-				addLinkAt(aPlayer, x + l);
+				links[count++] = d + l;
+				links[count++] = x + l;
 			}
 			if (!fixedBoundary || (uNowrap && l < side - 1))
-				addLinkAt(aPlayer, u + l);
+				links[count++] = u + l;
+			setOutlinksAt(aPlayer, links, count);
 		}
 	}
 
@@ -160,25 +168,28 @@ public class HexagonalGeometry extends AbstractLattice {
 	 * @param u            index offset for the row above
 	 * @param d            index offset for the row below
 	 * @param dNowrap      {@code true} if wrapping downward is allowed
+	 * @param links        buffer for collecting the neighbours of each node
 	 */
-	private void fillOddIRows(int side, boolean interspecies, int x, int u, int d, boolean dNowrap) {
+	private void fillOddIRows(int side, boolean interspecies, int x, int u, int d, boolean dNowrap, int[] links) {
 		for (int j = 0; j < side; j++) {
 			int aPlayer = x + j;
+			int count = 0;
 			if (interspecies)
-				addLinkAt(aPlayer, aPlayer);
-			addLinkAt(aPlayer, u + j);
+				links[count++] = aPlayer;
+			links[count++] = u + j;
 			int r = (j + 1) % side;
 			if (!fixedBoundary || r > 0) {
-				addLinkAt(aPlayer, u + r);
-				addLinkAt(aPlayer, x + r);
+				links[count++] = u + r;
+				links[count++] = x + r;
 			}
 			if (!fixedBoundary || (dNowrap && r > 0))
-				addLinkAt(aPlayer, d + r);
+				links[count++] = d + r;
 			if (!fixedBoundary || dNowrap)
-				addLinkAt(aPlayer, d + j);
+				links[count++] = d + j;
 			int l = (j - 1 + side) % side;
 			if (!fixedBoundary || l < side - 1)
-				addLinkAt(aPlayer, x + l);
+				links[count++] = x + l;
+			setOutlinksAt(aPlayer, links, count);
 		}
 	}
 

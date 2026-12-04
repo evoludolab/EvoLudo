@@ -114,13 +114,17 @@ public class LinearGeometry extends AbstractLattice {
 		int right = (neighbors - linearAsymmetry) / 2;
 		clear();
 
+		int[] links = new int[left + right + 1];
 		for (int i = 0; i < size; i++) {
+			int count = 0;
 			for (int j = -left; j <= right; j++) {
 				if ((j == 0 && !interspecies) || (fixedBoundary && (i + j < 0 || i + j >= size)))
 					continue;
-				addLinkAt(i, (i + j + size) % size);
+				links[count++] = (i + j + size) % size;
 			}
+			setOutlinksAt(i, links, count);
 		}
+		deriveInlinks();
 		isValid = true;
 	}
 

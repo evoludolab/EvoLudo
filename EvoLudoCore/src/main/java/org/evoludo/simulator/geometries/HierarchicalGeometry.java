@@ -281,6 +281,9 @@ public class HierarchicalGeometry extends AbstractLattice {
 		clear();
 
 		initHierarchy(0, 0);
+		// lattice demes set outgoing links only, complete demes set both
+		if (subType.isLattice())
+			deriveInlinks();
 		isValid = true;
 	}
 

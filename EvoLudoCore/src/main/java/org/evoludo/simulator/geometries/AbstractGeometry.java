@@ -1401,7 +1401,8 @@ public abstract class AbstractGeometry {
 	 * <li>The neighbourhoods of {@code from} and {@code to} are copied into arrays
 	 * that are longer by one, which takes time proportional to their degrees.
 	 * Geometries with hubs should assign the neighbourhoods of hubs directly, see
-	 * e.g. {@link StarGeometry#init()}.</li>
+	 * e.g. {@link StarGeometry#init()}, and lattices assign all neighbourhoods
+	 * directly, see {@link #setOutlinksAt(int, int[], int)}.</li>
 	 * <li>Outgoing links are appended. Incoming links are appended for undirected
 	 * graphs but inserted in ascending order for directed graphs, which keeps
 	 * them in canonical order (see {@link #reconstructInlinks()}).</li>
@@ -2090,6 +2091,33 @@ public abstract class AbstractGeometry {
 				in[n] = ArrayMath.clone(out[n]);
 			return;
 		}
+		deriveInlinks();
+	}
+
+	/**
+	 * Assign the first {@code count} entries of {@code buffer} as the outgoing
+	 * links of {@code node}. Geometries that know the neighbourhoods of their
+	 * nodes, such as lattices, collect them in a buffer and assign them in one go,
+	 * which is much faster than adding them one by one with
+	 * {@link #addLinkAt(int, int)}. Once all outgoing links are set, the incoming
+	 * links are derived with {@link #deriveInlinks()}.
+	 *
+	 * @param node   the index of the node
+	 * @param buffer the outgoing links of {@code node}, possibly followed by
+	 *               unused entries
+	 * @param count  the number of outgoing links
+	 */
+	void setOutlinksAt(int node, int[] buffer, int count) {
+		out[node] = count == 0 ? EMPTY_LINKS : Arrays.copyOf(buffer, count);
+	}
+
+	/**
+	 * Derive the incoming links of all nodes from their outgoing links. The
+	 * incoming links are listed in ascending order of their source nodes, the same
+	 * order as adding the links with {@link #addLinkAt(int, int)} node by node.
+	 * Takes time proportional to the number of links.
+	 */
+	void deriveInlinks() {
 		// every inlink is an outlink elsewhere
 		int[] k = new int[size];
 		for (int[] neighs : out)
@@ -2102,5 +2130,6 @@ public abstract class AbstractGeometry {
 		for (int n = 0; n < size; n++)
 			for (int to : out[n])
 				in[to][k[to]++] = n;
+		features = null;
 	}
 }

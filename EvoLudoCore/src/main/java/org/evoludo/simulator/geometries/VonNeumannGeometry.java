@@ -38,11 +38,6 @@ import org.evoludo.simulator.EvoLudo;
 public class VonNeumannGeometry extends SquareGeometry {
 
 	/**
-	 * Row/column offsets for von Neumann neighbours.
-	 */
-	private static final int[][] NEUMANN_DELTAS = { { -1, 0 }, { 0, 1 }, { 1, 0 }, { 0, -1 } };
-
-	/**
 	 * Create a von Neumann square lattice geometry tied to the given engine.
 	 *
 	 * @param engine EvoLudo pacemaker
@@ -66,6 +61,7 @@ public class VonNeumannGeometry extends SquareGeometry {
 	public void init() {
 		int side = prepareSquareLattice();
 		initVonNeumann(this, side, side, 0, fixedBoundary);
+		deriveInlinks();
 		isValid = true;
 	}
 
@@ -87,7 +83,11 @@ public class VonNeumannGeometry extends SquareGeometry {
 	}
 
 	/**
-	 * Initialize a von Neumann square lattice.
+	 * Initialize a von Neumann square lattice. Neighbours are listed north, east,
+	 * south and west, preceded by the focal node itself for inter-species
+	 * interactions. Sets the outgoing links only, see
+	 * {@link AbstractGeometry#deriveInlinks()}. With fixed boundaries, links that
+	 * would wrap around the edges of the lattice are omitted.
 	 *
 	 * @param geometry      geometry receiving the links
 	 * @param side          side length of the (sub) lattice
@@ -98,56 +98,31 @@ public class VonNeumannGeometry extends SquareGeometry {
 	public static void initVonNeumann(AbstractGeometry geometry, int side, int fullside, int offset,
 			boolean fixedBoundary) {
 		boolean interspecies = geometry.isInterspecies();
+		int[] links = new int[5];
 		for (int i = 0; i < side; i++) {
-			int x = i * fullside;
-			int u = ((i - 1 + side) % side) * fullside;
-			int d = ((i + 1) % side) * fullside;
+			int x = offset + i * fullside;
+			int u = offset + ((i - 1 + side) % side) * fullside;
+			int d = offset + ((i + 1) % side) * fullside;
+			boolean north = !fixedBoundary || i > 0;
+			boolean south = !fixedBoundary || i < side - 1;
 			for (int j = 0; j < side; j++) {
-				int r = (j + 1) % side;
-				int l = (j - 1 + side) % side;
-				int aPlayer = offset + x + j;
+				int aPlayer = x + j;
+				int count = 0;
 				if (interspecies)
-					geometry.addLinkAt(aPlayer, aPlayer);
-				geometry.addLinkAt(aPlayer, offset + u + j);
-				geometry.addLinkAt(aPlayer, offset + x + r);
-				geometry.addLinkAt(aPlayer, offset + d + j);
-				geometry.addLinkAt(aPlayer, offset + x + l);
+					links[count++] = aPlayer;
+				if (north)
+					links[count++] = u + j;
+				if (!fixedBoundary || j < side - 1)
+					links[count++] = x + (j + 1) % side;
+				if (south)
+					links[count++] = d + j;
+				if (!fixedBoundary || j > 0)
+					links[count++] = x + (j - 1 + side) % side;
+				geometry.setOutlinksAt(aPlayer, links, count);
 			}
 		}
-		if (fixedBoundary) {
-			for (int i = 0; i < side; i++) {
-				adjustBoundaryAt(geometry, side, fullside, offset, 0, i);
-				adjustBoundaryAt(geometry, side, fullside, offset, side - 1, i);
-				adjustBoundaryAt(geometry, side, fullside, offset, i, 0);
-				adjustBoundaryAt(geometry, side, fullside, offset, i, side - 1);
-			}
+		if (fixedBoundary)
 			geometry.isRegular = false;
-		}
-	}
-
-	/**
-	 * Remove wrapped von Neumann links for one boundary node.
-	 *
-	 * @param geometry geometry receiving the links
-	 * @param side     side length of the (sub) lattice
-	 * @param fullside global side length
-	 * @param offset   index offset into the population
-	 * @param row      boundary row
-	 * @param col      boundary column
-	 */
-	private static void adjustBoundaryAt(AbstractGeometry geometry, int side, int fullside, int offset, int row,
-			int col) {
-		int aPlayer = offset + row * fullside + col;
-		for (int[] delta : NEUMANN_DELTAS) {
-			int u = row + delta[0];
-			int v = col + delta[1];
-			if (u >= 0 && u < side && v >= 0 && v < side)
-				continue;
-			int wrappedRow = (u + side) % side;
-			int wrappedCol = (v + side) % side;
-			int bPlayer = offset + wrappedRow * fullside + wrappedCol;
-			geometry.removeLinkAt(aPlayer, bPlayer);
-		}
 	}
 
 	/**

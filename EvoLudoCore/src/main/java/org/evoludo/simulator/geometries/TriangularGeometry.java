@@ -69,7 +69,9 @@ public class TriangularGeometry extends AbstractLattice {
 	/**
 	 * Generates a triangular regular lattice (degree \(3\))—sometimes called a
 	 * hexagonal tiling when interpreted as dual to the honeycomb lattice. Supports
-	 * optional self-links (connectivity {@code 1}) and fixed boundaries.
+	 * optional self-links (connectivity {@code 1}) and fixed boundaries. The
+	 * outgoing links of each node are assigned in one go and the incoming links
+	 * derived from them, see {@link AbstractGeometry#deriveInlinks()}.
 	 */
 	@Override
 	public void init() {
@@ -85,10 +87,11 @@ public class TriangularGeometry extends AbstractLattice {
 				int x = i * side;
 				for (int j = 0; j < side; j++) {
 					int aPlayer = x + j;
-					addLinkAt(aPlayer, aPlayer);
+					out[aPlayer] = new int[] { aPlayer };
 				}
 			}
 		} else {
+			int[] links = new int[4];
 			for (int i = 0; i < side; i += 2) {
 				int x = i * side;
 				int u = ((i - 1 + side) % side) * side;
@@ -96,24 +99,28 @@ public class TriangularGeometry extends AbstractLattice {
 				int d = ((i + 1) % side) * side;
 				for (int j = 0; j < side; j += 2) {
 					int aPlayer = x + j;
+					int count = 0;
 					if (interspecies)
-						addLinkAt(aPlayer, aPlayer);
+						links[count++] = aPlayer;
 					int r = j + 1;
-					addLinkAt(aPlayer, x + r);
+					links[count++] = x + r;
 					int l = (j - 1 + side) % side;
 					if (!fixedBoundary || l < side - 1)
-						addLinkAt(aPlayer, x + l);
-					addLinkAt(aPlayer, d + j);
+						links[count++] = x + l;
+					links[count++] = d + j;
+					setOutlinksAt(aPlayer, links, count);
 					aPlayer = x + j + 1;
+					count = 0;
 					if (interspecies)
-						addLinkAt(aPlayer, aPlayer);
+						links[count++] = aPlayer;
 					r = (r + 1) % side;
 					if (!fixedBoundary || r > 0)
-						addLinkAt(aPlayer, x + r);
+						links[count++] = x + r;
 					l = j;
-					addLinkAt(aPlayer, x + l);
+					links[count++] = x + l;
 					if (!fixedBoundary || uNowrap)
-						addLinkAt(aPlayer, u + j + 1);
+						links[count++] = u + j + 1;
+					setOutlinksAt(aPlayer, links, count);
 				}
 				x = d;
 				u = i * side;
@@ -121,27 +128,32 @@ public class TriangularGeometry extends AbstractLattice {
 				boolean dNowrap = (i < side - 2);
 				for (int j = 0; j < side; j += 2) {
 					int aPlayer = x + j;
+					int count = 0;
 					if (interspecies)
-						addLinkAt(aPlayer, aPlayer);
+						links[count++] = aPlayer;
 					int r = j + 1;
-					addLinkAt(aPlayer, x + r);
+					links[count++] = x + r;
 					int l = (j - 1 + side) % side;
 					if (!fixedBoundary || l < side - 1)
-						addLinkAt(aPlayer, x + l);
-					addLinkAt(aPlayer, u + j);
+						links[count++] = x + l;
+					links[count++] = u + j;
+					setOutlinksAt(aPlayer, links, count);
 					aPlayer = x + j + 1;
+					count = 0;
 					if (interspecies)
-						addLinkAt(aPlayer, aPlayer);
+						links[count++] = aPlayer;
 					r = (r + 1) % side;
 					if (!fixedBoundary || r > 0)
-						addLinkAt(aPlayer, x + r);
+						links[count++] = x + r;
 					l = j;
-					addLinkAt(aPlayer, x + l);
+					links[count++] = x + l;
 					if (!fixedBoundary || dNowrap)
-						addLinkAt(aPlayer, d + j + 1);
+						links[count++] = d + j + 1;
+					setOutlinksAt(aPlayer, links, count);
 				}
 			}
 		}
+		deriveInlinks();
 		isValid = true;
 	}
 
