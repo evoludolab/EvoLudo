@@ -702,10 +702,10 @@ public class PDE extends ODE {
 		double[][] sort = new double[features.maxIn][];
 		for (int n = start; n < end; n++) {
 			int[] neighs = in[n];
-			int nIn = space.kin[n];
+			int nIn = space.in[n].length;
 			double[] sn = next[n]; // current state of focal site sn
 			double[] s = density[n]; // next state
-			ArrayMath.multiply(sn, -space.kout[n], s); // s = -k*sn
+			ArrayMath.multiply(sn, -space.out[n].length, s); // s = -k*sn
 			// sort neighbours
 			for (int i = 0; i < nIn; i++)
 				sort[i] = next[neighs[i]];
@@ -742,10 +742,10 @@ public class PDE extends ODE {
 		int[][] in = space.in;
 		for (int n = start; n < end; n++) {
 			int[] neighs = in[n];
-			int nIn = space.kin[n];
+			int nIn = space.in[n].length;
 			double[] ds = next[n];
 			double[] s = density[n];
-			ArrayMath.multiply(ds, -space.kout[n], s); // s = -kout*ds[n], current density in ds
+			ArrayMath.multiply(ds, -space.out[n].length, s); // s = -kout*ds[n], current density in ds
 			for (int i = 0; i < nIn; i++)
 				ArrayMath.add(s, next[neighs[i]]); // s += sum ds[i], where i are neighbours of n
 			ArrayMath.multiply(s, scaledD); // s *= alpha, s is change in density

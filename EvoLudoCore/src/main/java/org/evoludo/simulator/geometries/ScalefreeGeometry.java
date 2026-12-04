@@ -470,20 +470,20 @@ public class ScalefreeGeometry extends AbstractNetwork {
 	private void randomize() {
 		int nStubs = 0;
 		for (int i = 0; i < size; i++)
-			nStubs += kout[i];
+			nStubs += out[i].length;
 		// each node appears once for every link, i.e. drawing a random entry and a
 		// random neighbour of that node yields a link uniformly at random
 		int[] stubs = new int[nStubs];
 		int s = 0;
 		for (int i = 0; i < size; i++)
-			for (int j = 0; j < kout[i]; j++)
+			for (int j = 0; j < out[i].length; j++)
 				stubs[s++] = i;
 		long swaps = 5L * nStubs;
 		for (long n = 0; n < swaps; n++) {
 			int a = stubs[rng.random0n(nStubs)];
-			int b = out[a][rng.random0n(kout[a])];
+			int b = out[a][rng.random0n(out[a].length)];
 			int c = stubs[rng.random0n(nStubs)];
-			int d = out[c][rng.random0n(kout[c])];
+			int d = out[c][rng.random0n(out[c].length)];
 			if (a == c || a == d || b == c || b == d || isLinked(a, d) || isLinked(c, b))
 				continue;
 			removeEdgeAt(a, b);
@@ -502,7 +502,7 @@ public class ScalefreeGeometry extends AbstractNetwork {
 	 * @return {@code true} if {@code a} and {@code b} are linked
 	 */
 	private boolean isLinked(int a, int b) {
-		return kout[a] <= kout[b] ? isNeighborOf(a, b) : isNeighborOf(b, a);
+		return out[a].length <= out[b].length ? isNeighborOf(a, b) : isNeighborOf(b, a);
 	}
 
 	/**
@@ -535,7 +535,7 @@ public class ScalefreeGeometry extends AbstractNetwork {
 		// component
 		long nLinks = 0;
 		for (int i = 0; i < size; i++)
-			nLinks += kout[i];
+			nLinks += out[i].length;
 		int maxCycles = (int) (nLinks / 2);
 		int[] cyc1 = new int[maxCycles];
 		int[] cyc2 = new int[maxCycles];
@@ -560,7 +560,7 @@ public class ScalefreeGeometry extends AbstractNetwork {
 				queue[tail++] = r;
 				while (head < tail) {
 					int u = queue[head++];
-					for (int i = 0; i < kout[u]; i++) {
+					for (int i = 0; i < out[u].length; i++) {
 						int w = out[u][i];
 						if (comp[w] < 0) {
 							comp[w] = nComp;

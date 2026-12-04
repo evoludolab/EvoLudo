@@ -159,13 +159,13 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 			}
 			double norm = 0.0;
 			for (int i = 0; i < nActive; i++)
-				norm += 1.0 / kout[active[i]];
-			double hitNew = 1.0 / kout[n];
+				norm += 1.0 / out[active[i]].length;
+			double hitNew = 1.0 / out[n].length;
 			double dice = rng.random01() * (norm + hitNew) - hitNew;
 			if (dice < 0.0)
 				continue nextnode;
 			for (int i = 0; i < nActive; i++) {
-				dice -= 1.0 / kout[active[i]];
+				dice -= 1.0 / out[active[i]].length;
 				if (dice < 0.0) {
 					active[i] = n;
 					continue nextnode;
@@ -187,13 +187,13 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 	private int pickPreferential(int n) {
 		int links = 0;
 		for (int j = 0; j < n; j++)
-			links += kout[j];
+			links += out[j].length;
 		int randnode;
 		do {
 			int ndice = rng.random0n(Math.max(1, links));
 			randnode = -1;
 			for (int j = 0; j < n; j++) {
-				ndice -= kout[j];
+				ndice -= out[j].length;
 				if (ndice < 0) {
 					randnode = j;
 					break;

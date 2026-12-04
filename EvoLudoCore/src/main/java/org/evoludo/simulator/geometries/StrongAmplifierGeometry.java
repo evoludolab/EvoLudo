@@ -187,14 +187,14 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 			int idxb = rng.random0n(nTodo);
 			int nodeb = todo[idxb];
 			addEdgeAt(nodea, nodeb);
-			if (kout[nodea] == degree) {
+			if (out[nodea].length == degree) {
 				done[nDone++] = nodea;
 				nActive--;
 				if (idxa != nActive)
 					System.arraycopy(active, idxa + 1, active, idxa, nActive - idxa);
 			}
 			// degree of nodeb not yet reached - add to active list
-			if (kout[nodeb] < degree)
+			if (out[nodeb].length < degree)
 				active[nActive++] = nodeb;
 			// remove nodeb from core of unconnected nodes
 			nTodo--;
@@ -217,17 +217,17 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 			// identify nodes
 			idxa = 0;
 			int nodea = todo[idxa];
-			a -= degree - kout[nodea];
+			a -= degree - out[nodea].length;
 			while (a >= 0) {
 				nodea = todo[++idxa];
-				a -= degree - kout[nodea];
+				a -= degree - out[nodea].length;
 			}
 			int idxb = 0;
 			int nodeb = todo[idxb];
-			b -= degree - kout[nodeb];
+			b -= degree - out[nodeb].length;
 			while (b >= 0) {
 				nodeb = todo[++idxb];
-				b -= degree - kout[nodeb];
+				b -= degree - out[nodeb].length;
 			}
 
 			if (nodea == nodeb)
@@ -243,7 +243,7 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 				addEdgeAt(nodea, nodeb);
 			}
 			nLinks -= 2;
-			if (kout[nodea] == degree) {
+			if (out[nodea].length == degree) {
 				done[nDone++] = nodea;
 				nTodo--;
 				if (idxa != nTodo)
@@ -251,7 +251,7 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 				if (idxb > idxa)
 					idxb--;
 			}
-			if (kout[nodeb] == degree) {
+			if (out[nodeb].length == degree) {
 				done[nDone++] = nodeb;
 				nTodo--;
 				if (idxb != nTodo)
@@ -272,7 +272,7 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 	 */
 	private boolean rewireNeighbourEdge(int nodeA, int nodeB, int[] done, int nDone) {
 		int nodeC = done[rng.random0n(nDone)];
-		int nodeD = out[nodeC][rng.random0n(kout[nodeC])];
+		int nodeD = out[nodeC][rng.random0n(out[nodeC].length)];
 		if (nodeD != nodeB && !isNeighborOf(nodeA, nodeC) && !isNeighborOf(nodeB, nodeD)) {
 			removeEdgeAt(nodeC, nodeD);
 			addEdgeAt(nodeA, nodeC);

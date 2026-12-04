@@ -35,7 +35,6 @@ import java.util.Arrays;
 import java.util.Iterator;
 
 import org.evoludo.geom.Node;
-import org.evoludo.math.ArrayMath;
 import org.evoludo.math.RNGDistribution;
 import org.evoludo.simulator.geometries.AbstractGeometry;
 import org.evoludo.simulator.geometries.GeometryFeatures;
@@ -358,10 +357,23 @@ public abstract class Network<N extends Node> extends AbstractList<N> implements
 			setStatus(Status.NEEDS_LAYOUT);
 			return;
 		}
-		nLinks = ArrayMath.norm(geometry.kout);
+		nLinks = countLinks();
 		if (geometry.isUndirected())
 			nLinks /= 2;
 		setStatus(Status.NEEDS_LAYOUT);
+	}
+
+	/**
+	 * Count the (directed) links of the geometry, i.e. the sum of the out-degrees
+	 * of all nodes.
+	 *
+	 * @return the number of links
+	 */
+	private int countLinks() {
+		int n = 0;
+		for (int[] links : geometry.out)
+			n += links.length;
+		return n;
 	}
 
 	/**
@@ -389,8 +401,8 @@ public abstract class Network<N extends Node> extends AbstractList<N> implements
 	 * @return the radius assigned to the node
 	 */
 	protected double scaledNodeRadius(int nodeidx, double avgTot, double pnorm, double nnorm, double unitradius) {
-		int kin = geometry.kin[nodeidx];
-		int kout = geometry.kout[nodeidx];
+		int kin = geometry.in[nodeidx].length;
+		int kout = geometry.out[nodeidx].length;
 		double diff = kout + kin - avgTot;
 		return unitradius * (1.0 + diff * (diff > 0.0 ? pnorm : nnorm));
 	}
@@ -420,7 +432,7 @@ public abstract class Network<N extends Node> extends AbstractList<N> implements
 		int edgeCount = 0;
 		for (int i = 0; i < nNodes; i++) {
 			int[] neighs = geometry.out[i];
-			int nn = geometry.kout[i];
+			int nn = geometry.out[i].length;
 			for (int j = 0; j < nn; j++) {
 				int k = neighs[j];
 				if (k < i)
@@ -447,7 +459,7 @@ public abstract class Network<N extends Node> extends AbstractList<N> implements
 		int linkCount = 0;
 		for (int i = 0; i < nNodes; i++) {
 			int[] neighs = geometry.out[i];
-			int nn = geometry.kout[i];
+			int nn = geometry.out[i].length;
 			for (int j = 0; j < nn; j++) {
 				int k = neighs[j];
 				boolean reciprocal = geometry.isNeighborOf(k, i);
@@ -509,7 +521,7 @@ public abstract class Network<N extends Node> extends AbstractList<N> implements
 		// make sure min/max/avg are up to date
 		if (needsLayout)
 			initNodes(pnorm, nnorm, unitradius);
-		nLinks = ArrayMath.norm(geometry.kout);
+		nLinks = countLinks();
 		if (geometry.isUndirected())
 			nLinks /= 2;
 		// check geometries and limit number of links to draw

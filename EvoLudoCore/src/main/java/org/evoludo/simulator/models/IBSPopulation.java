@@ -1024,7 +1024,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 			return;
 		// migrant swaps places with random neighbor
 		int[] myNeighs = interaction.out[migrant];
-		int aNeigh = myNeighs[random0n(interaction.kout[migrant])];
+		int aNeigh = myNeighs[random0n(interaction.out[migrant].length)];
 		swapSitesAt(migrant, aNeigh);
 	}
 
@@ -1673,7 +1673,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 		}
 
 		debugModels = competition.in[me];
-		debugNModels = competition.kin[me];
+		debugNModels = competition.in[me].length;
 		double myFit = 0.0;
 		double totFitness = 0.0;
 		if (withSelf && !isVacantAt(me)) {
@@ -1754,7 +1754,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 			return pickFocalSite(me);
 
 		debugModels = competition.out[me];
-		debugNModels = competition.kout[me];
+		debugNModels = competition.out[me].length;
 		switch (debugNModels) {
 			case 0:
 				// no downstream neighbour? no place to put offspring
@@ -1787,7 +1787,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 			return pickFocalSite(me);
 
 		debugModels = competition.in[me];
-		debugNModels = competition.kin[me];
+		debugNModels = competition.in[me].length;
 		switch (debugNModels) {
 			case 0:
 				// no upstream neighbour? nothing threatens to invade this site
@@ -1950,15 +1950,14 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 		// are restricted to upstream neighbours, downstream neighbours, or both
 		boolean downstream = interaction.isUndirected();
 		int[][] side = downstream ? interaction.out : interaction.in;
-		int[] sideDegree = downstream ? interaction.kout : interaction.kin;
 		int[] neigh = side[me];
-		int nNeigh = sideDegree[me];
+		int nNeigh = neigh.length;
 		// remove old scores
 		interGroup.setGroupAt(me, neigh, nNeigh);
 		yalpGroupGameAt(interGroup);
 		for (int i = 0; i < nNeigh; i++) {
 			int you = neigh[i];
-			interGroup.setGroupAt(you, side[you], sideDegree[you]);
+			interGroup.setGroupAt(you, side[you], side[you].length);
 			yalpGroupGameAt(interGroup);
 		}
 		commitTraitAt(me);
@@ -1967,7 +1966,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 		playGroupGameAt(interGroup);
 		for (int i = 0; i < nNeigh; i++) {
 			int you = neigh[i];
-			interGroup.setGroupAt(you, side[you], sideDegree[you]);
+			interGroup.setGroupAt(you, side[you], side[you].length);
 			playGroupGameAt(interGroup);
 		}
 	}
@@ -4797,7 +4796,8 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 				if (interaction.isRegular())
 					Arrays.fill(interactions, (int) (interaction.getConnectivity() + 0.5));
 				else
-					System.arraycopy(interaction.kin, 0, interactions, 0, interactions.length);
+					for (int i = 0; i < interactions.length; i++)
+						interactions[i] = interaction.in[i].length;
 			}
 			return;
 		}

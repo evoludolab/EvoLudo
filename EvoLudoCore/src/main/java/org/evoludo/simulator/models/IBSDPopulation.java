@@ -238,7 +238,7 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 				continue;
 			// check out-neighbors
 			int[] neighs = competition.out[n];
-			int no = competition.kout[n];
+			int no = competition.out[n].length;
 			for (int i = 0; i < no; i++) {
 				int aneigh = neighs[i];
 				if (getTraitAt(aneigh) == type)
@@ -252,14 +252,14 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 			}
 			// check in-neighbors
 			neighs = competition.in[n];
-			int ni = competition.kin[n];
+			int ni = competition.in[n].length;
 			for (int i = 0; i < ni; i++) {
 				int aneigh = neighs[i];
 				if (getTraitAt(aneigh) == type)
 					continue;
 				activeLinks[nact].source = aneigh;
 				activeLinks[nact].destination = n;
-				double ascore = getFitnessAt(aneigh) / (competition.kout[aneigh]);
+				double ascore = getFitnessAt(aneigh) / competition.out[aneigh].length;
 				activeLinks[nact].fitness = ascore;
 				totscore += ascore;
 				nact++;
@@ -281,7 +281,7 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 		for (int n = 0; n < nPopulation; n++) {
 			int type = getTraitAt(n);
 			int[] neighs = competition.out[n];
-			int nn = competition.kout[n];
+			int nn = competition.out[n].length;
 			for (int i = 0; i < nn; i++) {
 				int aneigh = neighs[i];
 				if (getTraitAt(aneigh) == type)
@@ -356,7 +356,7 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 		for (int n = 0; n < nPopulation; n++) {
 			int type = getTraitAt(n);
 			int[] neighs = competition.in[n];
-			int nn = competition.kin[n];
+			int nn = competition.in[n].length;
 			double nodescore = withSelf ? getFitnessAt(n) : 0.0;
 			int count = 0;
 			for (int i = 0; i < nn; i++) {
@@ -998,7 +998,7 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 		int u2;
 		if (interaction.isUndirected()) {
 			neigh = interaction.out[me];
-			nNeigh = interaction.kout[me];
+			nNeigh = interaction.out[me].length;
 			u2 = 2;
 		} else {
 			// directed graph: interact only with upstream (in-)neighbours by default,
@@ -1008,7 +1008,7 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 			// graphs are restricted to upstream neighbours, downstream neighbours,
 			// or both
 			neigh = interaction.in[me];
-			nNeigh = interaction.kin[me];
+			nNeigh = interaction.in[me].length;
 			u2 = 1;
 		}
 		Arrays.fill(tmpCount, 0);
@@ -2366,7 +2366,7 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 		if (loc >= 0) {
 			// now pick neighbouring node uniformly at random to place mutant
 			// note: regular structures (including well-mixed) do not get here
-			int nneighs = competition.kout[loc];
+			int nneighs = competition.out[loc].length;
 			if (nneighs == 0)
 				// nowhere to place offspring...
 				loc = -1;

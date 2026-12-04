@@ -241,7 +241,7 @@ public abstract class Network2D extends Network<Node2D> {
 		attraction.set(0.0, 0.0);
 		double npot = 0.0;
 		Node2D node = nodes[nodeidx];
-		int nOut = geometry.kout[nodeidx];
+		int nOut = geometry.out[nodeidx].length;
 		int[] neighs = geometry.out[nodeidx];
 		for (int i = 0; i < nOut; i++) {
 			Node2D nodei = nodes[neighs[i]];
@@ -258,7 +258,7 @@ public abstract class Network2D extends Network<Node2D> {
 			return npot;
 		}
 		// note: in directed networks, undirected links are counted twice
-		int nIn = geometry.kin[nodeidx];
+		int nIn = geometry.in[nodeidx].length;
 		neighs = geometry.in[nodeidx];
 		for (int i = 0; i < nIn; i++) {
 			Node2D nodei = nodes[neighs[i]];

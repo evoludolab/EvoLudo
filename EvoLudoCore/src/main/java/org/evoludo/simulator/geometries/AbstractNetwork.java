@@ -136,11 +136,11 @@ public abstract class AbstractNetwork extends AbstractGeometry {
 			int idxb = rng.random0n(todo);
 			int nodeb = core[idxb];
 			addEdgeAt(nodea, nodeb);
-			if (kout[nodea] == degree[nodea]) {
+			if (out[nodea].length == degree[nodea]) {
 				full[done++] = nodea;
 				active[idxa] = active[--nActive];
 			}
-			if (kout[nodeb] == degree[nodeb])
+			if (out[nodeb].length == degree[nodeb])
 				full[done++] = nodeb;
 			else
 				active[nActive++] = nodeb;
@@ -218,13 +218,13 @@ public abstract class AbstractNetwork extends AbstractGeometry {
 	private int updateProgressAfterConnect(int[] core, int[] full, int[] degree, int remain, int idxa, int idxb) {
 		int nodea = core[idxa];
 		int nodeb = core[idxb];
-		if (kout[nodea] == degree[nodea]) {
+		if (out[nodea].length == degree[nodea]) {
 			full[size - remain] = nodea;
 			core[idxa] = core[--remain];
 			if (idxb == remain)
 				idxb = idxa;
 		}
-		if (kout[nodeb] == degree[nodeb]) {
+		if (out[nodeb].length == degree[nodeb]) {
 			full[size - remain] = nodeb;
 			core[idxb] = core[--remain];
 		}
@@ -242,7 +242,7 @@ public abstract class AbstractNetwork extends AbstractGeometry {
 	private boolean handleSingleUnmatched(int nodea, int[] full) {
 		int idxc = rng.random0n(size - 1);
 		int nodec = full[idxc];
-		int noded = out[nodec][rng.random0n(kout[nodec])];
+		int noded = out[nodec][rng.random0n(out[nodec].length)];
 		if (noded != nodea && !isNeighborOf(nodea, nodec) && !isNeighborOf(nodea, noded)) {
 			removeEdgeAt(nodec, noded);
 			addEdgeAt(nodea, nodec);
@@ -267,7 +267,7 @@ public abstract class AbstractNetwork extends AbstractGeometry {
 		if (nDone <= 0)
 			return false;
 		int nodeC = done[rng.random0n(nDone)];
-		int nodeD = out[nodeC][rng.random0n(kout[nodeC])];
+		int nodeD = out[nodeC][rng.random0n(out[nodeC].length)];
 		if (nodeD != nodeB && !isNeighborOf(nodeA, nodeC) && !isNeighborOf(nodeB, nodeD)) {
 			removeEdgeAt(nodeC, nodeD);
 			addEdgeAt(nodeA, nodeC);

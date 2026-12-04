@@ -30,6 +30,7 @@
 
 package org.evoludo.simulator.geometries;
 
+import org.evoludo.math.ArrayMath;
 import org.evoludo.simulator.EvoLudo;
 
 /**
@@ -69,11 +70,16 @@ public class StarGeometry extends AbstractGeometry {
 		isUndirected = true;
 		isRegular = false;
 		clear();
-
+		// assign links directly because adding them one by one takes time
+		// proportional to size^2 for the hub
+		int[] leaves = new int[size - 1];
 		for (int i = 1; i < size; i++) {
-			addLinkAt(0, i);
-			addLinkAt(i, 0);
+			leaves[i - 1] = i;
+			in[i] = new int[] { 0 };
+			out[i] = new int[] { 0 };
 		}
+		out[0] = leaves;
+		in[0] = ArrayMath.clone(leaves);
 		isValid = true;
 	}
 }

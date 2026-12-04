@@ -294,7 +294,7 @@ public class Network3DGWT extends Network3D {
 		int nLinksDone = 0;
 		for (int n = nextLayoutNode; n < nNodes; n++) {
 			potential += relax(n);
-			nLinksDone += geometry.kout[n];
+			nLinksDone += geometry.out[n].length;
 			if (nLinksDone > MAX_LINKS_PER_STEP || Duration.currentTimeMillis() - sliceStart > MAX_LAYOUT_SLICE_MSEC) {
 				nextLayoutNode = n + 1;
 				int elapsed = layout.elapsedMillis();

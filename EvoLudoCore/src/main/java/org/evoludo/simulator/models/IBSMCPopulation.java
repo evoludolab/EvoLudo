@@ -332,7 +332,7 @@ public class IBSMCPopulation extends IBSPopulation<Continuous, IBSMCPopulation> 
 	 * group.
 	 * 
 	 * @see #stripGroupVacancies(IBSGroup)
-	 * @see #gatherNeighbours(int[], int, int)
+	 * @see #gatherNeighbours(int[], int)
 	 */
 	int[] groupIdxs;
 
@@ -361,22 +361,20 @@ public class IBSMCPopulation extends IBSPopulation<Continuous, IBSMCPopulation> 
 	}
 
 	/**
-	 * Gather the indices and traits of the occupied sites among the {@code nNeigh}
-	 * neighbours {@code neigh} in the opponent population and append them to
+	 * Gather the indices and traits of the occupied sites among the neighbours
+	 * {@code neigh} in the opponent population and append them to
 	 * {@link #groupIdxs} and {@link #tmpGroup}, respectively, starting at position
 	 * {@code start}.
 	 *
-	 * @param neigh  the indices of the neighbours
-	 * @param nNeigh the number of neighbours
-	 * @param start  the position of the first neighbour to append
+	 * @param neigh the indices of the neighbours
+	 * @param start the position of the first neighbour to append
 	 * @return the total number of gathered neighbours
 	 */
-	int gatherNeighbours(int[] neigh, int nNeigh, int start) {
+	int gatherNeighbours(int[] neigh, int start) {
 		double[] opptraits = opponent.traits;
 		int oppntraits = opponent.nTraits;
 		int n = start;
-		for (int i = 0; i < nNeigh; i++) {
-			int you = neigh[i];
+		for (int you : neigh) {
 			if (opponent.isVacantAt(you))
 				continue;
 			groupIdxs[n] = you;
@@ -600,12 +598,12 @@ public class IBSMCPopulation extends IBSPopulation<Continuous, IBSMCPopulation> 
 	public void adjustPairGameScoresAt(int me) {
 		// gather occupied interaction partners: out-neighbours as well as
 		// in-neighbours on directed graphs
-		int nInter = gatherNeighbours(interaction.out[me], interaction.kout[me], 0);
+		int nInter = gatherNeighbours(interaction.out[me], 0);
 		int u2 = 2;
 		if (!interaction.isUndirected()) {
 			// directed graph, add in-neighbors
 			u2 = 1;
-			nInter = gatherNeighbours(interaction.in[me], interaction.kin[me], nInter);
+			nInter = gatherNeighbours(interaction.in[me], nInter);
 		}
 		boolean wasVacant = isVacantAt(me);
 		boolean isVacant = becomesVacantAt(me);

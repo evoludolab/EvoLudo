@@ -303,12 +303,12 @@ public class DegreeHistogram extends Histogram {
 		int maxBin = data[idx].length - 1;
 		int nodeCount = geometry.getSize();
 		for (int i = 0; i < nodeCount; i++) {
-			int kin = geometry.kin[i];
+			int kin = geometry.in[i].length;
 			// guard against stale degree ranges of dynamic geometries
 			data[idx][Math.min((int) (kin * ibinwidth), maxBin)]++;
 			if (undirected)
 				continue;
-			int kout = geometry.kout[i];
+			int kout = geometry.out[i].length;
 			data[idx + 1][Math.min((int) (kout * ibinwidth), maxBin)]++;
 			data[idx + 2][Math.min((int) ((kin + kout) * ibinwidth), maxBin)]++;
 		}

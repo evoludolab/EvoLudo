@@ -102,9 +102,7 @@ public class CompleteGeometry extends AbstractGeometry {
 		for (int n = startIndex; n < startIndex + nIndiv; n++) {
 			int[] links = new int[nIndiv1];
 			geometry.in[n] = links;
-			geometry.kin[n] = nIndiv1;
 			geometry.out[n] = links;
-			geometry.kout[n] = nIndiv1;
 			for (int i = 0; i < nIndiv1; i++)
 				links[i] = (startIndex + i >= n) ? startIndex + i + 1 : startIndex + i;
 		}

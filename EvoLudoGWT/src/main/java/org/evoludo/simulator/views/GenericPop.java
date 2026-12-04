@@ -644,7 +644,7 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 		if (graph == null)
 			return;
 		tip.append(TABLE_ROW_START).append(graph.getGeometry().getName()).append(TABLE_CELL_NEXT).append('[');
-		int nNeighs = geom.kout[node];
+		int nNeighs = geom.out[node].length;
 		if (nNeighs == 0)
 			tip.append(' ').append(TIP_NA).append(' ');
 		int disp = Math.min(nNeighs, 10);
@@ -671,23 +671,23 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	private static void appendNeighbors(int node, AbstractGeometry geom, String undirected, String out, String in,
 			StringBuilder tip) {
 		if (!geom.isUndirected()) {
-			appendLinks(out, geom.out[node], geom.kout[node], tip);
-			appendLinks(in, geom.in[node], geom.kin[node], tip);
+			appendLinks(out, geom.out[node], tip);
+			appendLinks(in, geom.in[node], tip);
 		} else if (geom.getType().equals(GeometryType.WELLMIXED))
 			tip.append(tableRow(undirected, TIP_ALL));
 		else
-			appendLinks(undirected, geom.out[node], geom.kout[node], tip);
+			appendLinks(undirected, geom.out[node], tip);
 	}
 
 	/**
-	 * Append the number and (the first few) indices of {@code k} links.
+	 * Append the number and (the first few) indices of {@code links}.
 	 * 
 	 * @param label the label of the links
 	 * @param links the indices of the linked nodes
-	 * @param k     the number of links
 	 * @param tip   the builder for the tooltip
 	 */
-	private static void appendLinks(String label, int[] links, int k, StringBuilder tip) {
+	private static void appendLinks(String label, int[] links, StringBuilder tip) {
+		int k = links.length;
 		tip.append(TABLE_ROW_START).append(label).append(TABLE_CELL_NEXT);
 		if (k == 0)
 			tip.append(TIP_NONE);

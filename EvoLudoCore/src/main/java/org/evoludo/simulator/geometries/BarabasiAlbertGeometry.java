@@ -110,7 +110,7 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 				int[] myNeigh = out[n];
 				int nl = 0;
 				for (int j = 0; j < i; j++)
-					nl += kout[myNeigh[j]];
+					nl += out[myNeigh[j]].length;
 				int choices = Math.max(1, nLinks - nl);
 				int ndice = rng.random0n(choices);
 				int randnode = pickPreferentialNode(n, ndice);
@@ -134,7 +134,7 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 	private int pickPreferentialNode(int n, int ndice) {
 		for (int j = 0; j < n; j++) {
 			if (!isNeighborOf(n, j)) {
-				ndice -= kout[j];
+				ndice -= out[j].length;
 				if (ndice < 0)
 					return j;
 			}

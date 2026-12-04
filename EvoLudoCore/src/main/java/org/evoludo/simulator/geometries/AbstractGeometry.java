@@ -121,28 +121,20 @@ public abstract class AbstractGeometry {
 		if (!isSingle)
 			throw new IllegalStateException(
 					"Cannot derive competition geometry when isSingle == false.");
-		// nothing to remove: competition coincides exactly with interaction, no
-		// need to pay for a deep clone of the (potentially huge) adjacency lists
-		if (isType(GeometryType.WELLMIXED) || !hasSelfLinks())
+		// find first self-link; without any, competition coincides exactly with
+		// interaction, no need to pay for a deep clone of the (potentially huge)
+		// adjacency lists
+		int n = 0;
+		while (n < size && !isNeighborOf(n, n))
+			n++;
+		if (n == size)
 			return this;
 		AbstractGeometry competition = clone();
 		competition.markDerivedFrom(this);
 		// remove competition with self
-		for (int n = 0; n < size; n++)
+		for (; n < size; n++)
 			competition.removeLinkAt(n, n);
 		return competition;
-	}
-
-	/**
-	 * Check whether any node in this geometry links to itself.
-	 *
-	 * @return {@code true} if at least one node has a self-link
-	 */
-	private boolean hasSelfLinks() {
-		for (int n = 0; n < size; n++)
-			if (isNeighborOf(n, n))
-				return true;
-		return false;
 	}
 
 	/**
@@ -316,25 +308,19 @@ public abstract class AbstractGeometry {
 
 	/**
 	 * The array storing the neighbourhood of each node by listing the indices of
-	 * nodes that connect to this one.
+	 * nodes that connect to this one. The array of each node has exactly the
+	 * length of its neighbourhood, i.e. {@code in[i].length} is the in-degree of
+	 * node {@code i}.
 	 */
 	public int[][] in = null;
 
 	/**
 	 * The array storing the neighbourhood of each node by listing the indices of
-	 * nodes that this one connects to.
+	 * nodes that this one connects to. The array of each node has exactly the
+	 * length of its neighbourhood, i.e. {@code out[i].length} is the out-degree of
+	 * node {@code i}.
 	 */
 	public int[][] out = null;
-
-	/**
-	 * The array storing the number of incoming neighbours for each node.
-	 */
-	public int[] kin = null;
-
-	/**
-	 * The array storing the number of outgoing neighbours for each node.
-	 */
-	public int[] kout = null;
 
 	/**
 	 * Create a new geometry scaffold linked to the given pacemaker.
@@ -876,67 +862,33 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Allocate the memory necessary to store the network structure. Regular,
-	 * undirected geometries with known connectivity get fixed-size link buffers
-	 * for every node, while all other geometries start with empty link lists that
-	 * grow as needed (see {@link #addLinkAt(int, int)}). Existing storage is
-	 * reused.
+	 * Allocate the memory necessary to store the network structure, i.e. empty
+	 * neighbourhoods for all nodes. Existing storage is reused.
 	 */
 	protected void alloc() {
 		if (size <= 0)
 			throw new IllegalStateException("size must be set before allocating geometry");
-		if (in == null || kin == null || out == null || kout == null || in.length != size || kin.length != size
-				|| out.length != size || kout.length != size) {
+		if (in == null || out == null || in.length != size || out.length != size) {
 			in = new int[size][];
 			out = new int[size][];
-			kin = new int[size];
-			kout = new int[size];
+			Arrays.fill(in, EMPTY_LINKS);
+			Arrays.fill(out, EMPTY_LINKS);
 			isValid = false;
 			features = null;
 		}
-		if (hasFixedLinks()) {
-			int k = (int) (connectivity + 0.5);
-			for (int i = 0; i < size; i++) {
-				if (in[i] == null || in[i].length != k)
-					in[i] = new int[k];
-				if (out[i] == null || out[i].length != k)
-					out[i] = new int[k];
-			}
-			return;
-		}
-		for (int i = 0; i < size; i++) {
-			if (in[i] == null)
-				in[i] = EMPTY_LINKS;
-			if (out[i] == null)
-				out[i] = EMPTY_LINKS;
-		}
 	}
 
 	/**
-	 * Clear the network structure. Regular, undirected geometries keep their
-	 * fixed-size link buffers, all others are reset to empty link lists.
+	 * Clear the network structure, i.e. set the neighbourhoods of all nodes to
+	 * empty. Links are then added through {@link #addLinkAt(int, int)} or the
+	 * neighbourhoods are assigned directly, e.g. for hubs.
 	 */
 	protected void clear() {
 		alloc();
-		if (!hasFixedLinks()) {
-			Arrays.fill(in, EMPTY_LINKS);
-			Arrays.fill(out, EMPTY_LINKS);
-		}
-		Arrays.fill(kin, 0);
-		Arrays.fill(kout, 0);
+		Arrays.fill(in, EMPTY_LINKS);
+		Arrays.fill(out, EMPTY_LINKS);
 		isValid = false;
 		features = null;
-	}
-
-	/**
-	 * Check whether the geometry uses fixed-size link buffers, which applies to
-	 * regular, undirected geometries with known connectivity.
-	 *
-	 * @return {@code true} if every node has a link buffer of size
-	 *         {@code connectivity}
-	 */
-	private boolean hasFixedLinks() {
-		return isUndirected && isRegular && connectivity >= 0.0;
 	}
 
 	/**
@@ -993,7 +945,7 @@ public abstract class AbstractGeometry {
 	 * @return {@code true} if graph is connected
 	 */
 	public boolean isGraphConnected() {
-		if (out == null || kout == null || size <= 1)
+		if (out == null || size <= 1)
 			return true;
 		return countReachable(0, -1) == size;
 	}
@@ -1115,10 +1067,7 @@ public abstract class AbstractGeometry {
 		reachMarks[from] = stamp;
 		while (head < tail) {
 			int node = reachQueue[head++];
-			int[] neighs = out[node];
-			int k = kout[node];
-			for (int i = 0; i < k; i++) {
-				int n = neighs[i];
+			for (int n : out[node]) {
 				if (n == to)
 					return -1;
 				if (reachMarks[n] != stamp) {
@@ -1158,10 +1107,10 @@ public abstract class AbstractGeometry {
 	 * @param prob the probability of rewiring a link
 	 */
 	private void rewireRandom(double prob) {
-		int[][] original = copyLinks();
+		int[][] original = ArrayMath.clone(out);
 		for (int a = 0; a < size; a++) {
 			for (int b : original[a]) {
-				if ((isUndirected && b <= a) || rng.random01() >= prob || kout[a] >= size - 1)
+				if ((isUndirected && b <= a) || rng.random01() >= prob || out[a].length >= size - 1)
 					continue;
 				// draw new neighbour (exclude 'a' and its existing neighbours), which
 				// exists because 'a' is not linked to everyone else
@@ -1231,24 +1180,27 @@ public abstract class AbstractGeometry {
 	 */
 	private void rewireFixed(double prob) {
 		// sorted original links for binary searches, see isLinked()
-		int[][] original = copyLinks();
+		int[][] original = ArrayMath.clone(out);
 		for (int[] neighs : original)
 			Arrays.sort(neighs);
-		int nLinks = ArrayMath.norm(kout) / (isUndirected ? 2 : 1);
+		int nLinks = 0;
+		for (int[] neighs : out)
+			nLinks += neighs.length;
+		if (isUndirected)
+			nLinks /= 2;
 		int target = (int) Math.floor(Math.min(prob, maxRewiredFraction()) * nLinks + 0.5);
 		long maxAttempts = (long) (nLinks * (Math.log(nLinks + 1.0) + 10.0)) + 100L;
 		// links to swap: neighbours of undirected graphs are drawn from the incoming
 		// links, which excludes nodes with a single link
 		int[][] links = isUndirected ? in : out;
-		int[] degree = isUndirected ? kin : kout;
 		int min = isUndirected ? 2 : 1;
-		IntPredicate swappable = n -> degree[n] >= min && degree[n] != size - 1;
+		IntPredicate swappable = n -> links[n].length >= min && links[n].length != size - 1;
 		int rewired = 0;
 		for (long attempts = 0; rewired < target && attempts < maxAttempts; attempts++) {
 			int first = drawNode(-1, swappable);
-			int firstneigh = links[first][rng.random0n(degree[first])];
+			int firstneigh = links[first][rng.random0n(links[first].length)];
 			int second = drawNode(first, swappable);
-			int secondneigh = links[second][rng.random0n(degree[second])];
+			int secondneigh = links[second][rng.random0n(links[second].length)];
 			if (!swapLinks(first, firstneigh, second, secondneigh))
 				continue;
 			if (!isReachable(first, firstneigh) || !isReachable(second, secondneigh)) {
@@ -1263,18 +1215,6 @@ public abstract class AbstractGeometry {
 			warn("rewiring with fixed degrees stopped at fraction "
 					+ Formatter.format((double) rewired / nLinks, 3) + " instead of "
 					+ Formatter.format(prob, 3) + ".");
-	}
-
-	/**
-	 * Copy the outgoing links of all nodes, trimmed to their out-degrees.
-	 *
-	 * @return the outgoing links of all nodes
-	 */
-	private int[][] copyLinks() {
-		int[][] links = new int[size][];
-		for (int a = 0; a < size; a++)
-			links[a] = Arrays.copyOf(out[a], kout[a]);
-		return links;
 	}
 
 	/**
@@ -1307,11 +1247,10 @@ public abstract class AbstractGeometry {
 		double nLinks = 0.0;
 		double present = 0.0;
 		for (int a = 0; a < size; a++) {
-			int ka = kout[a];
+			int ka = out[a].length;
 			nLinks += ka;
-			int[] neighs = out[a];
-			for (int i = 0; i < ka; i++)
-				present += (double) ka * kin[neighs[i]];
+			for (int n : out[a])
+				present += (double) ka * in[n].length;
 		}
 		if (nLinks <= 0.0)
 			return 0.0;
@@ -1337,15 +1276,15 @@ public abstract class AbstractGeometry {
 	private boolean swapLinks(int a, int an, int b, int bn) {
 		if (a == bn || b == an || an == bn || isNeighborOf(a, bn) || isNeighborOf(b, an))
 			return false;
-		relink(out, kout, a, an, bn);
-		relink(out, kout, b, bn, an);
-		relink(in, kin, an, a, b);
-		relink(in, kin, bn, b, a);
+		relink(out, a, an, bn);
+		relink(out, b, bn, an);
+		relink(in, an, a, b);
+		relink(in, bn, b, a);
 		if (isUndirected) {
-			relink(in, kin, a, an, bn);
-			relink(in, kin, b, bn, an);
-			relink(out, kout, an, a, b);
-			relink(out, kout, bn, b, a);
+			relink(in, a, an, bn);
+			relink(in, b, bn, an);
+			relink(out, an, a, b);
+			relink(out, bn, b, a);
 		}
 		return true;
 	}
@@ -1354,14 +1293,13 @@ public abstract class AbstractGeometry {
 	 * Utility method to replace neighbour {@code prev} of {@code node} by
 	 * {@code next} in {@code links}. Assumes that {@code prev} is present.
 	 *
-	 * @param links  the (incoming or outgoing) links of all nodes
-	 * @param degree the number of links of all nodes
-	 * @param node   the node whose neighbourhood changes
-	 * @param prev   the neighbour to replace
-	 * @param next   the new neighbour
+	 * @param links the (incoming or outgoing) links of all nodes
+	 * @param node  the node whose neighbourhood changes
+	 * @param prev  the neighbour to replace
+	 * @param next  the new neighbour
 	 */
-	private static void relink(int[][] links, int[] degree, int node, int prev, int next) {
-		links[node][indexOf(links[node], degree[node], prev)] = next;
+	private static void relink(int[][] links, int node, int prev, int next) {
+		links[node][indexOf(links[node], links[node].length, prev)] = next;
 	}
 
 	/**
@@ -1442,12 +1380,14 @@ public abstract class AbstractGeometry {
 	}
 
 	/**
-	 * Add a directed link from {@code from} to {@code to}, allocating storage as
-	 * needed.
+	 * Add a directed link from {@code from} to {@code to}.
 	 *
 	 * <h3>Requirements/notes:</h3>
 	 * <ol>
-	 * <li>Allocates additional memory for adjacency lists as needed.</li>
+	 * <li>The neighbourhoods of {@code from} and {@code to} are copied into arrays
+	 * that are longer by one, which takes time proportional to their degrees.
+	 * Geometries with hubs should assign the neighbourhoods of hubs directly, see
+	 * e.g. {@link StarGeometry#init()}.</li>
 	 * <li>Outgoing links are appended. Incoming links are appended for undirected
 	 * graphs but inserted in ascending order for directed graphs, which keeps
 	 * them in canonical order (see {@link #reconstructInlinks()}).</li>
@@ -1459,36 +1399,46 @@ public abstract class AbstractGeometry {
 	 * @param to   the destination node index
 	 */
 	public void addLinkAt(int from, int to) {
-		reserve(out, from, kout[from])[kout[from]++] = to;
-		int[] mem = reserve(in, to, kin[to]);
-		int ki = kin[to];
-		int pos = ki;
+		out[from] = append(out[from], to);
+		int[] mem = in[to];
+		int pos = mem.length;
 		if (!isUndirected) {
 			// insertion point; duplicate links (e.g. in dynamical networks) are
 			// inserted next to the existing one
-			pos = Arrays.binarySearch(mem, 0, ki, from);
+			pos = Arrays.binarySearch(mem, from);
 			if (pos < 0)
 				pos = -pos - 1;
-			System.arraycopy(mem, pos, mem, pos + 1, ki - pos);
 		}
-		mem[pos] = from;
-		kin[to]++;
+		in[to] = insert(mem, pos, from);
 		features = null;
 	}
 
 	/**
-	 * Utility method to ensure that the links of {@code node} can hold at least
-	 * {@code k+1} entries. If necessary, the backing array is enlarged.
+	 * Utility method to append {@code entry} to {@code links}.
 	 *
-	 * @param links the array of links
-	 * @param node  the index of the node
-	 * @param k     the number of links of {@code node}
-	 * @return the (possibly enlarged) links of {@code node}
+	 * @param links the links of a node
+	 * @param entry the new neighbour
+	 * @return the links with {@code entry} appended, one longer than {@code links}
 	 */
-	private static int[] reserve(int[][] links, int node, int k) {
-		if (links[node].length <= k)
-			links[node] = Arrays.copyOf(links[node], links[node].length + 10);
-		return links[node];
+	protected static int[] append(int[] links, int entry) {
+		return insert(links, links.length, entry);
+	}
+
+	/**
+	 * Utility method to insert {@code entry} into {@code links} at position
+	 * {@code pos}.
+	 *
+	 * @param links the links of a node
+	 * @param pos   the position of the new entry
+	 * @param entry the new neighbour
+	 * @return the links with {@code entry} inserted, one longer than {@code links}
+	 */
+	private static int[] insert(int[] links, int pos, int entry) {
+		int[] dest = new int[links.length + 1];
+		System.arraycopy(links, 0, dest, 0, pos);
+		dest[pos] = entry;
+		System.arraycopy(links, pos, dest, pos + 1, links.length - pos);
+		return dest;
 	}
 
 	/**
@@ -1512,55 +1462,53 @@ public abstract class AbstractGeometry {
 	 * @param to   the index of the second node
 	 */
 	public void removeLinkAt(int from, int to) {
-		removeEntry(in, kin, to, from);
-		removeEntry(out, kout, from, to);
+		removeEntry(in, to, from);
+		removeEntry(out, from, to);
 	}
 
 	/**
-	 * Remove all outgoing links from node {@code idx}. Memory is retained for
-	 * potential reuse.
+	 * Remove all outgoing links from node {@code idx}.
 	 * 
 	 * @param idx the index of the node whose outgoing links should be removed
 	 */
 	public void clearLinksFrom(int idx) {
-		int len = kout[idx];
-		int[] neigh = out[idx];
-		for (int i = 0; i < len; i++)
-			removeEntry(in, kin, neigh[i], idx);
-		kout[idx] = 0;
+		for (int n : out[idx])
+			removeEntry(in, n, idx);
+		out[idx] = EMPTY_LINKS;
 		features = null;
 	}
 
 	/**
-	 * Remove all incoming links to node {@code idx}. Memory is retained for
-	 * potential reuse.
+	 * Remove all incoming links to node {@code idx}.
 	 * 
 	 * @param idx the index of the node whose incoming links should be removed
 	 */
 	public void clearLinksTo(int idx) {
-		int len = kin[idx];
-		int[] neigh = in[idx];
-		for (int i = 0; i < len; i++)
-			removeEntry(out, kout, neigh[i], idx);
-		kin[idx] = 0;
+		for (int n : in[idx])
+			removeEntry(out, n, idx);
+		in[idx] = EMPTY_LINKS;
 		features = null;
 	}
 
 	/**
 	 * Utility method to remove the first occurrence of {@code entry} from the
-	 * links of {@code node}. Does not shrink the backing arrays.
+	 * links of {@code node}. The remaining links are copied into an array that is
+	 * shorter by one.
 	 *
-	 * @param links  the array of (incoming or outgoing) links
-	 * @param degree the array of (in- or out-) degrees
-	 * @param node   the index of the node
-	 * @param entry  the neighbour to remove
+	 * @param links the (incoming or outgoing) links of all nodes
+	 * @param node  the index of the node
+	 * @param entry the neighbour to remove
 	 */
-	private void removeEntry(int[][] links, int[] degree, int node, int entry) {
+	private void removeEntry(int[][] links, int node, int entry) {
 		int[] mem = links[node];
-		int i = indexOf(mem, degree[node], entry);
+		int i = indexOf(mem, mem.length, entry);
 		if (i < 0)
 			return;
-		System.arraycopy(mem, i + 1, mem, i, --degree[node] - i);
+		int k = mem.length - 1;
+		int[] dest = k == 0 ? EMPTY_LINKS : new int[k];
+		System.arraycopy(mem, 0, dest, 0, i);
+		System.arraycopy(mem, i + 1, dest, i, k - i);
+		links[node] = dest;
 		features = null;
 	}
 
@@ -1613,7 +1561,7 @@ public abstract class AbstractGeometry {
 	 *         links
 	 */
 	public boolean isNeighborOf(int focal, int check) {
-		return out != null && indexOf(out[focal], kout[focal], check) >= 0;
+		return out != null && indexOf(out[focal], out[focal].length, check) >= 0;
 	}
 
 	/**
@@ -1630,9 +1578,8 @@ public abstract class AbstractGeometry {
 	 * @return the index of the neighbour
 	 */
 	public int pickNeighbor(int focal, boolean downstream) {
-		if (downstream)
-			return out[focal][rng.random0n(kout[focal])];
-		return in[focal][rng.random0n(kin[focal])];
+		int[] links = downstream ? out[focal] : in[focal];
+		return links[rng.random0n(links.length)];
 	}
 
 	/**
@@ -1693,20 +1640,20 @@ public abstract class AbstractGeometry {
 	// issues
 	@SuppressWarnings("java:S2178")
 	public boolean checkConsistency() {
-		boolean ok = checkNodes("multiple in-connections", i -> isSimple(i, in[i], kin[i], "in"))
-				& checkNodes("multiple out-connections", i -> isSimple(i, out[i], kout[i], "out"))
-				& checkNodes("consistency of in-, out-connections", i -> isMutual(i, out, kout, in, kin, "out"));
+		boolean ok = checkNodes("multiple in-connections", i -> isSimple(i, in[i], "in"))
+				& checkNodes("multiple out-connections", i -> isSimple(i, out[i], "out"))
+				& checkNodes("consistency of in-, out-connections", i -> isMutual(i, out, in, "out"));
 		if (!isInterspecies)
 			ok &= checkNodes("self-connections",
-					i -> hasNoLoop(i, out[i], kout[i], "out") & hasNoLoop(i, in[i], kin[i], "in"));
+					i -> hasNoLoop(i, out[i], "out") & hasNoLoop(i, in[i], "in"));
 		if (isRegular) {
 			GeometryFeatures f = getFeatures();
 			ok &= checkNodes("regularity",
-					i -> hasDegree(i, kout[i], f.minOut, "out") & hasDegree(i, kin[i], f.minIn, "in"));
+					i -> hasDegree(i, out[i].length, f.minOut, "out") & hasDegree(i, in[i].length, f.minIn, "in"));
 		}
 		if (isUndirected)
 			ok &= checkNodes("undirected structure",
-					i -> isMutual(i, out, kout, out, kout, "out") & isMutual(i, in, kin, in, kin, "in"));
+					i -> isMutual(i, out, out, "out") & isMutual(i, in, in, "in"));
 		return ok;
 	}
 
@@ -1736,11 +1683,11 @@ public abstract class AbstractGeometry {
 	 *
 	 * @param node  the index of the node
 	 * @param links the links of {@code node}
-	 * @param k     the number of links
 	 * @param dir   the direction of the links for reporting
 	 * @return {@code true} if no double links found
 	 */
-	private boolean isSimple(int node, int[] links, int k, String dir) {
+	private boolean isSimple(int node, int[] links, String dir) {
+		int k = links.length;
 		boolean ok = true;
 		for (int j = 0; j < k; j++)
 			for (int n = j + 1; n < k; n++)
@@ -1756,12 +1703,11 @@ public abstract class AbstractGeometry {
 	 *
 	 * @param node  the index of the node
 	 * @param links the links of {@code node}
-	 * @param k     the number of links
 	 * @param dir   the direction of the links for reporting
 	 * @return {@code true} if no self-connections found
 	 */
-	private boolean hasNoLoop(int node, int[] links, int k, String dir) {
-		if (indexOf(links, k, node) < 0)
+	private boolean hasNoLoop(int node, int[] links, String dir) {
+		if (indexOf(links, links.length, node) < 0)
 			return true;
 		logNodeIssue(node, "has loop in '" + dir + "'-connections");
 		return false;
@@ -1787,19 +1733,16 @@ public abstract class AbstractGeometry {
 	 * Check that every link of node {@code node} in {@code links} has a matching
 	 * link back to {@code node} in {@code back}.
 	 *
-	 * @param node    the index of the node
-	 * @param links   the links of all nodes
-	 * @param degree  the number of links of all nodes
-	 * @param back    the links of all nodes that must contain the reverse links
-	 * @param bdegree the number of links in {@code back}
-	 * @param dir     the direction of the links for reporting
+	 * @param node  the index of the node
+	 * @param links the links of all nodes
+	 * @param back  the links of all nodes that must contain the reverse links
+	 * @param dir   the direction of the links for reporting
 	 * @return {@code true} if all reverse links found
 	 */
-	private boolean isMutual(int node, int[][] links, int[] degree, int[][] back, int[] bdegree, String dir) {
+	private boolean isMutual(int node, int[][] links, int[][] back, String dir) {
 		boolean ok = true;
-		for (int j = 0; j < degree[node]; j++) {
-			int target = links[node][j];
-			if (indexOf(back[target], bdegree[target], node) < 0) {
+		for (int target : links[node]) {
+			if (indexOf(back[target], back[target].length, node) < 0) {
 				ok = false;
 				logNodeIssue(node, "has '" + dir + "'-link to node " + target + ", but not vice versa");
 			}
@@ -1835,24 +1778,9 @@ public abstract class AbstractGeometry {
 	@SuppressWarnings("all")
 	public final AbstractGeometry clone() {
 		AbstractGeometry clone = cloneConfig();
-		clone.kin = kin == null ? null : kin.clone();
-		clone.kout = kout == null ? null : kout.clone();
-		clone.in = in == null ? null : deepCopy(in);
-		clone.out = out == null ? null : deepCopy(out);
+		clone.in = in == null ? null : ArrayMath.clone(in);
+		clone.out = out == null ? null : ArrayMath.clone(out);
 		return clone;
-	}
-
-	/**
-	 * Utility method to create a deep copy of the links {@code links}.
-	 *
-	 * @param links the links to copy
-	 * @return the copy of the links
-	 */
-	private static int[][] deepCopy(int[][] links) {
-		int[][] copy = new int[links.length][];
-		for (int i = 0; i < links.length; i++)
-			copy[i] = links[i].clone();
-		return copy;
 	}
 
 	/**
@@ -1862,8 +1790,7 @@ public abstract class AbstractGeometry {
 	 * {@link #updateSize(int)}, which only needs {@link #similar(AbstractGeometry)}
 	 * and hence no adjacency structure.
 	 *
-	 * @return clone of geometry configuration, without {@code kin}/{@code
-	 *         kout}/{@code in}/{@code out}
+	 * @return clone of geometry configuration, without {@code in}/{@code out}
 	 */
 	protected AbstractGeometry cloneConfig() {
 		AbstractGeometry clone = AbstractGeometry.create(engine, type);
@@ -2007,8 +1934,6 @@ public abstract class AbstractGeometry {
 				isInterspecies, isSingle, connectivity, pRewire, isRewireFixed, pAddwire);
 		result = 31 * result + hashParameters();
 		result = 31 * result + Objects.hash(engine, name, isValid, features);
-		result = 31 * result + Arrays.hashCode(kin);
-		result = 31 * result + Arrays.hashCode(kout);
 		result = 31 * result + Arrays.deepHashCode(in);
 		result = 31 * result + Arrays.deepHashCode(out);
 		return result;
@@ -2032,7 +1957,6 @@ public abstract class AbstractGeometry {
 			return false;
 		return isValid == other.isValid && Objects.equals(features, other.features)
 				&& Objects.equals(engine, other.engine) && Objects.equals(name, other.name)
-				&& Arrays.equals(kin, other.kin) && Arrays.equals(kout, other.kout)
 				&& Arrays.deepEquals(in, other.in) && Arrays.deepEquals(out, other.out);
 	}
 
@@ -2098,9 +2022,9 @@ public abstract class AbstractGeometry {
 			// encode geometry
 			plist.append("<key>Graph</key>\n<dict>\n");
 			for (int n = 0; n < size; n++)
-				plist.append(Plist.encodeKey(Integer.toString(n), out[n], kout[n]));
+				plist.append(Plist.encodeKey(Integer.toString(n), out[n]));
 			plist.append("</dict>\n");
-			// note: in[] and kin[] are in canonical order and reconstructed on restore
+			// note: in[] is in canonical order and reconstructed on restore
 		}
 		return plist.toString();
 	}
@@ -2126,7 +2050,7 @@ public abstract class AbstractGeometry {
 			engine.logWarning(getLabel() + "structure missing in state - keeping current one.");
 			return;
 		}
-		decodeLinks(graph, out, kout);
+		decodeLinks(graph, out);
 		reconstructInlinks();
 		features = null;
 	}
@@ -2134,17 +2058,15 @@ public abstract class AbstractGeometry {
 	/**
 	 * Decode the links of all nodes.
 	 *
-	 * @param plist  the plist with the array of neighbours for each node
-	 * @param links  the array for storing the neighbours of each node
-	 * @param counts the array for storing the number of neighbours of each node
+	 * @param plist the plist with the array of neighbours for each node
+	 * @param links the array for storing the neighbours of each node
 	 */
-	private static void decodeLinks(Plist plist, int[][] links, int[] counts) {
+	private static void decodeLinks(Plist plist, int[][] links) {
 		for (Map.Entry<String, Object> entry : plist.entrySet()) {
 			int idx = Integer.parseInt(entry.getKey());
 			@SuppressWarnings("unchecked")
 			List<Integer> neighs = (List<Integer>) entry.getValue();
 			links[idx] = Plist.list2int(neighs);
-			counts[idx] = links[idx].length;
 		}
 	}
 
@@ -2168,25 +2090,21 @@ public abstract class AbstractGeometry {
 	 */
 	private void reconstructInlinks() {
 		if (isUndirected) {
-			for (int n = 0; n < size; n++) {
-				in[n] = Arrays.copyOf(out[n], kout[n]);
-				kin[n] = kout[n];
-			}
+			for (int n = 0; n < size; n++)
+				in[n] = ArrayMath.clone(out[n]);
 			return;
 		}
 		// every inlink is an outlink elsewhere
-		Arrays.fill(kin, 0);
+		int[] k = new int[size];
+		for (int[] neighs : out)
+			for (int to : neighs)
+				k[to]++;
 		for (int n = 0; n < size; n++)
-			for (int i = 0; i < kout[n]; i++)
-				kin[out[n][i]]++;
-		for (int n = 0; n < size; n++)
-			in[n] = kin[n] == 0 ? EMPTY_LINKS : new int[kin[n]];
-		Arrays.fill(kin, 0);
+			in[n] = k[n] == 0 ? EMPTY_LINKS : new int[k[n]];
+		Arrays.fill(k, 0);
 		// inlinks are sorted because nodes are processed in ascending order
 		for (int n = 0; n < size; n++)
-			for (int i = 0; i < kout[n]; i++) {
-				int to = out[n][i];
-				in[to][kin[to]++] = n;
-			}
+			for (int to : out[n])
+				in[to][k[to]++] = n;
 	}
 }

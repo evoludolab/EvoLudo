@@ -30,6 +30,7 @@
 
 package org.evoludo.simulator.geometries;
 
+import org.evoludo.math.ArrayMath;
 import org.evoludo.simulator.EvoLudo;
 
 /**
@@ -65,12 +66,18 @@ public class WheelGeometry extends AbstractGeometry {
 		isUndirected = true;
 		isRegular = false;
 		clear();
+		// assign links of hub directly because adding them one by one takes time
+		// proportional to size^2
+		int[] rim = new int[size1];
 		for (int i = 0; i < size1; i++) {
+			rim[i] = i + 1;
 			addLinkAt(i + 1, (i - 1 + size1) % size1 + 1);
 			addLinkAt(i + 1, (i + 1 + size1) % size1 + 1);
-			addLinkAt(0, i + 1);
-			addLinkAt(i + 1, 0);
+			in[i + 1] = append(in[i + 1], 0);
+			out[i + 1] = append(out[i + 1], 0);
 		}
+		out[0] = rim;
+		in[0] = ArrayMath.clone(rim);
 		isValid = true;
 	}
 }

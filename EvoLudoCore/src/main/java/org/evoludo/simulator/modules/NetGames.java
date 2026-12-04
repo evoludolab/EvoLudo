@@ -539,7 +539,7 @@ public class NetGames extends Discrete implements Payoffs,
 		 * @see #addCandidate(int, int)
 		 */
 		protected void updatePlayerIndividual(int focal) {
-			int k = interaction.kout[focal];
+			int k = interaction.out[focal].length;
 			// remove links from more successful _and_ less cooperative individuals
 			if (k > 0) {
 				int mdl = interaction.out[focal][random0n(k)];
@@ -612,10 +612,10 @@ public class NetGames extends Discrete implements Payoffs,
 		 * @return the normalized difference in fitness
 		 */
 		protected double getFitnessDiff(int focal, int mdl) {
-			int kinf = interaction.kin[focal];
-			int kinm = interaction.kin[mdl];
-			int koutf = interaction.kout[focal];
-			int koutm = interaction.kout[mdl];
+			int kinf = interaction.in[focal].length;
+			int kinm = interaction.in[mdl].length;
+			int koutf = interaction.out[focal].length;
+			int koutm = interaction.out[mdl].length;
 			int totout = koutf + koutm;
 			if (totout + kinf + kinm == 0)
 				return 0.0;
@@ -634,8 +634,8 @@ public class NetGames extends Discrete implements Payoffs,
 		 * @return the normalized difference in cooperativity
 		 */
 		protected double getCooperativityDiff(int focal, int mdl) {
-			int fout = interaction.kout[focal];
-			int mout = interaction.kout[mdl];
+			int fout = interaction.out[focal].length;
+			int mout = interaction.out[mdl].length;
 			int tot = fout + mout;
 			if (tot == 0)
 				return 0.0;
@@ -661,8 +661,8 @@ public class NetGames extends Discrete implements Payoffs,
 		public void updateFitnessMean() {
 			double sum = 0.0;
 			for (int n = 0; n < nPopulation; n++) {
-				double c = interaction.kout[n] * ratio;
-				double b = interaction.kin[n];
+				double c = interaction.out[n].length * ratio;
+				double b = interaction.in[n].length;
 				if (b + c < Model.EPS) {
 					// loner node
 					scores[n] = 0.0;
@@ -702,7 +702,7 @@ public class NetGames extends Discrete implements Payoffs,
 			T leafcolor = getLeafColor(colors[0], cMap);
 			cMap.setRange(performance[1], performance[2]);
 			for (int n = 0; n < nPopulation; n++) {
-				if (interaction.kout[n] > 0 || interaction.kin[n] > 0) {
+				if (interaction.out[n].length > 0 || interaction.in[n].length > 0) {
 					colors[n] = cMap.translate(scores[n]);
 					continue;
 				}
@@ -747,9 +747,9 @@ public class NetGames extends Discrete implements Payoffs,
 			int max = nBins - 1;
 			for (int n = 0; n < nPopulation; n++) {
 				double score;
-				int p = interaction.kout[n];
+				int p = interaction.out[n].length;
 				double b = p * ratio;
-				int q = interaction.kin[n];
+				int q = interaction.in[n].length;
 				if (b + q < Model.EPS)
 					score = 0.0;
 				else
@@ -937,13 +937,13 @@ public class NetGames extends Discrete implements Payoffs,
 
 		@Override
 		public String getTraitNameAt(int index) {
-			return interaction.kin[index] + "-" + interaction.kout[index];
+			return interaction.in[index].length + "-" + interaction.out[index].length;
 		}
 
 		@Override
 		public double getFitnessAt(int idx) {
-			double c = interaction.kout[idx] * ratio;
-			double b = interaction.kin[idx];
+			double c = interaction.out[idx].length * ratio;
+			double b = interaction.in[idx].length;
 			return b - c;
 		}
 
@@ -977,8 +977,8 @@ public class NetGames extends Discrete implements Payoffs,
 			// cooperativity in [-1, 1]; could adjust range for higher resolution
 			// cmt.setRange(-1.0, 1.0);
 			for (int n = 0; n < nPopulation; n++) {
-				int kout = interaction.kout[n];
-				int kin = interaction.kin[n];
+				int kout = interaction.out[n].length;
+				int kin = interaction.in[n].length;
 				if (kin + kout == 0) {
 					// paint nodes black that are not part of a network
 					colors[n] = leafcolor;

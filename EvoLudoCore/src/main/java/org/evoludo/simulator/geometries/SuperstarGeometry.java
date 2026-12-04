@@ -103,9 +103,22 @@ public class SuperstarGeometry extends AbstractGeometry {
 		clear();
 
 		int pnodes = petals * (amplification - 2);
-		for (int i = pnodes + 1; i < size; i++) {
-			addLinkAt(0, i);
-			addLinkAt(i, (i - pnodes - 1) % petals + 1);
+		// assign links of hub to reservoir nodes and of reservoir nodes to the first
+		// nodes of petals directly because adding them one by one takes time
+		// proportional to the square of the reservoir size
+		int nReservoir = size - pnodes - 1;
+		out[0] = new int[nReservoir];
+		for (int p = 1; p <= petals; p++) {
+			// reservoir nodes linking to first node of petal p, in ascending order
+			int[] leaves = new int[(nReservoir - p + petals) / petals];
+			for (int j = 0; j < leaves.length; j++) {
+				int i = pnodes + p + j * petals;
+				leaves[j] = i;
+				out[0][i - pnodes - 1] = i;
+				in[i] = new int[] { 0 };
+				out[i] = new int[] { p };
+			}
+			in[p] = leaves;
 		}
 		for (int i = 1; i <= (pnodes - petals); i++)
 			addLinkAt(i, i + petals);

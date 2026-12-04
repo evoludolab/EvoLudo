@@ -2373,6 +2373,23 @@ public class ArrayMath {
 	}
 
 	/**
+	 * GWT has an aversion to clone()ing - provide alternatives. Rows may differ
+	 * in length.
+	 * 
+	 * @param orig the two dimensional int array to clone.
+	 * @return the clone of <code>orig</code>.
+	 */
+	public static int[][] clone(int[][] orig) {
+		if (orig == null)
+			return new int[0][0];
+		int len = orig.length;
+		int[][] clone = new int[len][];
+		for (int i = 0; i < len; i++)
+			clone[i] = clone(orig[i]);
+		return clone;
+	}
+
+	/**
 	 * GWT has an aversion to clone()ing - provide alternatives.
 	 * 
 	 * @param orig the two dimensional array (matrix) to clone.

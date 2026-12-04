@@ -297,7 +297,7 @@ public class IBSGroup {
 
 			case SAMPLING_ALL:
 				group = downstream ? geometry.out[focal] : geometry.in[focal];
-				nSampled = downstream ? geometry.kout[focal] : geometry.kin[focal];
+				nSampled = downstream ? geometry.out[focal].length : geometry.in[focal].length;
 				return group;
 
 			default:
@@ -357,7 +357,7 @@ public class IBSGroup {
 	 */
 	private int[] pickRandomStructured(boolean downstream) {
 		int[] src = (downstream ? geometry.out[focal] : geometry.in[focal]);
-		int len = (downstream ? geometry.kout[focal] : geometry.kin[focal]);
+		int len = src.length;
 		if (nMembers > 1) {
 			// independent groups; a single group if all neighbours are needed to fill it
 			if (len <= nMembers) {

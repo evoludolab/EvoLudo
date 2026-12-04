@@ -74,8 +74,7 @@ public class LinearGeometry extends AbstractLattice {
 			setLinearAsymmetry(0);
 		}
 		// interspecies geometries add a self-loop on top of the spatial neighbours
-		// (see #init()); connectivity must reflect the total node degree for the
-		// shared buffer-sizing logic in AbstractGeometry#alloc()
+		// (see #init()); connectivity must reflect the total node degree
 		connectivity = (isInterspecies() && k > 1.0 + RNGDistribution.EPS) ? k + 1 : k;
 		return true;
 	}

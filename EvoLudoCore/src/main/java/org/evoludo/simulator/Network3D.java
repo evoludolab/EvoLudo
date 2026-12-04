@@ -286,7 +286,7 @@ public abstract class Network3D extends Network<Node3D> {
 		attraction.set(0.0, 0.0, 0.0);
 		double npot = 0.0;
 		Node3D node = nodes[nodeidx];
-		int nOut = geometry.kout[nodeidx];
+		int nOut = geometry.out[nodeidx].length;
 		int[] neighs = geometry.out[nodeidx];
 		for (int i = 0; i < nOut; i++) {
 			Node3D nodei = nodes[neighs[i]];
@@ -304,7 +304,7 @@ public abstract class Network3D extends Network<Node3D> {
 			return npot;
 		}
 		// note: in directed networks, undirected links are counted twice
-		int nIn = geometry.kin[nodeidx];
+		int nIn = geometry.in[nodeidx].length;
 		neighs = geometry.in[nodeidx];
 		for (int i = 0; i < nIn; i++) {
 			Node3D nodei = nodes[neighs[i]];
@@ -392,8 +392,8 @@ public abstract class Network3D extends Network<Node3D> {
 			for (int k = 0; k < nNodes; k++) {
 				Node3D node = nodes[k];
 				node.shift(com);
-				int kin = geometry.kin[k];
-				int kout = geometry.kout[k];
+				int kin = geometry.in[k].length;
+				int kout = geometry.out[k].length;
 				node.setR(unitradius * (0.5 + 2.5 * (kout + kin - minTot) * invRange));
 			}
 		} else {

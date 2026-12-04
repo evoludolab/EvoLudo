@@ -112,11 +112,11 @@ public class GeometryFeatures {
 		double sumtot = 0.0;
 		int size = geometry.size;
 		for (int n = 0; n < size; n++) {
-			int lout = geometry.kout[n];
+			int lout = geometry.out[n].length;
 			maxout = Math.max(maxout, lout);
 			minout = Math.min(minout, lout);
 			sumout += lout;
-			int lin = geometry.kin[n];
+			int lin = geometry.in[n].length;
 			maxin = Math.max(maxin, lin);
 			minin = Math.min(minin, lin);
 			sumin += lin;

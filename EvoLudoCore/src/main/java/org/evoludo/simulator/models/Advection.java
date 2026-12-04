@@ -146,10 +146,10 @@ public class Advection extends PDE {
 		double[][] sort = new double[features.maxIn][];
 		for (int n = start; n < end; n++) {
 			int[] neighs = in[n];
-			int nIn = space.kin[n];
+			int nIn = space.in[n].length;
 			double[] sn = next[n]; // current state of focal site sn
 			double[] s = density[n]; // next state
-			ArrayMath.multiply(sn, -space.kout[n], s);
+			ArrayMath.multiply(sn, -space.out[n].length, s);
 			Arrays.fill(adv, 0.0);
 			// collect neighbours
 			for (int i = 0; i < nIn; i++) {
@@ -195,10 +195,10 @@ public class Advection extends PDE {
 		int[][] in = space.in;
 		for (int n = start; n < end; n++) {
 			int[] neighs = in[n];
-			int nIn = space.kin[n];
+			int nIn = space.in[n].length;
 			double[] sn = next[n]; // current state of focal site sn
 			double[] s = density[n]; // next state
-			ArrayMath.multiply(sn, -space.kout[n], s);
+			ArrayMath.multiply(sn, -space.out[n].length, s);
 			Arrays.fill(adv, 0.0);
 			for (int i = 0; i < nIn; i++) {
 				double[] si = next[neighs[i]]; // neighbour state

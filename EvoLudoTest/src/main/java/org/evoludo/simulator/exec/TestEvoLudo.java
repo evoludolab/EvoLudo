@@ -255,7 +255,7 @@ public class TestEvoLudo implements RunListener {
 
 	/**
 	 * The number of stale or missing references successfully regenerated and
-	 * re-verified during {@link #generate()} - whether stale because their
+	 * re-verified during {@link #init()} - whether stale because their
 	 * content had changed or merely because the SHA embedded in their filename
 	 * had. Purely informational: unlike {@link #nSHAMismatches}, it is not a
 	 * subset of {@link #nTestFailures}, since regeneration replaces the

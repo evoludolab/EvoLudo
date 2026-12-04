@@ -268,22 +268,22 @@ public class MVDegree extends MVAbstract implements HistoGraphListener {
 	}
 
 	/**
-	 * Calculate the total degrees, i.e. the sum of the in- and out-degrees, of all
-	 * nodes in {@code geometry}.
+	 * Calculate the degrees of all nodes in {@code geometry}, i.e. their in-,
+	 * out-, or total degrees, which are the sum of the in- and out-degrees.
 	 *
 	 * @param geometry the graph
-	 * @return the total degrees of all nodes (or {@code null} if unavailable)
+	 * @param in       {@code true} to count the incoming links
+	 * @param out      {@code true} to count the outgoing links
+	 * @return the degrees of all nodes (or {@code null} if unavailable)
 	 */
-	private static int[] totalDegrees(AbstractGeometry geometry) {
-		int[] kin = geometry.kin;
-		int[] kout = geometry.kout;
-		if (kin == null || kout == null)
+	private static int[] degrees(AbstractGeometry geometry, boolean in, boolean out) {
+		if (geometry.in == null || geometry.out == null)
 			return null;
-		int nNodes = kout.length; // has to be the same as kin.length
-		int[] ktot = new int[nNodes];
+		int nNodes = geometry.out.length; // has to be the same as in.length
+		int[] k = new int[nNodes];
 		for (int i = 0; i < nNodes; i++)
-			ktot[i] = kin[i] + kout[i];
-		return ktot;
+			k[i] = (in ? geometry.in[i].length : 0) + (out ? geometry.out[i].length : 0);
+		return k;
 	}
 
 	@Override
@@ -302,16 +302,16 @@ public class MVDegree extends MVAbstract implements HistoGraphListener {
 
 			switch (tag) {
 				case K_IN:
-					changed = process(data, geometry.kin, features.maxIn);
+					changed = process(data, degrees(geometry, true, false), features.maxIn);
 					break;
 
 				case K_TOT:
-					changed = process(data, totalDegrees(geometry), features.maxTot);
+					changed = process(data, degrees(geometry, true, true), features.maxTot);
 					break;
 
 				// case K_OUT:
 				default:
-					changed = process(data, geometry.kout, features.maxOut);
+					changed = process(data, degrees(geometry, false, true), features.maxOut);
 					break;
 
 			}

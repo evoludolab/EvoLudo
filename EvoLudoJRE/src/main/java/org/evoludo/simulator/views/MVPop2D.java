@@ -385,10 +385,10 @@ public class MVPop2D extends MVAbstract implements PopListener {
 				toolTip = "<html><i>Node:</i> " + node + names + density + fitness;
 				AbstractGeometry diffusion = ((PDE) model).getGeometry();
 				if (diffusion.isUndirected())
-					toolTip += "<br><i>Connections:</i> " + formatStructureAt(node, diffusion.out, diffusion.kout);
+					toolTip += "<br><i>Connections:</i> " + formatStructureAt(node, diffusion.out);
 				else
-					toolTip += "<br><i>Links to:</i>  " + formatStructureAt(node, diffusion.out, diffusion.kout) +
-							"<br><i>Link here:</i> " + formatStructureAt(node, diffusion.in, diffusion.kin);
+					toolTip += "<br><i>Links to:</i>  " + formatStructureAt(node, diffusion.out) +
+							"<br><i>Link here:</i> " + formatStructureAt(node, diffusion.in);
 				return toolTip;
 
 			case IBS:
@@ -410,20 +410,20 @@ public class MVPop2D extends MVAbstract implements PopListener {
 								: "<br><i>Interactions:</i> " + (count == Integer.MAX_VALUE ? "all" : "" + count));
 				AbstractGeometry intergeom = module.getIBSPopulation().getInteractionGeometry();
 				if (intergeom.isUndirected())
-					toolTip += "<br><i>Neighbors:</i> " + formatStructureAt(node, intergeom.out, intergeom.kout);
+					toolTip += "<br><i>Neighbors:</i> " + formatStructureAt(node, intergeom.out);
 				// useful for debugging geometry - AbstractGeometry.checkConnections should be
 				// able to catch such problems
-				// toolTip += "<br>in: "+formatStructureAt(node, data.in, data.kin);
+				// toolTip += "<br>in: "+formatStructureAt(node, data.in);
 				else
-					toolTip += "<br><i>Links to:</i>  " + formatStructureAt(node, intergeom.out, intergeom.kout) +
-							"<br><i>Link here:</i> " + formatStructureAt(node, intergeom.in, intergeom.kin);
+					toolTip += "<br><i>Links to:</i>  " + formatStructureAt(node, intergeom.out) +
+							"<br><i>Link here:</i> " + formatStructureAt(node, intergeom.in);
 				if (!intergeom.isSingle()) {
 					AbstractGeometry compgeom = module.getIBSPopulation().getCompetitionGeometry();
 					if (compgeom.isUndirected())
-						toolTip += "<br><i>Competitors:</i> " + formatStructureAt(node, compgeom.out, compgeom.kout);
+						toolTip += "<br><i>Competitors:</i> " + formatStructureAt(node, compgeom.out);
 					else
-						toolTip += "<br><i>Competes for:</i>  " + formatStructureAt(node, compgeom.out, compgeom.kout) +
-								"<br><i>Compete here:</i> " + formatStructureAt(node, compgeom.in, compgeom.kin);
+						toolTip += "<br><i>Competes for:</i>  " + formatStructureAt(node, compgeom.out) +
+								"<br><i>Compete here:</i> " + formatStructureAt(node, compgeom.in);
 				}
 				return toolTip;
 
@@ -432,11 +432,19 @@ public class MVPop2D extends MVAbstract implements PopListener {
 		}
 	}
 
-	private static String formatStructureAt(int node, int[][] structure, int[] degree) {
+	/**
+	 * Format the neighbourhood of {@code node} in {@code structure} for tooltips.
+	 *
+	 * @param node      the index of the node
+	 * @param structure the (incoming or outgoing) links of all nodes, or
+	 *                  {@code null} for well-mixed populations
+	 * @return the formatted neighbourhood
+	 */
+	private static String formatStructureAt(int node, int[][] structure) {
 		if (structure == null)
 			return "well-mixed";
-		int k = degree[node];
 		int[] links = structure[node];
+		int k = links.length;
 		String msg;
 		switch (k) {
 			case 0:
