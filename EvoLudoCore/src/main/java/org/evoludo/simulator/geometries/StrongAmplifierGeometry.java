@@ -30,7 +30,6 @@
 
 package org.evoludo.simulator.geometries;
 
-import org.evoludo.math.RNGDistribution;
 import org.evoludo.simulator.EvoLudo;
 
 /**
@@ -68,7 +67,6 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 		isUndirected = true;
 		isRegular = false;
 		clear();
-		RNGDistribution rng = engine.getRNG();
 		int unit13 = getUnit();
 		int unit23 = unit13 * unit13;
 		int unit = unit23 * unit13;
@@ -80,7 +78,7 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 		int v0 = wn;
 		int vn = v0 + nV;
 		int u0 = vn;
-		initRRGCore(rng, w0, wn, unit23);
+		initRRGCore(w0, wn, unit23);
 		int idxU = u0;
 		for (int v = v0; v < vn; v++) {
 			for (int n = 0; n < unit13; n++)
@@ -162,12 +160,11 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 	/**
 	 * Initialise the random-regular core subgraph.
 	 *
-	 * @param rng    random number generator
 	 * @param start  first node index of the core
 	 * @param end    (exclusive) end index of the core
 	 * @param degree desired degree per node
 	 */
-	private void initRRGCore(RNGDistribution rng, int start, int end, int degree) {
+	private void initRRGCore(int start, int end, int degree) {
 		int nTodo = end - start;
 		int nLinks = nTodo * degree;
 		int[] todo = new int[nTodo];
@@ -238,7 +235,7 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 			if (isNeighborOf(nodea, nodeb)) {
 				if (nDone < 1)
 					continue;
-				if (!rewireNeighbourEdge(rng, nodea, nodeb, done, nDone))
+				if (!rewireNeighbourEdge(nodea, nodeb, done, nDone))
 					// cross fingers and try again
 					continue;
 			} else {
@@ -267,14 +264,13 @@ public class StrongAmplifierGeometry extends AbstractGeometry {
 	 * Attempt to rewire edges so that {@code nodeA} and {@code nodeB} can connect
 	 * without duplicating links.
 	 *
-	 * @param rng   random number generator
 	 * @param nodeA first node needing neighbours
 	 * @param nodeB second node needing neighbours
 	 * @param done  array of already satisfied nodes
 	 * @param nDone number of valid entries in {@code done}
 	 * @return {@code true} if rewiring succeeded
 	 */
-	private boolean rewireNeighbourEdge(RNGDistribution rng, int nodeA, int nodeB, int[] done, int nDone) {
+	private boolean rewireNeighbourEdge(int nodeA, int nodeB, int[] done, int nDone) {
 		int nodeC = done[rng.random0n(nDone)];
 		int nodeD = out[nodeC][rng.random0n(kout[nodeC])];
 		if (nodeD != nodeB && !isNeighborOf(nodeA, nodeC) && !isNeighborOf(nodeB, nodeD)) {

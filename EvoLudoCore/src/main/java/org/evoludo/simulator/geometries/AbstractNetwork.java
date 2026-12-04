@@ -32,13 +32,11 @@ package org.evoludo.simulator.geometries;
 
 import java.util.Arrays;
 
-import org.evoludo.math.RNGDistribution;
 import org.evoludo.simulator.EvoLudo;
 
 /**
  * Base class for geometries constructed from specific degree distributions.
  */
-@SuppressWarnings("java:S2160") // rng is a convenience field must not affect equality
 public abstract class AbstractNetwork extends AbstractGeometry {
 
 	/**
@@ -47,18 +45,12 @@ public abstract class AbstractNetwork extends AbstractGeometry {
 	static final int MAX_TRIALS = 10;
 
 	/**
-	 * The random number generator distribution used for network construction.
-	 */
-	RNGDistribution rng;
-
-	/**
 	 * Create a network-backed geometry for the provided engine.
 	 *
 	 * @param engine the EvoLudo pacemaker
 	 */
 	protected AbstractNetwork(EvoLudo engine) {
 		super(engine);
-		this.rng = engine.getRNG();
 	}
 
 	/**
@@ -274,8 +266,8 @@ public abstract class AbstractNetwork extends AbstractGeometry {
 	private boolean rewireNeighbourEdge(int nodeA, int nodeB, int[] done, int nDone) {
 		if (nDone <= 0)
 			return false;
-		int nodeC = done[engine.getRNG().random0n(nDone)];
-		int nodeD = out[nodeC][engine.getRNG().random0n(kout[nodeC])];
+		int nodeC = done[rng.random0n(nDone)];
+		int nodeD = out[nodeC][rng.random0n(kout[nodeC])];
 		if (nodeD != nodeB && !isNeighborOf(nodeA, nodeC) && !isNeighborOf(nodeB, nodeD)) {
 			removeEdgeAt(nodeC, nodeD);
 			addEdgeAt(nodeA, nodeC);

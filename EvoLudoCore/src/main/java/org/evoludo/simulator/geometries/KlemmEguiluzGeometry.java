@@ -129,7 +129,6 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 		isRegular = false;
 		clear();
 
-		RNGDistribution rng = engine.getRNG();
 		int nActive = Math.min((int) (connectivity / 2.0 + 0.5), size);
 		int[] active = new int[nActive];
 		for (int i = 0; i < nActive; i++)
@@ -156,7 +155,7 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 						addEdgeAt(n, active[i]);
 				}
 				for (int r = 0; r < nRandom; r++)
-					addEdgeAt(n, pickPreferential(rng, n));
+					addEdgeAt(n, pickPreferential(n));
 			}
 			double norm = 0.0;
 			for (int i = 0; i < nActive; i++)
@@ -182,11 +181,10 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 	 * proportional to its degree (preferential attachment), excluding the current
 	 * neighbours of node {@code n}.
 	 *
-	 * @param rng the random number generator
 	 * @param n   the index of the new node
 	 * @return the index of the picked node
 	 */
-	private int pickPreferential(RNGDistribution rng, int n) {
+	private int pickPreferential(int n) {
 		int links = 0;
 		for (int j = 0; j < n; j++)
 			links += kout[j];

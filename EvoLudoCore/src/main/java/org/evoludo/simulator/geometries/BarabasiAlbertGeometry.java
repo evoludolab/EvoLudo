@@ -30,7 +30,6 @@
 
 package org.evoludo.simulator.geometries;
 
-import org.evoludo.math.RNGDistribution;
 import org.evoludo.simulator.EvoLudo;
 import org.evoludo.util.Formatter;
 
@@ -90,7 +89,6 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 		isRegular = false;
 		clear();
 
-		RNGDistribution rng = engine.getRNG();
 		// Each new node contributes m links. To realize odd target connectivities,
 		// sample m between floor(k/2) and ceil(k/2).
 		double k2 = Math.max(1.0, connectivity * 0.5);

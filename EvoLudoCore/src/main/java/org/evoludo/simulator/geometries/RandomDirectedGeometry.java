@@ -72,7 +72,6 @@ public class RandomDirectedGeometry extends AbstractGeometry {
 		}
 		clear();
 
-		RNGDistribution rng = engine.getRNG();
 
 		int nLinks = (int) Math.floor(connectivity * size + 0.5);
 		int[] isolated = new int[size];
