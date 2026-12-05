@@ -38,7 +38,7 @@ import org.evoludo.simulator.EvoLudo;
  * @see <a href="https://en.wikipedia.org/wiki/Franklin_graph">Wikipedia:
  *      Franklin graph</a>
  */
-public class FranklinGeometry extends AbstractGeometry {
+public class FranklinGeometry extends AbstractNamedGraph {
 
 	/**
 	 * Create a Franklin geometry tied to the given engine.
@@ -46,8 +46,7 @@ public class FranklinGeometry extends AbstractGeometry {
 	 * @param engine EvoLudo pacemaker
 	 */
 	public FranklinGeometry(EvoLudo engine) {
-		super(engine);
-		setType(GeometryType.FRANKLIN);
+		super(engine, GeometryType.FRANKLIN, 12, 3);
 	}
 
 	/**
@@ -56,16 +55,9 @@ public class FranklinGeometry extends AbstractGeometry {
 	 *
 	 * @see <a href="https://en.wikipedia.org/wiki/Franklin_graph">Wikipedia:
 	 *      Franklin graph</a>
-	 * <p>
-	 * For inter-species interactions every node is also linked to itself, i.e. to
-	 * the individual at the same site in the other species, see
-	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
-	public void init() {
-		isRegular = true;
-		clear();
-
+	protected void addEdges() {
 		for (int i = 1; i < size; i++)
 			addEdgeAt(i, i - 1);
 		addEdgeAt(0, size - 1);
@@ -75,24 +67,5 @@ public class FranklinGeometry extends AbstractGeometry {
 		addEdgeAt(3, 8);
 		addEdgeAt(4, 11);
 		addEdgeAt(5, 10);
-		addSelfLinks();
-		isValid = true;
-	}
-
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * The graph has a fixed number of nodes.
-	 */
-	@Override
-	protected int feasibleSize(int request) {
-		return 12;
-	}
-
-	@Override
-	protected boolean checkSettings() {
-		// inter-species interactions include the individual at the same site
-		connectivity = isInterspecies() ? 4.0 : 3.0;
-		return false;
 	}
 }

@@ -38,7 +38,7 @@ import org.evoludo.simulator.EvoLudo;
  * @see <a href="https://en.wikipedia.org/wiki/Desargues_graph">Wikipedia:
  *      Desargues graph</a>
  */
-public class DesarguesGeometry extends AbstractGeometry {
+public class DesarguesGeometry extends AbstractNamedGraph {
 
 	/**
 	 * Create a Desargues geometry tied to the given engine.
@@ -46,8 +46,7 @@ public class DesarguesGeometry extends AbstractGeometry {
 	 * @param engine EvoLudo pacemaker
 	 */
 	public DesarguesGeometry(EvoLudo engine) {
-		super(engine);
-		setType(GeometryType.DESARGUES);
+		super(engine, GeometryType.DESARGUES, 20, 3);
 	}
 
 	/**
@@ -56,15 +55,9 @@ public class DesarguesGeometry extends AbstractGeometry {
 	 *
 	 * @see <a href="https://en.wikipedia.org/wiki/Desargues_graph">Wikipedia:
 	 *      Desargues graph</a>
-	 * <p>
-	 * For inter-species interactions every node is also linked to itself, i.e. to
-	 * the individual at the same site in the other species, see
-	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
-	public void init() {
-		isRegular = true;
-		clear();
+	protected void addEdges() {
 		for (int i = 0; i < size; i++)
 			addEdgeAt(i, (size + i - 1) % size);
 		addEdgeAt(0, 9);
@@ -77,24 +70,5 @@ public class DesarguesGeometry extends AbstractGeometry {
 		addEdgeAt(8, 17);
 		addEdgeAt(10, 15);
 		addEdgeAt(14, 19);
-		addSelfLinks();
-		isValid = true;
-	}
-
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * The graph has a fixed number of nodes.
-	 */
-	@Override
-	protected int feasibleSize(int request) {
-		return 20;
-	}
-
-	@Override
-	protected boolean checkSettings() {
-		// inter-species interactions include the individual at the same site
-		connectivity = isInterspecies() ? 4.0 : 3.0;
-		return false;
 	}
 }

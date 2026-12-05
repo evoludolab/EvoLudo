@@ -38,7 +38,7 @@ import org.evoludo.simulator.EvoLudo;
  * @see <a href="https://en.wikipedia.org/wiki/Frucht_graph">Wikipedia: Frucht
  *      graph</a>
  */
-public class FruchtGeometry extends AbstractGeometry {
+public class FruchtGeometry extends AbstractNamedGraph {
 
 	/**
 	 * Create a Frucht-graph geometry coordinated by the supplied engine.
@@ -46,8 +46,7 @@ public class FruchtGeometry extends AbstractGeometry {
 	 * @param engine EvoLudo pacemaker
 	 */
 	public FruchtGeometry(EvoLudo engine) {
-		super(engine);
-		setType(GeometryType.FRUCHT);
+		super(engine, GeometryType.FRUCHT, 12, 3);
 	}
 
 	/**
@@ -57,18 +56,9 @@ public class FruchtGeometry extends AbstractGeometry {
 	 *
 	 * @see <a href="https://en.wikipedia.org/wiki/Frucht_graph">Wikipedia: Frucht
 	 *      graph</a>
-	 * <p>
-	 * For inter-species interactions every node is also linked to itself, i.e. to
-	 * the individual at the same site in the other species, see
-	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
-	public void init() {
-		if (size != 12)
-			throw new IllegalStateException("Frucht graph requires size 12");
-		isRegular = true;
-		clear();
-
+	protected void addEdges() {
 		addEdgeAt(0, 1);
 		addEdgeAt(1, 2);
 		addEdgeAt(2, 3);
@@ -87,24 +77,5 @@ public class FruchtGeometry extends AbstractGeometry {
 		addEdgeAt(8, 11);
 		addEdgeAt(9, 11);
 		addEdgeAt(10, 11);
-		addSelfLinks();
-		isValid = true;
-	}
-
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * The graph has a fixed number of nodes.
-	 */
-	@Override
-	protected int feasibleSize(int request) {
-		return 12;
-	}
-
-	@Override
-	protected boolean checkSettings() {
-		// inter-species interactions include the individual at the same site
-		connectivity = isInterspecies() ? 4.0 : 3.0;
-		return false;
 	}
 }

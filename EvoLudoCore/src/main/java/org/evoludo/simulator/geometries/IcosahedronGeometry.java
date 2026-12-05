@@ -35,7 +35,7 @@ import org.evoludo.simulator.EvoLudo;
 /**
  * Geometry implementation for the icosahedral graph (12 nodes, degree 5).
  */
-public class IcosahedronGeometry extends AbstractGeometry {
+public class IcosahedronGeometry extends AbstractNamedGraph {
 
 	/**
 	 * Create an icosahedral geometry tied to the given engine.
@@ -43,8 +43,7 @@ public class IcosahedronGeometry extends AbstractGeometry {
 	 * @param engine EvoLudo pacemaker
 	 */
 	public IcosahedronGeometry(EvoLudo engine) {
-		super(engine);
-		setType(GeometryType.ICOSAHEDRON);
+		super(engine, GeometryType.ICOSAHEDRON, 12, 5);
 	}
 
 	/**
@@ -53,16 +52,9 @@ public class IcosahedronGeometry extends AbstractGeometry {
 	 *
 	 * @see <a href="https://en.wikipedia.org/wiki/Icosahedron_graph">Wikipedia:
 	 *      Icosahedron graph</a>
-	 * <p>
-	 * For inter-species interactions every node is also linked to itself, i.e. to
-	 * the individual at the same site in the other species, see
-	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
-	public void init() {
-		isRegular = true;
-		clear();
-
+	protected void addEdges() {
 		for (int i = 1; i < size; i++)
 			addEdgeAt(i, i - 1);
 		addEdgeAt(0, 4);
@@ -84,24 +76,5 @@ public class IcosahedronGeometry extends AbstractGeometry {
 		addEdgeAt(7, 9);
 		addEdgeAt(7, 11);
 		addEdgeAt(9, 11);
-		addSelfLinks();
-		isValid = true;
-	}
-
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * The graph has a fixed number of nodes.
-	 */
-	@Override
-	protected int feasibleSize(int request) {
-		return 12;
-	}
-
-	@Override
-	protected boolean checkSettings() {
-		// inter-species interactions include the individual at the same site
-		connectivity = isInterspecies() ? 6.0 : 5.0;
-		return false;
 	}
 }

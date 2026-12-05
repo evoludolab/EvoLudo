@@ -39,7 +39,7 @@ import org.evoludo.simulator.EvoLudo;
  * @see <a href="https://en.wikipedia.org/wiki/Heawood_graph">Wikipedia:
  *      Heawood graph</a>
  */
-public class HeawoodGeometry extends AbstractGeometry {
+public class HeawoodGeometry extends AbstractNamedGraph {
 
 	/**
 	 * Create a Heawood geometry tied to the given engine.
@@ -47,8 +47,7 @@ public class HeawoodGeometry extends AbstractGeometry {
 	 * @param engine EvoLudo pacemaker
 	 */
 	public HeawoodGeometry(EvoLudo engine) {
-		super(engine);
-		setType(GeometryType.HEAWOOD);
+		super(engine, GeometryType.HEAWOOD, 14, 3);
 	}
 
 	/**
@@ -57,17 +56,9 @@ public class HeawoodGeometry extends AbstractGeometry {
 	 *
 	 * @see <a href="https://en.wikipedia.org/wiki/Heawood_graph">Wikipedia:
 	 *      Heawood graph</a>
-	 * <p>
-	 * For inter-species interactions every node is also linked to itself, i.e. to
-	 * the individual at the same site in the other species, see
-	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
-	public void init() {
-		isRegular = true;
-		clear();
-
-		int size = getSize();
+	protected void addEdges() {
 		for (int i = 1; i < size; i++)
 			addEdgeAt(i, i - 1);
 		addEdgeAt(0, size - 1);
@@ -78,24 +69,5 @@ public class HeawoodGeometry extends AbstractGeometry {
 		addEdgeAt(8, 13);
 		addEdgeAt(10, 1);
 		addEdgeAt(12, 3);
-		addSelfLinks();
-		isValid = true;
-	}
-
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * The graph has a fixed number of nodes.
-	 */
-	@Override
-	protected int feasibleSize(int request) {
-		return 14;
-	}
-
-	@Override
-	protected boolean checkSettings() {
-		// inter-species interactions include the individual at the same site
-		connectivity = isInterspecies() ? 4.0 : 3.0;
-		return false;
 	}
 }

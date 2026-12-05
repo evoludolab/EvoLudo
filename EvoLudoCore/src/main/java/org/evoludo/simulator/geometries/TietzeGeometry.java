@@ -38,7 +38,7 @@ import org.evoludo.simulator.EvoLudo;
  * @see <a href="https://en.wikipedia.org/wiki/Tietze's_graph">Wikipedia:
  *      Tietze's graph</a>
  */
-public class TietzeGeometry extends AbstractGeometry {
+public class TietzeGeometry extends AbstractNamedGraph {
 
 	/**
 	 * Create a Tietze geometry tied to the given engine.
@@ -46,8 +46,7 @@ public class TietzeGeometry extends AbstractGeometry {
 	 * @param engine EvoLudo pacemaker
 	 */
 	public TietzeGeometry(EvoLudo engine) {
-		super(engine);
-		setType(GeometryType.TIETZE);
+		super(engine, GeometryType.TIETZE, 12, 3);
 	}
 
 	/**
@@ -56,16 +55,9 @@ public class TietzeGeometry extends AbstractGeometry {
 	 *
 	 * @see <a href="https://en.wikipedia.org/wiki/Tietze's_graph">Wikipedia:
 	 *      Tietze's graph</a>
-	 * <p>
-	 * For inter-species interactions every node is also linked to itself, i.e. to
-	 * the individual at the same site in the other species, see
-	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
-	public void init() {
-		isRegular = true;
-		clear();
-
+	protected void addEdges() {
 		for (int i = 1; i < size; i++)
 			addEdgeAt(i, i - 1);
 		addEdgeAt(0, 4);
@@ -75,24 +67,5 @@ public class TietzeGeometry extends AbstractGeometry {
 		addEdgeAt(3, 7);
 		addEdgeAt(5, 11);
 		addEdgeAt(9, 11);
-		addSelfLinks();
-		isValid = true;
-	}
-
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * The graph has a fixed number of nodes.
-	 */
-	@Override
-	protected int feasibleSize(int request) {
-		return 12;
-	}
-
-	@Override
-	protected boolean checkSettings() {
-		// inter-species interactions include the individual at the same site
-		connectivity = isInterspecies() ? 4.0 : 3.0;
-		return false;
 	}
 }

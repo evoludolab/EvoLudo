@@ -38,7 +38,7 @@ import org.evoludo.simulator.EvoLudo;
  * @see <a href="https://en.wikipedia.org/wiki/Dodecahedral_graph">Wikipedia:
  *      Dodecahedral graph</a>
  */
-public class DodekahedronGeometry extends AbstractGeometry {
+public class DodekahedronGeometry extends AbstractNamedGraph {
 
 	/**
 	 * Create a dodecahedral geometry tied to the given engine.
@@ -46,8 +46,7 @@ public class DodekahedronGeometry extends AbstractGeometry {
 	 * @param engine EvoLudo pacemaker
 	 */
 	public DodekahedronGeometry(EvoLudo engine) {
-		super(engine);
-		setType(GeometryType.DODEKAHEDRON);
+		super(engine, GeometryType.DODEKAHEDRON, 20, 3);
 	}
 
 	/**
@@ -55,15 +54,9 @@ public class DodekahedronGeometry extends AbstractGeometry {
 	 *
 	 * @see <a href="https://en.wikipedia.org/wiki/Dodecahedral_graph">Wikipedia:
 	 *      Dodecahedral graph</a>
-	 * <p>
-	 * For inter-species interactions every node is also linked to itself, i.e. to
-	 * the individual at the same site in the other species, see
-	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
-	public void init() {
-		isRegular = true;
-		clear();
+	protected void addEdges() {
 		for (int i = 0; i < size; i += 2) {
 			addEdgeAt(i, (size + i - 2) % size);
 			addEdgeAt(i, i + 1);
@@ -78,24 +71,5 @@ public class DodekahedronGeometry extends AbstractGeometry {
 		addEdgeAt(15, 19);
 		addEdgeAt(17, 1);
 		addEdgeAt(19, 3);
-		addSelfLinks();
-		isValid = true;
-	}
-
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * The graph has a fixed number of nodes.
-	 */
-	@Override
-	protected int feasibleSize(int request) {
-		return 20;
-	}
-
-	@Override
-	protected boolean checkSettings() {
-		// inter-species interactions include the individual at the same site
-		connectivity = isInterspecies() ? 4.0 : 3.0;
-		return false;
 	}
 }
