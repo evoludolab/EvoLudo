@@ -73,7 +73,7 @@ public class RandomGeometry extends AbstractNetwork {
 	 * then links between random pairs of nodes that are not yet linked are added
 	 * until there are {@code nLinks} links.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>The tree grows by linking a random node of the tree to a random node
 	 * not yet in the tree, which is drawn by its rank among the remaining nodes

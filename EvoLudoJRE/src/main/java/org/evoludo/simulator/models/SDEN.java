@@ -160,7 +160,7 @@ public class SDEN extends SDE {
 	/**
 	 * {@inheritDoc}
 	 *
-	 * <h3>Implementation Notes:</h3>
+	 * <h4>Implementation Notes:</h4>
 	 * Without mutations the generic approach to integrate the SDE fails (zero
 	 * eigenvalues)! The solution is to restrict analysis to types that are still
 	 * present in the population. Not yet implemented. Requires further coding.

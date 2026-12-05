@@ -29,6 +29,15 @@
 //
 
 /**
- * The GWT graphics for rendering and visualizing evolutionary models.
+ * Graphs for the browser, drawn on HTML canvases or, in three dimensions, with
+ * WebGL.
+ * <p>
+ * {@link AbstractGraph} provides the functionality shared by all graphs, such
+ * as frames, axes, zooming, panning and tooltips. Its subclasses show time
+ * series, histograms, phase planes, simplices, and population structures in
+ * one, two and three dimensions. The 3D graphs build on the Parallax library.
+ * The views of {@link org.evoludo.simulator.views} arrange the graphs. The
+ * module {@code EvoLudoJRE} provides corresponding graphs for the desktop,
+ * based on Swing.
  */
 package org.evoludo.graphics;

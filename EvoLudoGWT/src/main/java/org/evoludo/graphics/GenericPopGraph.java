@@ -65,7 +65,7 @@ import com.google.gwt.user.client.ui.Label;
  * provides common support for layouting, drawing, interaction and debugging for
  * concrete graph views (2D/3D, lattice or general network).
  *
- * <h3>Key responsibilities:</h3>
+ * <h2>Key responsibilities:</h2>
  * <ul>
  * <li>Manage the backing AbstractGeometry and its Network (if present). The
  * network may be null for models without spatial structure (e.g. ODE/SDE).</li>
@@ -83,7 +83,7 @@ import com.google.gwt.user.client.ui.Label;
  * layouting.</li>
  * </ul>
  *
- * <h3>Design notes and behavior:</h3>
+ * <h2>Design notes and behavior:</h2>
  * <ul>
  * <li>The class is generic in the node color/type T and the concrete Network
  * implementation N. Subclasses are responsible for converting node data
@@ -108,14 +108,14 @@ import com.google.gwt.user.client.ui.Label;
  * (shake, animate, clear history and debug/update options). The debug
  * submenu is gated by view capabilities and model type.</li>
  * <li>Invalidation resets the network (if present) and marks the view for
- * redraw; {@link #update(boolean isNext)} defers layout work using a scheduler
+ * redraw; {@link #update(double)} defers layout work using a scheduler
  * to allow dependent views (3D rendering) to become ready.</li>
  * <li>TooltipProvider integration: if the view implements TooltipProvider.Index
  * the class will use it to produce tooltips for nodes; otherwise a fallback
  * basic provider may be used when available.</li>
  * </ul>
  *
- * <h3>Important fields and conventions referenced by subclasses:</h3>
+ * <h2>Important fields and conventions referenced by subclasses:</h2>
  * <ul>
  * <li>{@code geometry} - the population structure (may be null for non-spatial
  * models).</li>
@@ -135,7 +135,7 @@ import com.google.gwt.user.client.ui.Label;
  * used to signal special cases.</li>
  * </ul>
  *
- * <h3>Extensibility:</h3>
+ * <h2>Extensibility:</h2>
  * Subclasses should concentrate on rendering and input mapping for a specific
  * geometry (e.g. linear history plot, 2D lattice, 3D view). They should:
  * <ol>

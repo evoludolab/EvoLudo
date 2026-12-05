@@ -34,7 +34,7 @@ package org.evoludo.simulator.views;
  * Graphs that provide basic tooltips should implement this interface. The
  * tooltip string may include HTML formatting.
  * 
- * <h3>Important</h3>
+ * <h2>Important</h2>
  * The implementation must be agnostic of GWT or JRE implementations and cannot
  * take advantage of view specific features.
  * 

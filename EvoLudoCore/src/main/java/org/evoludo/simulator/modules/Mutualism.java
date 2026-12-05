@@ -67,7 +67,7 @@ import org.evoludo.util.Formatter;
  * individuals, namely it's {@code k} neighbours plus the one at the same
  * location {@code i} on the other layer.
  * 
- * <h3>Notes:</h3>
+ * <h2>Notes:</h2>
  * <ol>
  * <li>The population sizes of each species needs to be the same. Except for
  * well-mixed populations.
@@ -125,7 +125,7 @@ public class Mutualism extends Discrete implements Payoffs,
 	 * Create a new instance of the module for inter-species {@code 2×2}
 	 * games.
 	 * 
-	 * <h3>Important:</h3>
+	 * <h4>Important:</h4>
 	 * This instantiates only the skeleton and only of one species. The other
 	 * species is created only when {@code load}ing this module.
 	 * 
@@ -148,7 +148,7 @@ public class Mutualism extends Discrete implements Payoffs,
 	/**
 	 * {@inheritDoc}
 	 * 
-	 * <h3>Notes:</h3>
+	 * <h4>Notes:</h4>
 	 * <ul>
 	 * <li>Because the {@code Host} and {@code Mutualist} species are identical
 	 * (potentially apart from interaction parameters) almost everything can be
@@ -190,7 +190,7 @@ public class Mutualism extends Discrete implements Payoffs,
 	/**
 	 * {@inheritDoc}
 	 * 
-	 * <h3>Important:</h3>
+	 * <h4>Important:</h4>
 	 * This method is only called for the first created instance (see
 	 * {@link #Mutualism(EvoLudo)}) but not it's partner (see
 	 * {@link #Mutualism(Mutualism)}). In order to properly unload both species

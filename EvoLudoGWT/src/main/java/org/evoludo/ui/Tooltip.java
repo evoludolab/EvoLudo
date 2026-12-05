@@ -302,7 +302,8 @@ public class Tooltip extends HTML implements MouseOverHandler, MouseOutHandler, 
 
 	/**
 	 * Reference to fullscreen change handler. When entering fullscreen the tooltip
-	 * needs to be moved from the {@link RootPanel} to the fullscreen element and
+	 * needs to be moved from the
+	 * {@link com.google.gwt.user.client.ui.RootPanel RootPanel} to the fullscreen element and
 	 * vice versa.
 	 */
 	HandlerRegistration fullscreenHandler;
@@ -331,7 +332,8 @@ public class Tooltip extends HTML implements MouseOverHandler, MouseOutHandler, 
 	protected static Tooltip tooltip;
 
 	/**
-	 * The tooltip is added to the {@link RootPanel} of the GWT application and
+	 * The tooltip is added to the
+	 * {@link com.google.gwt.user.client.ui.RootPanel RootPanel} of the GWT application and
 	 * shared among all elements that sport tooltips. Always use this shared
 	 * instance to implement tooltips.
 	 * 

@@ -248,6 +248,12 @@ public abstract class Model implements CLOProvider {
 			 */
 			final String title;
 
+			/**
+			 * Create a new dynamics regime with the given key and title.
+			 *
+			 * @param key   the key for parsing command line options
+			 * @param title the title for the help screen
+			 */
 			Dynamics(String key, String title) {
 				this.key = key;
 				this.title = title;
@@ -382,7 +388,7 @@ public abstract class Model implements CLOProvider {
 			 * {@code n}. The payoffs/scores for each of the {@code nTraits} traits must be
 			 * stored and returned in the array {@code traitScores}.
 			 * 
-			 * <h3>Notes:</h3>
+			 * <h4>Notes:</h4>
 			 * For payoff calculations:
 			 * <ul>
 			 * <li>each trait sees one less of its own type in its environment
@@ -396,7 +402,7 @@ public abstract class Model implements CLOProvider {
 			 * {@link org.evoludo.simulator.models.IBSMCPopulation#check() IBSMCPopulation}
 			 * for an example).
 			 * 
-			 * <h3>Important:</h3>
+			 * <h4>Important:</h4>
 			 * Must be overridden and implemented in subclasses that define game
 			 * interactions in well-mixed populations where individuals interact with
 			 * everyone else. Computationally it is not feasible to cover this scenario with
@@ -427,12 +433,12 @@ public abstract class Model implements CLOProvider {
 			 * The payoffs/scores for each of the {@code len} opponent
 			 * traits must be stored and returned in the array {@code payoffs}.
 			 * 
-			 * <h3>Note:</h3> Only the first {@code len} entries in {@code group} are
+			 * <h4>Note:</h4> Only the first {@code len} entries in {@code group} are
 			 * guaranteed to exist and have meaningful values. The population structure may
 			 * restrict the size of the interaction group. {@code len&le;nGroup} always
 			 * holds.
 			 * 
-			 * <h3>Important:</h3> must be overridden and implemented in subclasses that
+			 * <h4>Important:</h4> must be overridden and implemented in subclasses that
 			 * define game interactions between pairs of individuals
 			 * ({@code nGroup=2}, {@code pairwise=true}), otherwise see
 			 * {@link CGroups#groupScores(double, double[], int, double[])}.
@@ -467,12 +473,12 @@ public abstract class Model implements CLOProvider {
 			 * The payoffs/scores for each of the {@code len} participants must be
 			 * stored and returned in the array {@code payoffs}.
 			 * 
-			 * <h3>Note:</h3> Only the first {@code len*nTraits} entries in {@code group}
+			 * <h4>Note:</h4> Only the first {@code len*nTraits} entries in {@code group}
 			 * are guaranteed to exist and have meaningful values. The population structure
 			 * may restrict the size of the interaction group. {@code len&le;nGroup} always
 			 * holds.
 			 * 
-			 * <h3>Important:</h3> Must be overridden and implemented in subclasses that
+			 * <h4>Important:</h4> Must be overridden and implemented in subclasses that
 			 * define game interactions among groups of individuals with multiple continuous
 			 * traits (for groups with sizes {@code nGroup&gt;2}, otherwise see
 			 * {@link #pairScores(double, double[], int, double[])}).
@@ -502,15 +508,15 @@ public abstract class Model implements CLOProvider {
 			 * for each of the {@code len} opponent traits must be stored and returned in
 			 * the array {@code payoffs}.
 			 * 
-			 * <h3>Note:</h3> Only the first {@code len} entries in {@code group} are
+			 * <h4>Note:</h4> Only the first {@code len} entries in {@code group} are
 			 * guaranteed to exist and have meaningful values. The population structure may
 			 * restrict the size of the interaction group. {@code len&le;nGroup} always
 			 * holds.
 			 * 
-			 * <h3>Important:</h3> must be overridden and implemented in subclasses that
+			 * <h4>Important:</h4> must be overridden and implemented in subclasses that
 			 * define game interactions between pairs of individuals
 			 * ({@code nGroup=2}, {@code pairwise=true}), otherwise see
-			 * {@link MCGroups#groupScores(double, double[], int, double[])}.
+			 * {@link MCGroups#groupScores(double[], double[], int, double[])}.
 			 * 
 			 * @param me           the trait of the focal individual
 			 * @param groupTraits  the traits of the group members
@@ -540,12 +546,12 @@ public abstract class Model implements CLOProvider {
 			 * for each of the {@code len} participants must be stored and returned in
 			 * the array {@code payoffs}.
 			 * 
-			 * <h3>Note:</h3> Only the first {@code len*nTraits} entries in {@code group}
+			 * <h4>Note:</h4> Only the first {@code len*nTraits} entries in {@code group}
 			 * are guaranteed to exist and have meaningful values. The population structure
 			 * may restrict the size of the interaction group. {@code len&le;nGroup} always
 			 * holds.
 			 * 
-			 * <h3>Important:</h3> must be overridden and implemented in subclasses that
+			 * <h4>Important:</h4> must be overridden and implemented in subclasses that
 			 * define game interactions among groups of individuals with multiple continuous
 			 * traits (for groups with sizes {@code nGroup&gt;2}, otherwise see
 			 * {@link MCPairs#pairScores(double[], double[], int, double[])}).

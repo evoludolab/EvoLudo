@@ -29,11 +29,16 @@
 //
 
 /**
- * Geometries for population interaction and competition graphs used by the
- * simulator. This package provides the abstract base classes and concrete
- * implementations for well-mixed populations, lattices, a selection of special
- * graphs (including Frucht, Heawood, Tietze and others), amplifiers/suppressors
- * of selection, random and scale-free networks, plus utilities to configure and
- * describe geometry-specific features.
+ * Population structures that determine who interacts with whom and who
+ * competes with whom for reproduction.
+ * <p>
+ * Each structure is a graph described by an {@link AbstractGeometry}; the
+ * graphs for interactions and for competition may differ.
+ * {@link GeometryType} enumerates the available structures, which range from
+ * well-mixed populations and lattices to named graphs, random and scale-free
+ * networks, amplifiers and suppressors of selection, and hierarchical
+ * meta-populations. Specifications, e.g. through {@code --geometry}, and the
+ * probabilities to rewire or add links after construction are handled by
+ * {@link GeometrySettings}.
  */
 package org.evoludo.simulator.geometries;

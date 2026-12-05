@@ -65,7 +65,7 @@ import com.google.gwt.core.client.Scheduler;
  * optional logarithmic y-axis scaling (HasLogScaleY) and provides tooltips
  * (BasicTooltipProvider).
  *
- * <h3>Concepts and data layout:</h3>
+ * <h2>Concepts and data layout:</h2>
  * <ul>
  * <li>Each element stored in the internal RingBuffer is a double[] whose
  * first element is the time stamp and subsequent elements are the values
@@ -94,7 +94,7 @@ import com.google.gwt.core.client.Scheduler;
  * of the maximum to avoid log(0).</li>
  * </ul>
  *
- * <h3>Main behaviors and responsibilities:</h3>
+ * <h2>Main behaviors and responsibilities:</h2>
  * <ul>
  * <li>Construction: create a LineGraph with a Mean view and a Module that
  * supplies trait names, colors and data semantics.</li>
@@ -140,7 +140,7 @@ import com.google.gwt.core.client.Scheduler;
  * the graph history and triggers an immediate repaint.</li>
  * </ul>
  *
- * <h3>Fields of interest (summary):</h3>
+ * <h2>Fields of interest (summary):</h2>
  * <ul>
  * <li>timeStep: time between samples, i.e. the reporting interval of the
  * model.</li>
@@ -151,7 +151,7 @@ import com.google.gwt.core.client.Scheduler;
  * <li>paintScheduled: coalesces deferred paint requests.</li>
  * </ul>
  *
- * <h3>Important implementation notes and caveats:</h3>
+ * <h2>Important implementation notes and caveats:</h2>
  * <ul>
  * <li>The buffer stores references to the provided double[] objects for
  * performance — callers must not modify arrays after passing them to
@@ -173,7 +173,7 @@ import com.google.gwt.core.client.Scheduler;
  * visualization, responsive UI updates via scheduled paints and robust handling
  * of autoscaling and log-scaling edge cases.
  *
- * <h3>Usage example (conceptual):</h3>
+ * <h2>Usage example (conceptual):</h2>
  * 
  * <pre>
  *   LineGraph g = new LineGraph(meanView, module);

@@ -1458,7 +1458,7 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	 * Draw the frame of the graph including axes labels, ticks and tick marks, as
 	 * applicable.
 	 * 
-	 * <h3>Implementation Note:</h3>
+	 * <h4>Implementation Note:</h4>
 	 * The <em>top, left</em> corner of the canvas is assumed to be at
 	 * {@code (0, 0)}. Flips the direction of the {@code y}-axis.
 	 * 
@@ -1475,7 +1475,7 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	 * Draw the frame of the graph including axes labels, ticks and tick marks, as
 	 * applicable, after scaling the canvas by {@code gscale}.
 	 * 
-	 * <h3>Implementation Note:</h3>
+	 * <h4>Implementation Note:</h4>
 	 * After scaling the origin {@code (0, 0)} is assumed to be in the <em>bottom,
 	 * left</em> corner of the canvas.
 	 *
@@ -2029,7 +2029,7 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	/**
 	 * Draw or fill (if {@code fill == true}) the path {@code path}.
 	 * 
-	 * <h3>Implementation notes:</h3>
+	 * <h4>Implementation notes:</h4>
 	 * <ul>
 	 * <li>Drawing too many segments at once becomes very slow (why?).
 	 * <li>Periodically closing and stroking the path is <em>orders</em> of
@@ -2282,7 +2282,7 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	/**
 	 * Clear the canvas.
 	 * 
-	 * <h3>Implementation note:</h3>
+	 * <h4>Implementation note:</h4>
 	 * Assumes scaled canvas coordinates, i.e. lower, left corner at {@code (0,0)}.
 	 */
 	protected void clearCanvas() {

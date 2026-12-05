@@ -58,7 +58,7 @@ import com.google.gwt.event.dom.client.DoubleClickHandler;
  * and shift interactions, supports swapping trait assignments via a context
  * menu, and allows exporting to PNG/SVG or CSV.
  *
- * <h3>Responsibilities</h3>
+ * <h2>Responsibilities</h2>
  * <ul>
  * <li>Render a simplex (equilateral-triangle style) frame, subdivided levels,
  * tick marks and colored corner labels according to a given {@link S3Map}.</li>
@@ -75,7 +75,7 @@ import com.google.gwt.event.dom.client.DoubleClickHandler;
  * shifting behavior provided by the hosting view.</li>
  * </ul>
  *
- * <h3>Important behavior notes</h3>
+ * <h2>Important behavior notes</h2>
  * <ul>
  * <li>A {@link S3Map} must be supplied (via {@link #setMap(S3Map)}) to convert
  * between data vectors and simplex/cartesian coordinates. The map also
@@ -100,7 +100,7 @@ import com.google.gwt.event.dom.client.DoubleClickHandler;
  * on the graph and can reveal the labels of the corners.</li>
  * </ul>
  *
- * <h3>Rendering details</h3>
+ * <h2>Rendering details</h2>
  * <ul>
  * <li>Painting occurs in {@link #paint(boolean)} and delegates to
  * {@link #paintS3(boolean)} which sets up scaling, translation and zooming
@@ -113,7 +113,7 @@ import com.google.gwt.event.dom.client.DoubleClickHandler;
  * appears equilateral (see {@code SQRT_2}).</li>
  * </ul>
  *
- * <h3>Context menu and UI interactions</h3>
+ * <h2>Context menu and UI interactions</h2>
  * <ul>
  * <li>Right-click (context menu) entries include: Clear history, Swap order
  * of traits along the closest edge, and a submenu to set which trait is
@@ -127,24 +127,24 @@ import com.google.gwt.event.dom.client.DoubleClickHandler;
  * available).</li>
  * </ul>
  *
- * <h3>Public API highlights</h3>
+ * <h2>Public API highlights</h2>
  * <ul>
  * <li>Constructor: {@link #S3Graph(S3, Module, int)} — create widget bound to
  * the provided view and module and associated with a role index.</li>
  * <li>{@link #setMap(S3Map)} and {@link #getMap()} — configure the conversion
  * and label/color semantics for the simplex corners.</li>
- * <li>{@link #addData(double, double[], boolean)} — append or replace
+ * <li>{@link #addData(double, Object, boolean)} — append or replace
  * entries in the internal trajectory buffer (time is stored as first
  * element).</li>
  * <li>{@link #reset()} — reset state and buffers; {@link #export(MyContext2d)}
  * — render into a provided canvas context (used for exporting images or
  * printing).</li>
- * <li>{@link #exportTrajectory(StringBuilder)} — append a text representation
+ * <li>{@link #exportHistory(StringBuilder)} — append a text representation
  * of the stored trajectory (time and the three corner values in the current map
  * ordering).</li>
  * </ul>
  *
- * <h3>Notes and assumptions</h3>
+ * <h2>Notes and assumptions</h2>
  * <ul>
  * <li>The class assumes three displayed components for the simplex layout,
  * but uses the provided {@link S3Map#getOrder()} and {@link S3Map#getNames()}
@@ -482,8 +482,6 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 	 * Draw the subdivision levels of the simplex.
 	 * 
 	 * @param levels the number of sublevels
-	 * @param width  the width of the simplex
-	 * @param height the height of the simplex
 	 */
 	private void drawS3Levels(int levels) {
 		g.setLineWidth(style.frameWidth);
@@ -518,8 +516,6 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 	 * Draw the ticks along the boundaries of the simplex.
 	 * 
 	 * @param levels the number of sublevels
-	 * @param width  the width of the simplex
-	 * @param height the height of the simplex
 	 */
 	private void drawS3Ticks(int levels) {
 		g.setStrokeStyle(style.frameColor);
@@ -552,9 +548,6 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 
 	/**
 	 * Draw the corner labels of the simplex in their respective colours.
-	 * 
-	 * @param width  the width of the simplex
-	 * @param height the height of the simplex
 	 */
 	private void drawCornerLabels() {
 		double yshift = 14.5;

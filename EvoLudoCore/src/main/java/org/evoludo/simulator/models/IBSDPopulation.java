@@ -81,7 +81,7 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 	 * The flag to indicate whether optimizations of Moran processes are requested.
 	 * <code>true</code> if optimizations for Moran process requested.
 	 * 
-	 * <h3>Note:</h3>
+	 * <h4>Note:</h4>
 	 * <ol>
 	 * <li>Optimizations are requested with the command line option
 	 * <code>--optimize</code> (or <code>-1</code>), see
@@ -165,7 +165,7 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 	 * <p>
 	 * Allocates memory for optimized Moran process.
 	 * 
-	 * <h3>Discussions/extensions</h3>
+	 * <h4>Discussions/extensions</h4>
 	 * {@code groupScores} unused in IBSDPopulation. Merge with {@code traitScore}?
 	 * 
 	 * @see #optimizeMoran
@@ -1580,7 +1580,7 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 	 * is set through {@link IBS#cloContacts} and stored in the reference group
 	 * {@link #compGroup}, which is otherwise unused in contact processes.
 	 *
-	 * <h3>Notes:</h3>
+	 * <h4>Notes:</h4>
 	 * <ol>
 	 * <li>In well-mixed populations no sampling is needed: for all contacts the
 	 * count derives directly from the trait counts (mass action) and for

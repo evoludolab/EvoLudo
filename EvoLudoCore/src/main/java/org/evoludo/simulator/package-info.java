@@ -29,6 +29,17 @@
 //
 
 /**
- * The toolkit to explore interactive evolutionary models.
+ * The engine that loads modules and models, runs them and connects them to
+ * the user interface.
+ * <p>
+ * {@link EvoLudo} is the platform-neutral engine: it processes command line
+ * options, controls the execution of models, and saves and restores their
+ * states. Its subclasses {@code EvoLudoGWT} and {@code EvoLudoJRE} adapt it to
+ * the browser and to the JRE, respectively.
+ * <p>
+ * The package also provides the graphical representations of population
+ * structures as networks in two and three dimensions, including their
+ * layout, and the color maps that translate traits and fitness into colors on
+ * each platform.
  */
 package org.evoludo.simulator;

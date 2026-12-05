@@ -54,12 +54,12 @@ public class WheelGeometry extends AbstractGeometry {
 	 * the middle that connects to all rim nodes (resembling spokes). The wheel is
 	 * an undirected evolutionary amplifier albeit weaker than the star. Node
 	 * {@code 0} is the hub.
-	 *
-	 * @see StarGeometry
 	 * <p>
 	 * For inter-species interactions every node is also linked to itself, i.e. to
 	 * the individual at the same site in the other species, see
 	 * {@link AbstractGeometry#addSelfLinks()}.
+	 *
+	 * @see StarGeometry
 	 */
 	@Override
 	public void init() {

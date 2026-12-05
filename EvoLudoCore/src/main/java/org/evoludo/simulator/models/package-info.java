@@ -29,7 +29,19 @@
 //
 
 /**
- * The models that generate evolutionary trajectories based on the
- * specifications of each module.
+ * Models generate the dynamics of modules, either as individual based
+ * simulations or as ordinary, stochastic or partial differential equations.
+ * <p>
+ * Every model extends {@link Model}. {@link IBS} simulates finite populations
+ * of individuals, structured by the geometries of
+ * {@link org.evoludo.simulator.geometries}. {@link ODE} integrates the
+ * deterministic dynamics of infinite populations, {@link SDE} adds the noise
+ * of large but finite populations, and {@link PDE} extends the dynamics to
+ * reaction-diffusion systems in space.
+ * <p>
+ * Modules declare which {@link ModelType}s they support. In each model,
+ * {@link Mode} selects whether the model follows the dynamics over time or
+ * collects statistics over many samples. Listeners are notified of changes to
+ * the state, the execution and the lifecycle of models.
  */
 package org.evoludo.simulator.models;

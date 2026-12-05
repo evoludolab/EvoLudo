@@ -42,7 +42,7 @@ import org.evoludo.util.Formatter;
  * N-1\), where \(e\leq 0\) denotes the exponent, \(k_\text{min}\) the minimum
  * degree and \(N\) the number of nodes.
  *
- * <h3>Requirements/notes:</h3>
+ * <h2>Requirements/notes:</h2>
  * <ol>
  * <li>The degree sequence is deterministic: node {@code i} has the degree at
  * the quantile \((i+1/2)/N\) of the degree distribution, see

@@ -58,7 +58,7 @@ import com.google.gwt.event.dom.client.DoubleClickHandler;
  * vectors into phase-plane coordinates via a {@link Data2Phase} mapper and
  * draws the resulting parametric curve onto a canvas.
  *
- * <h3>Key responsibilities:</h3>
+ * <h2>Key responsibilities:</h2>
  * <ul>
  * <li>Maintain a bounded history of parametric data points in a
  * {@code RingBuffer<double[]>}, where each stored array has the time prepended
@@ -99,13 +99,13 @@ import com.google.gwt.event.dom.client.DoubleClickHandler;
  * mapper and a {@link Formatter} for numeric formatting.</li>
  * </ul>
  *
- * <h3>Rendering details:</h3>
+ * <h2>Rendering details:</h2>
  * <ul>
  * <li>The trajectory is drawn in screen coordinates, scaled from the current
  * axes ranges, and clipped to the frame.</li>
  * </ul>
  *
- * <h3>Buffering and sampling:</h3>
+ * <h2>Buffering and sampling:</h2>
  * <ul>
  * <li>Sample retention uses a display-agnostic heuristic based on normalized
  * state-space distance and local curvature.</li>
@@ -113,7 +113,7 @@ import com.google.gwt.event.dom.client.DoubleClickHandler;
  * {@link #addData(double, double[], boolean)}.</li>
  * </ul>
  *
- * <h3>Usage notes:</h3>
+ * <h2>Usage notes:</h2>
  * <ul>
  * <li>Call {@link #setMap(Data2Phase)} to provide a domain-specific mapping
  * between model state and phase-plane coordinates. A default {@code TraitMap}

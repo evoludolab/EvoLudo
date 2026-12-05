@@ -29,6 +29,11 @@
 //
 
 /**
- * Extensions to the GWT user interface elements.
+ * Widgets and events that extend the user interface of GWT.
+ * <p>
+ * The package provides context menus and tooltips, both managed through
+ * shared instances, sliders with linear or logarithmic scales, spinners, and
+ * trackball controls for 3D views, as well as events for changes of input
+ * fields and of the fullscreen state, which GWT does not support natively.
  */
 package org.evoludo.ui;

@@ -29,6 +29,13 @@
 //
 
 /**
- * The GWT specific resources.
+ * Resources bundled with the browser version of EvoLudo: style sheets, images
+ * and JavaScript libraries.
+ * <p>
+ * The files are compiled into the application through the GWT
+ * {@code ClientBundle} {@link org.evoludo.simulator.Resources}. The libraries
+ * export graphs as SVG ({@code Canvas2SVG.js}), read compressed state files
+ * dropped onto the page ({@code jszip.js}) and patch touch events in iBooks
+ * ({@code TouchEventsGWT.js}).
  */
 package org.evoludo.simulator.resources;

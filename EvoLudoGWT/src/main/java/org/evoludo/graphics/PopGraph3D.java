@@ -146,7 +146,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	 * population). Allocates the canvas and the label and retrieves the shared
 	 * tooltip and context menu.
 	 * 
-	 * <h2>CSS Style Rules</h2>
+	 * <h4>CSS Style Rules</h4>
 	 * <dl>
 	 * <dt>.evoludo-PopGraph3D</dt>
 	 * <dd>the graph element.</dd>
@@ -929,6 +929,14 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	 * The class for animating the 3D network structure.
 	 */
 	public class Pop3DScene extends AnimatedScene implements RequiresResize {
+
+		/**
+		 * Create a new scene for animating the 3D network structure.
+		 */
+		public Pop3DScene() {
+			// javadoc flags implicit default constructors, while sonar requires
+			// a comment in empty methods/constructors
+		}
 
 		/**
 		 * The control for rotating and zooming the scene.

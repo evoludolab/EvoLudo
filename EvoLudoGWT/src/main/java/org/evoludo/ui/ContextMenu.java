@@ -1000,6 +1000,14 @@ public class ContextMenu extends FlowPanel
 	public class TouchTimer extends Timer {
 
 		/**
+		 * Create a new timer for touch events that trigger the context menu.
+		 */
+		public TouchTimer() {
+			// javadoc flags implicit default constructors, while sonar requires
+			// a comment in empty methods/constructors
+		}
+
+		/**
 		 * Horizontal position of touch event scheduled to trigger context menu
 		 * (relative to browser window).
 		 */

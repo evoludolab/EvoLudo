@@ -130,7 +130,7 @@ public class Functions {
 	 * \(\sinh(x)/\cosh(x)\). Note that the absolute value of the exact \(\tanh\) is
 	 * always less than \(1\).
 	 * 
-	 * <h3>Implementation Notes:</h3>
+	 * <h4>Implementation Notes:</h4>
 	 * <ul>
 	 * <li>GWT emulation of {@code Math.tanh(double)} is bad for large {@code z}...
 	 * should return {@code 1.0} instead of {@code Double.NaN}!
@@ -186,7 +186,7 @@ public class Functions {
 	 * compound, over many integration steps, into JRE/GWT trajectories that
 	 * diverge macroscopically.
 	 *
-	 * <h3>Implementation Notes:</h3>
+	 * <h4>Implementation Notes:</h4>
 	 * <ul>
 	 * <li>The starting guess {@code sqrt(sqrt(x))} (\(=x^{0.25}\), close to the
 	 * target exponent \(0.2\)) converges to a stable fixed point well within

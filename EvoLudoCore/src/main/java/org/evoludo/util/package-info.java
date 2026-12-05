@@ -29,6 +29,15 @@
 //
 
 /**
- * Utility classes and functions.
+ * Utilities for parsing command line options, saving and restoring states,
+ * and formatting output.
+ * <p>
+ * {@link CLOParser} parses options in the style of UNIX command lines; classes
+ * that offer options implement {@link CLOProvider}. States are saved to and
+ * restored from plist files, which store floating point numbers as bit
+ * patterns such that restored runs continue exactly where they were saved.
+ * Further utilities format numbers, vectors and matrices, buffer recent
+ * entries, and thin out long time series. In the browser, additional helpers
+ * in {@code EvoLudoGWT} bridge to native JavaScript.
  */
 package org.evoludo.util;

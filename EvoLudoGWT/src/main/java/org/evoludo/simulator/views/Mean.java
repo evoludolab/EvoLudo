@@ -54,7 +54,7 @@ import org.evoludo.util.CLOption;
  * A view that displays time-series plots of mean trait values or mean fitness
  * for the current EvoLudo model using one or more LineGraph panels.
  *
- * <h3>Responsibilities</h3>
+ * <h2>Responsibilities</h2>
  * <ul>
  * <li>Create and manage the set of {@link LineGraph} panels appropriate for the
  * current model configuration (one panel per discrete species, or one
@@ -70,7 +70,7 @@ import org.evoludo.util.CLOption;
  * change.</li>
  * </ul>
  *
- * <h3>Exports</h3>
+ * <h2>Exports</h2>
  * Supports exporting graphs as SVG and PNG as well as exporting the mean time
  * series data as CSV).
  *

@@ -48,7 +48,7 @@ import org.evoludo.util.CLOption;
  * density array where each row corresponds to the state vector at a lattice
  * site.
  *
- * <h3>Concepts and inputs</h3>
+ * <h2>Concepts and inputs</h2>
  * <ul>
  * <li><b>density</b> - destination array of shape [space.getSize()][nDim]; each
  * row receives the initial density vector for a spatial location.</li>
@@ -64,7 +64,7 @@ import org.evoludo.util.CLOption;
  * initializations.</li>
  * </ul>
  *
- * <h3>Supported initialization types</h3>
+ * <h2>Supported initialization types</h2>
  * <p>
  * The class supports the following patterns via the inner {@link Type} enum:
  * UNIFORM, RANDOM, PERTURBATION, SQUARE, CIRCLE, GAUSSIAN (sombrero) and RING.
@@ -72,7 +72,7 @@ import org.evoludo.util.CLOption;
  * across the lattice: globally, randomly, locally (centered square/circle),
  * or using radially/gaussian-scaled profiles.
  *
- * <h3>Usage</h3>
+ * <h2>Usage</h2>
  * <p>
  * Construct an instance with the desired {@link Type}, background vector,
  * dependent index and RNG (if needed), then call {@link #init(double[][])} to

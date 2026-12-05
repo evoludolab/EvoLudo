@@ -64,7 +64,7 @@ import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
  * the state of a Module (species) in individual-based spatial (IBS) or PDE
  * modes using WebGL backed scene graphs.
  *
- * <h3>Responsibilities</h3>
+ * <h2>Responsibilities</h2>
  * <ul>
  * <li>Allocate and position {@code PopGraph3D} instances based on the model
  * type (IBS vs PDE), arranging interaction and competition geometries as
@@ -82,7 +82,7 @@ import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
  * anaglyph and VR—so users can toggle alternate render modes at runtime.</li>
  * </ul>
  *
- * <h3>Behavior notes</h3>
+ * <h2>Behavior notes</h2>
  * <ul>
  * <li>IBS models may render two graphs per species (interaction and
  * competition). The class arranges them in a grid and synchronizes activation
@@ -104,10 +104,10 @@ import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
  * when a single graph is visible.</li>
  * </ul>
  *
- * <h3>Usage and integration</h3>
+ * <h2>Usage and integration</h2>
  * <ul>
- * <li>Pop3D is constructed with an {@link EvoLudoGWT} engine and a {@link Data}
- * type describing the quantity to visualize.</li>
+ * <li>Pop3D is constructed with an {@link EvoLudoGWT} engine and a flag that
+ * selects whether traits or fitness are visualized.</li>
  * <li>The class delegates per-module visualization to {@code PopGraph3D} and
  * relies on {@link Module}, {@link AbstractGeometry} and {@link ColorMap}
  * helpers to retrieve state and styling information.</li>
@@ -115,7 +115,7 @@ import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
  * the GWT/WebGL canvas; Pop3D assumes single-threaded interactions.</li>
  * </ul>
  *
- * <h3>Implementation details</h3>
+ * <h2>Implementation details</h2>
  * <ul>
  * <li>Extends {@code GenericPop<MeshLambertMaterial, Network3DGWT, PopGraph3D>}
  * and honours that contract for activation, deactivation and exporting.</li>
@@ -129,7 +129,7 @@ import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
  * capture does not yet deliver vector output.</li>
  * </ul>
  *
- * <h3>Limitations and assumptions</h3>
+ * <h2>Limitations and assumptions</h2>
  * <ul>
  * <li>PDE rendering is restricted to single-species modules.</li>
  * <li>VR and anaglyph projections are only available when a single graph is

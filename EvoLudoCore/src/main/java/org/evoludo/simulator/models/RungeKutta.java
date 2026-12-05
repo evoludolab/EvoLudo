@@ -177,7 +177,7 @@ public class RungeKutta extends ODE {
 	/**
 	 * {@inheritDoc}
 	 * 
-	 * <h3>Implementation Notes:</h3> Fifth-order Runge-Kutta step with monitoring
+	 * <h4>Implementation Notes:</h4> Fifth-order Runge-Kutta step with monitoring
 	 * of local truncation error to ensure accuracy and adjust step size. Input are
 	 * the dependent variable vector y[1..n] and its derivative dydx[1..n] at the
 	 * starting value of the independent variable x. Also input are the step size to
@@ -355,7 +355,7 @@ public class RungeKutta extends ODE {
 	 * <p>
 	 * Copied from Numerical Recipes in C, chapter 16.2, p.719
 	 * 
-	 * <h3>Implementation Notes:</h3>
+	 * <h4>Implementation Notes:</h4>
 	 * For replicator dynamics all intermediate steps must remain
 	 * normalized, i.e. sum ytmp = 1, otherwise reject. Currently this
 	 * requires that in multi-species modules either all or none are

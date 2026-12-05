@@ -397,7 +397,6 @@ public class Moran extends Discrete implements Static,
 	 * }
 	 * return num / denom;
 	 * </pre>
-	 * <p>
 	 *
 	 * @param i the number of mutants
 	 * @param n the size of the population
@@ -503,7 +502,6 @@ public class Moran extends Discrete implements Static,
 	 * }
 	 * return t1 * phi - sum / n;
 	 * </pre>
-	 * <p>
 	 *
 	 * @param i  the number of mutants
 	 * @param n  the size of the population
@@ -562,7 +560,6 @@ public class Moran extends Discrete implements Static,
 	 * }
 	 * return sum / n;
 	 * </pre>
-	 * <p>
 	 *
 	 * @param n the size of the population
 	 * @return the conditional fixation time
@@ -627,7 +624,6 @@ public class Moran extends Discrete implements Static,
 	 * }
 	 * return (rhoA1 * tA1 * phi - sum / n) / rhoAi;
 	 * </pre>
-	 * <p>
 	 *
 	 * @param i     the number of mutants
 	 * @param n     the size of the population

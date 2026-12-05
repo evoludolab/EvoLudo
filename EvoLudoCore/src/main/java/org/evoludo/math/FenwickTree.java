@@ -35,7 +35,7 @@ package org.evoludo.math;
  * maintains prefix sums under updates and finds the position at which the
  * prefix sum exceeds a given value, both in time \(O(\log n)\).
  *
- * <h3>Requirements/notes:</h3>
+ * <h2>Requirements/notes:</h2>
  * <ol>
  * <li>Replaces linear scans that draw an element with probability
  * proportional to its weight, e.g. geometries that draw a node proportional to

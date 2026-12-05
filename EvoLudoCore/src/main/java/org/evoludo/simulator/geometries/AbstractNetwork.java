@@ -130,7 +130,7 @@ public abstract class AbstractNetwork extends AbstractGeometry {
 	 * Discard all links and start building again, e.g. to retry a random
 	 * construction or to reserve capacity once the degrees are known.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>Neighbourhoods start with room for {@code capacity[i]} links, e.g. the
 	 * target degree, and double their capacity whenever they are full.</li>
@@ -285,7 +285,7 @@ public abstract class AbstractNetwork extends AbstractGeometry {
 	 * realise the requested degree sequence. Must be called while building, see
 	 * {@link #build()}.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>The {@code degree} array is expected to be sorted in descending order.
 	 * <li>For connected graphs a connected core is built first, which links nodes

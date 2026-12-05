@@ -77,7 +77,7 @@ public class SquareGeometry extends AbstractLattice {
 	 * Variant-specific initializers for standard stencils are available to
 	 * subclasses.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>Population size must be a perfect square \(N=n^2\).
 	 * <li>Admissible connectivities are \((2m+1)^2-1\) for Moore-type stencils

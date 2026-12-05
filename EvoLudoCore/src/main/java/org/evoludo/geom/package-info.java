@@ -29,6 +29,21 @@
 //
 
 /**
- * The geometric utilities for working with shapes and spatial relationships.
+ * Lightweight geometry in two and three dimensions for laying out and drawing
+ * networks, trajectories, phase planes and simplices.
+ * <p>
+ * The package provides points, vectors, lines, rectangles, paths and affine
+ * transforms that compile with GWT and hence run in the browser as well as in
+ * the JRE. Classes with an AWT counterpart are adapted from
+ * {@code java.awt.geom}, which GWT does not support, and keep its semantics.
+ * Unlike AWT, they implement only what EvoLudo needs: there is no
+ * {@code Shape} hierarchy, and methods are added as they are required.
+ * <p>
+ * Note that names do not always match AWT: {@link Segment2D}, not
+ * {@link Line2D}, replaces {@code java.awt.geom.Line2D.Double}, whereas
+ * {@code Line2D} represents straight lines of infinite length.
+ *
+ * @see org.evoludo.simulator.Network2D
+ * @see org.evoludo.simulator.Network3D
  */
 package org.evoludo.geom;

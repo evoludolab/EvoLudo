@@ -29,6 +29,14 @@
 //
 
 /**
- * Custom modules for running simulations on the command line.
+ * Programs for running simulations on the command line, each designed to
+ * address a particular research question.
+ * <p>
+ * Each program extends a module, e.g. {@link simMoran} extends
+ * {@link org.evoludo.simulator.modules.Moran}, and adds the measurements and
+ * output for its study. The publications that report the results are cited
+ * in the documentation of each program. The module {@code EvoLudoTest} adds
+ * {@code TestEvoLudo}, which runs the regression tests against reference
+ * results.
  */
 package org.evoludo.simulator.exec;

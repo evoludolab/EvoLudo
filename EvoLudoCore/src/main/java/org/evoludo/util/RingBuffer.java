@@ -213,7 +213,7 @@ public class RingBuffer<T> implements Iterable<T> {
 	 * Append new <code>entry</code> to ring buffer. If buffer is at capacity, the
 	 * oldest entry is removed.
 	 * 
-	 * <h3>Important:</h3>
+	 * <h4>Important:</h4>
 	 * Must create <em>copy</em> of data/array for adding to buffer. Otherwise,
 	 * any subsequent changes to the data will also change the buffer. Copying
 	 * of the entry cannot be reliably done in RingBuffer without reflection or
@@ -322,7 +322,7 @@ public class RingBuffer<T> implements Iterable<T> {
 	 * entry has index 0, the one before index 1, etc. up the buffer size-1 (or its
 	 * capacity-1, if the buffer is at capacity).
 	 * 
-	 * <h3>Important:</h3>
+	 * <h4>Important:</h4>
 	 * Must create <em>copy</em> of data/array for including in buffer. Otherwise,
 	 * any subsequent changes to the data will also change the buffer. Copying
 	 * of the entry cannot be reliably done in RingBuffer without reflection or
@@ -360,7 +360,7 @@ public class RingBuffer<T> implements Iterable<T> {
 	/**
 	 * Replace most recent entry in ring buffer with <code>entry</code>.
 	 * 
-	 * <h3>Important:</h3>
+	 * <h4>Important:</h4>
 	 * Must create <em>copy</em> of data/array for including in buffer. Otherwise,
 	 * any subsequent changes to the data will also change the buffer. Copying
 	 * of the entry cannot be reliably done in RingBuffer without reflection or

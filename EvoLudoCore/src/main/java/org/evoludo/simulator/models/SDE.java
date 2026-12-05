@@ -293,7 +293,7 @@ public class SDE extends ODE {
 	 * For stochastic differential equations Gaussian distributed white noise is
 	 * added.
 	 *
-	 * <h3>Implementation Notes:</h3>
+	 * <h4>Implementation Notes:</h4>
 	 * Non-ecological replicator dynamics uses the closed forms
 	 * {@link #process2TraitsNoise(int, double, double, double)}/
 	 * {@link #process3TraitsNoise(double)} for 2 or 3 traits. Ecological

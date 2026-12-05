@@ -495,7 +495,7 @@ public enum GeometryType implements CLOption.Key {
 	/**
 	 * Helper method to check uniqueness of the geometry {@code geo}.
 	 * 
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * Hierarchical geometries require recursive checks of uniqueness.
 	 * 
 	 * @return {@code true} if geometry is unique

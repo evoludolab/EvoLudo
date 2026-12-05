@@ -1732,7 +1732,7 @@ public abstract class Continuous extends Module<Continuous> {
 	/**
 	 * Helper method to determine the minimum or maximum payoff.
 	 * 
-	 * <h3>Implementation notes:</h3>
+	 * <h4>Implementation notes:</h4>
 	 * Repeatedly calls
 	 * {@link #findExtrema(double[], double[], int[], int[], double[][], double[][], double[], double[], int[], int[], double, int, double)}
 	 * with the most promising interval in each trait for residents and mutants,
@@ -1808,7 +1808,7 @@ public abstract class Continuous extends Module<Continuous> {
 	/**
 	 * Helper method to find the minimum or maximum payoff.
 	 * 
-	 * <h3>Implementation notes:</h3>
+	 * <h4>Implementation notes:</h4>
 	 * The function returns the maximum payoff after discretizing each trait of both
 	 * the resident and the mutant into {@code MINMAX_STEPS} intervals. The function
 	 * is recursively called for each trait. The indices of the cell (discretized
@@ -1872,7 +1872,7 @@ public abstract class Continuous extends Module<Continuous> {
 	 * Helper method to find the minimum or maximum payoff for <em>monomorphic</em>
 	 * populations.
 	 * 
-	 * <h3>Implementation notes:</h3>
+	 * <h4>Implementation notes:</h4>
 	 * This is essentially the same but simplified hill climber process in
 	 * {@link #findExtremalScore(boolean)} under the constraint that the population
 	 * is monomorphic, i.e. that the resident and mutant traits are identical.
@@ -1926,7 +1926,7 @@ public abstract class Continuous extends Module<Continuous> {
 	 * Helper method to find the minimum or maximum payoff for <em>monomorphic</em>
 	 * populations.
 	 * 
-	 * <h3>Implementation notes:</h3>
+	 * <h4>Implementation notes:</h4>
 	 * This is essentially the same but simplified hill climber process in
 	 * {@link #findExtrema(double[], double[], int[], int[], double[][], double[][], double[], double[], int[], int[], double, int, double)}
 	 * under the constraint that the population is monomorphic, i.e. that the

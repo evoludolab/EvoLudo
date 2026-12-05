@@ -122,7 +122,7 @@ public abstract class Module<T extends Module<T>>
 	/**
 	 * List with all species in module including this one.
 	 * 
-	 * <h3>Important:</h3>
+	 * <h4>Important:</h4>
 	 * List should be shared with other populations (to simplify bookkeeping) but
 	 * the species list <em>CANNOT</em> be static! Otherwise it is impossible to run
 	 * multiple instances of modules/models concurrently!
@@ -668,7 +668,7 @@ public abstract class Module<T extends Module<T>>
 	/**
 	 * Sets the number of traits in this Module.
 	 * 
-	 * <h3>Note:</h3>
+	 * <h4>Note:</h4>
 	 * Changing the number of traits is a fairly involved change because it requires
 	 * re-allocating most memory. Most Modules set {@code nTraits} early on and
 	 * leave it unchanged.

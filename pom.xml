@@ -148,14 +148,18 @@
           <windowtitle>EvoLudo: in silico evolution</windowtitle>
           <overview>${basedir}/EvoLudoCore/src/main/javadoc/overview.html</overview>
           <header><![CDATA[
-          <script src='https://polyfill.io/v3/polyfill.min.js?features=es6'></script>
           <script id='MathJax-script' async src='https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js'></script>
           ]]>
           </header>
           <bottom><![CDATA[
+          <style>
+            a.evoludo-footer-link:link, a.evoludo-footer-link:visited { color:#fff; font-weight:bold; }
+            a.evoludo-footer-link[href]:hover, a.evoludo-footer-link[href]:focus { color:var(--link-color-active); }
+            main a.evoludo-footer-link:not(:hover):not(:focus)::after { filter:brightness(0) invert(1); }
+          </style>
           <div style='background-color:#4D7A97; color:#fff; width:100%; height:2.8em; font-size:14px;'>
           <span style='float:left; margin:12px;'>Copyright © Christoph Hauert {inceptionYear}–{currentYear} 
-            <span class='evoludo-footer-link' style='color:var(--selected-background-color) !important; font-weight:bold;'>{organizationName}.</span>
+            <a class='evoludo-footer-link' href='${project.organization.url}'>${project.organization.name}</a>.
           </span>
           <span style='float:right; margin:12px;'>${evoludo.build}&nbsp;(revision ${evoludo.commit})</span>
           </div>
@@ -163,12 +167,9 @@
           </bottom>
           <!-- JDK 11 needed to generate docs with frames -->
           <!-- <javadocExecutable>${javadoc.exe}</javadocExecutable> -->
-          <!-- 1) accessibility throws errors about headers out of sequence but at the same time
-               javadoc does not appear to offer any way to format longer text, e.g. for more
-               comprehensive introductions to a class. 
-               2) reference throws errors for unresolved references, e.g. those to classes in 
+          <!-- reference throws errors for unresolved references, e.g. those to classes in 
                other modules. this can only be verified at the time of aggregating the documentation. -->
-          <doclint>all,-accessibility,-reference</doclint>
+          <doclint>all,-reference</doclint>
           <tags>
             <tag>
               <name>evoludo.note</name>
@@ -205,7 +206,7 @@
             <phase>site</phase>
             <configuration>
               <!-- Specific configuration for the aggregate report -->
-              <doclint>all,-accessibility</doclint>
+              <doclint>all</doclint>
             </configuration>
           </execution>
         </executions>
@@ -430,16 +431,13 @@
               <quiet>false</quiet>
               <verbose>true</verbose>
               <failOnWarnings>false</failOnWarnings>
-              <!-- 1) accessibility throws errors about headers out of sequence but at the same time
-                  javadoc does not appear to offer any way to format longer text, e.g. for more
-                  comprehensive introductions to a class. 
-                  2) reference throws errors for unresolved references, e.g. those to classes in 
+              <!-- reference throws errors for unresolved references, e.g. those to classes in 
                   other modules. this can only be verified at the time of aggregating the documentation. -->
-              <doclint>all,-accessibility,-reference</doclint>
+              <doclint>all,-reference</doclint>
               <additionalJOptions>
                 <additionalJOption>-Xmaxwarns</additionalJOption>
                 <additionalJOption>9999</additionalJOption>
-                <additionalJOption>-Xdoclint:all,-accessibility,-reference</additionalJOption>
+                <additionalJOption>-Xdoclint:all,-reference</additionalJOption>
                 <additionalJOption>--allow-script-in-comments</additionalJOption>
               </additionalJOptions>
             </configuration>

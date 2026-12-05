@@ -29,9 +29,13 @@
 //
 
 /**
- * The views to visualize results and interact with evolutionary models. This
- * includes interfaces for modules to implement and advertise their graphical
- * capabilities in an implementation agnostic manner. In addition, included are
- * also implementations of various graphical visualizations for GWT and JRE.
+ * Views visualize the state of models and let users interact with them.
+ * <p>
+ * Modules request views by implementing the {@code Has*} interfaces, e.g.
+ * {@link HasPop2D} or {@link HasS3}, which keeps modules independent of the
+ * graphics of each platform. The views themselves are implemented in the
+ * modules {@code EvoLudoGWT}, for the browser, and {@code EvoLudoJRE}, for the
+ * desktop, and include time series, histograms, phase planes, simplices, and
+ * population structures in two and three dimensions.
  */
 package org.evoludo.simulator.views;

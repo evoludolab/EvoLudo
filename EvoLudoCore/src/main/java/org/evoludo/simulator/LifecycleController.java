@@ -192,7 +192,7 @@ class LifecycleController {
 	/**
 	 * Unload current module to free up resources.
 	 * 
-	 * <h3>Implementation note:</h3>
+	 * <h4>Implementation note:</h4>
 	 * Called from {@link #loadModule(String)} to first unload the active module or
 	 * triggered by GWT's {@link org.evoludo.EvoLudoWeb#onUnload()}, i.e. when
 	 * unloading the GWT application.

@@ -78,7 +78,7 @@ public class SuperstarGeometry extends AbstractGeometry {
 	 * selection. Reservoir nodes within each petal connect to the hub via a linear
 	 * chain while the hub connects back to all reservoir nodes.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>Population size \(N=(r+k-1)p+1\) with \(r,k,p\) integer.
 	 * <li>Strong amplification requires \(r\gg k,p\).

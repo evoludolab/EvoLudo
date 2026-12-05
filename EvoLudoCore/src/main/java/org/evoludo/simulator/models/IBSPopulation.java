@@ -288,7 +288,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	/**
 	 * Best-response update.
 	 * 
-	 * <h3>Important:</h3>
+	 * <h4>Important:</h4>
 	 * <ol>
 	 * <li>The array <code>group</code> is untouchable because it may refer to the
 	 * population structure. Any change would also permanently change the structure.
@@ -920,7 +920,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * Optimization: Flag to indicate whether adjusting instead of recalculating
 	 * scores is possible.
 	 * 
-	 * <h3>Notes:</h3>
+	 * <h4>Notes:</h4>
 	 * <ol>
 	 * <li>Adjusting scores is only feasible if all individuals have a fixed number
 	 * of interactions. For example, if all individuals always interact with all
@@ -1296,7 +1296,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * <strong>Important:</strong> This method is highly time sensitive. Any
 	 * optimization effort is worth making.
 	 * 
-	 * <h3>Discussions/extensions:</h3>
+	 * <h4>Discussions/extensions:</h4>
 	 * <ol>
 	 * <li>Should picking include vacant sites, or not, or selectable?
 	 * <li>Currently vacant sites are excluded for fitness based picking but not for
@@ -1736,7 +1736,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * \(o(1/N)\), where \(N\) is the population size). In contrast in the spatial
 	 * Moran process the offspring replaces a <em>neighbour</em> of the parent.
 	 *
-	 * <h3>Notes:</h3>
+	 * <h4>Notes:</h4>
 	 * <ol>
 	 * <li>The parent is never picked.
 	 * <li>Vacant sites are picked with the same probability as occupied ones.
@@ -1908,7 +1908,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * Adjust scores of focal player {@code me} and its neighbours (interaction
 	 * partners).
 	 * 
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>This optimized method is only applicable if
 	 * {@link IBSGroup#SAMPLING_ALL}
@@ -1987,7 +1987,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * ({@code incr &gt; 0} or removing, {@code incr &lt; 0}) {@code newscore} as
 	 * the result of {@code incr} interactions.
 	 * 
-	 * <h3>Important:</h3>
+	 * <h4>Important:</h4>
 	 * <ol>
 	 * <li>Traits are already committed when adding scores
 	 * (<code>incr&gt;0</code>).
@@ -2105,7 +2105,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * <p>
 	 * <strong>Important:</strong> traits must not yet have been committed.
 	 * 
-	 * <h3>Discussions/extensions:</h3>
+	 * <h4>Discussions/extensions:</h4>
 	 * Revise the entire trait updating procedure: it's inefficient to first
 	 * reset scores then update traits then update score...
 	 * 
@@ -2206,7 +2206,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * Keep track of highest score through a reference to the corresponding
 	 * individual.
 	 * 
-	 * <h3>Discussions/extensions:</h3>
+	 * <h4>Discussions/extensions:</h4>
 	 * <ol>
 	 * <li>Keeping track of the lowest performing individual is very costly because
 	 * the poor performers are much more likely to get updated. In contrast, the
@@ -2279,7 +2279,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * Perform a single IBS step, i.e. update one individual for asynchronous
 	 * updates or once the entire population for synchronous updates.
 	 * 
-	 * <h3>Discussions/extensions</h3>
+	 * <h4>Discussions/extensions</h4>
 	 * <ol>
 	 * <li>Implement Wright-Fisher update.
 	 * <li>How to scale realtime with multiple populations? How to define a
@@ -2506,7 +2506,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	/**
 	 * Update focal individual with index {@code focal} for debugging.
 	 * 
-	 * <h3>Notes:</h3>
+	 * <h4>Notes:</h4>
 	 * <ul>
 	 * <li>Must remain in sync with population updates in IBS and step().</li>
 	 * <li>For debugging only; time not advanced.</li>
@@ -3281,7 +3281,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * changed in discrete modules. Whether the individuals score is reset depends
 	 * on {@link #playerScoring}.
 	 * 
-	 * <h3>Notes:</h3>
+	 * <h4>Notes:</h4>
 	 * <ol>
 	 * <li>If the scores of two reference individuals tie but exceed the focal
 	 * individual's score, expert advice is needed.
@@ -3346,7 +3346,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * Whether the individuals score is reset depends on
 	 * {@link #playerScoring}.
 	 * 
-	 * <h3>Notes:</h3>
+	 * <h4>Notes:</h4>
 	 * For the best update it does not matter whether scores are averaged or
 	 * accumulated.
 	 * 
@@ -4499,7 +4499,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * example, adjusting scores is feasible in well-mixed populations for discrete
 	 * traits.
 	 * 
-	 * <h3>Requirements:</h3>
+	 * <h4>Requirements:</h4>
 	 * <dl>
 	 * <dt>Group.SAMPLING_ALL</dt>
 	 * <dd>individuals need to be interacting with all their neighbours (not just a
@@ -5140,7 +5140,7 @@ public abstract class IBSPopulation<M extends Module<?>, P extends IBSPopulation
 	 * Generates a histogram of the fitness distribution in this population. The
 	 * result is returned in the array {@code bins}.
 	 * 
-	 * <h3>Notes:</h3>
+	 * <h4>Notes:</h4>
 	 * <ol>
 	 * <li>{@code bins} is a 2D array because discrete models generate histograms
 	 * for each trait separately.

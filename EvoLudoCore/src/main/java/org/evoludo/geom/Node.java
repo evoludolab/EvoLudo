@@ -34,7 +34,7 @@ package org.evoludo.geom;
  * Interface representing a (network) node in 2D or 3D space with a position and
  * a radius.
  * 
- * <h3>Work in progress...</h3>
+ * <h2>Work in progress...</h2>
  * Rudimentary implementation, taylored to the current needs. Could be made more
  * useful/powerful.
  * 

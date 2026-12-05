@@ -845,7 +845,7 @@ public class ODE extends Model implements DModel {
 	/**
 	 * {@inheritDoc}
 	 * 
-	 * <h3>Implementation Notes:</h3> Before:
+	 * <h4>Implementation Notes:</h4> Before:
 	 * <ol>
 	 * <li><code>yt</code> current state
 	 * <li><code>ft</code> current fitness
@@ -948,7 +948,7 @@ public class ODE extends Model implements DModel {
 	 * Helper method to check whether the squared distance <code>dist2</code>
 	 * qualifies to signal convergence.
 	 * 
-	 * <h3>Implementation Notes:</h3>
+	 * <h4>Implementation Notes:</h4>
 	 * <ol>
 	 * <li>ODE's can converge even with non-zero mutation rates
 	 * <li>step size may keep decreasing without ever reaching the accuracy
@@ -1818,7 +1818,7 @@ public class ODE extends Model implements DModel {
 	 * next attempted time step, <code>spread * dtTry</code>, is below
 	 * {@link #accuracy}.
 	 *
-	 * <h3>Implementation Notes:</h3>
+	 * <h4>Implementation Notes:</h4>
 	 * <ol>
 	 * <li>Freezing must be decided jointly for all species. Freezing a species
 	 * once it alone is indifferent stalls it just outside the indifference band

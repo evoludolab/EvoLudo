@@ -203,7 +203,7 @@ public class IBSGroup {
 	/**
 	 * The flag indicating whether to include the focal individual when sampling.
 	 * 
-	 * <h3>Notes</h3>
+	 * <h4>Notes</h4>
 	 * In the original Moran process the offspring can replace the parent. Hence,
 	 * for reference groups in well-mixed populations it makes sense to include
 	 * the focal individual. In contrast, self-interactions may simplify some

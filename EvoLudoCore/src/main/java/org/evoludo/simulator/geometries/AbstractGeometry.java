@@ -440,7 +440,7 @@ public abstract class AbstractGeometry {
 	 * the same lattice structure even if connectivities or boundary conditions are
 	 * different.
 	 *
-	 * <h3>Examples:</h3>
+	 * <h4>Examples:</h4>
 	 * A single graphical representation is adequate:
 	 * <ol>
 	 * <li>if the interaction and competition graphs are identical,
@@ -449,7 +449,7 @@ public abstract class AbstractGeometry {
 	 * <li>but not if the interaction and competition graphs are separate instances
 	 * of the same random structure, e.g. random regular graphs.
 	 * </ol>
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>Tooltips need to be careful to report the different graphs and
 	 * neighborhoods properly.
@@ -729,7 +729,7 @@ public abstract class AbstractGeometry {
 	 * e.g. lattices require square numbers of nodes or named graphs a fixed number
 	 * of nodes. By default any size is feasible.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>Must neither change the geometry nor log warnings. Warnings about
 	 * adjusted sizes are up to the caller, which knows whether the size was
@@ -939,7 +939,7 @@ public abstract class AbstractGeometry {
 	/**
 	 * Check if current geometry unique. Only unique geomteries need to be encoded.
 	 * 
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>Lattices etc. are not unique because they can be identically recreated.
 	 * <li>Complete graphs, stars, wheels, etc. are not unique.
@@ -959,7 +959,7 @@ public abstract class AbstractGeometry {
 	 * Check if graph is connected, i.e. whether all nodes can be reached from node
 	 * {@code 0} along outgoing links.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * The breadth-first search is iterative and requires \(O(N+L)\) time for
 	 * \(N\) nodes and \(L\) links.
 	 *
@@ -992,7 +992,7 @@ public abstract class AbstractGeometry {
 	/**
 	 * Add/rewire directed and undirected random links.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>By default links are rewired following Watts and Strogatz (1998): each
 	 * link is rewired with probability {@code rewire} by keeping one end and
@@ -1098,7 +1098,7 @@ public abstract class AbstractGeometry {
 	/**
 	 * Rewire links following Watts and Strogatz (1998), which changes degrees.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>Every link is considered once and rewired with probability
 	 * {@code prob}: one end is kept and the other is reconnected to a node drawn
@@ -1165,7 +1165,7 @@ public abstract class AbstractGeometry {
 	/**
 	 * Rewire links while preserving the (in- and out-) degrees of all nodes.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>Pairs of links swap their ends (Maslov and Sneppen, 2002), which
 	 * preserves the (in- and out-) degrees of all nodes. Undirected graphs swap
@@ -1386,7 +1386,7 @@ public abstract class AbstractGeometry {
 	 * {@code prev} and {@code next} require separate calls. Assumes that
 	 * {@code prev} is present.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>Incoming links often list the neighbours in the same order as outgoing
 	 * links, e.g. in networks built with {@link #addEdgeAt(int, int)}, and the
@@ -1415,7 +1415,7 @@ public abstract class AbstractGeometry {
 	/**
 	 * Add random links (or edges for undirected graphs).
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * The number of links added is \(N_\text{add}=N_\text{links}
 	 * p_\text{add}\), where \(N_\text{links}\) excludes links to the same site
 	 * of inter-species interactions. Self-connections and double links are
@@ -1496,7 +1496,7 @@ public abstract class AbstractGeometry {
 	/**
 	 * Add a directed link from {@code from} to {@code to}.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>The neighbourhoods of {@code from} and {@code to} are copied into arrays
 	 * that are longer by one, which takes time proportional to their degrees.
@@ -1682,7 +1682,7 @@ public abstract class AbstractGeometry {
 	/**
 	 * Draw a neighbour of node {@code focal} uniformly at random.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * Subclasses may draw neighbours differently, e.g. hierarchical structures
 	 * draw from higher levels of the hierarchy with some probability, see
 	 * {@link HierarchicalGeometry#pickNeighbor(int, boolean)}.
@@ -1743,7 +1743,7 @@ public abstract class AbstractGeometry {
 	/**
 	 * Check consistency of links.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>Self connections are unacceptable.
 	 * <li>Double links between nodes are unacceptable.
@@ -1880,7 +1880,7 @@ public abstract class AbstractGeometry {
 	/**
 	 * Clone geometry.
 	 * 
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>Overrides {@link java.lang.Object#clone() clone()} in
 	 * {@link java.lang.Object} but conflicts with GWT's aversion to
@@ -1931,7 +1931,7 @@ public abstract class AbstractGeometry {
 	 * Update this geometry to the requested size if this changes its effective
 	 * structure.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>{@link #check()} reports every adjustment of the requested settings,
 	 * including rounding the size to the one the geometry already has, or
@@ -2132,7 +2132,7 @@ public abstract class AbstractGeometry {
 	 * Decode the geometry from the plist. The structure is encoded in map which
 	 * provides array of neighbor indices for each individual index.
 	 * 
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * The population (including its geometry/geometries) must already have been
 	 * initialized. This only restores a particular (unique) geometry.
 	 * 
@@ -2175,7 +2175,7 @@ public abstract class AbstractGeometry {
 	 * alone. The order matters because random neighbours are drawn based on their
 	 * position, and restored states must continue exactly where they left off.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>Undirected graphs: incoming links in the same order as outgoing links.
 	 * Undirected networks built with {@link #addEdgeAt(int, int)} already satisfy
@@ -2206,7 +2206,7 @@ public abstract class AbstractGeometry {
 	 * the end of {@link #init()}; their connectivity must include the link, see
 	 * {@link #checkSettings()}. Does nothing for interactions within a species.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>The node is listed first among its outgoing links, as in lattices.</li>
 	 * <li>Undirected graphs list the node first among its incoming links as well,

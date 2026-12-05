@@ -87,10 +87,12 @@ public abstract class RNGDistribution {
 	/**
 	 * Slack for the last-resort catch of accumulated rounding errors when drawing
 	 * a weighted random index by exhausting a random draw against a running total
-	 * (Gillespie/roulette-wheel sampling), used here in {@link #nextHit} and, for
-	 * the same purpose, in {@code IBSPopulation}'s {@code pickFit*} methods and
-	 * {@code DemesTBT}. Deliberately looser than {@link #EPS}: the accumulation
-	 * runs over up to a few hundred terms of potentially large magnitude.
+	 * (Gillespie/roulette-wheel sampling), used here in
+	 * {@link Gillespie#nextHit(double[], double)} and, for the same purpose, in
+	 * {@code IBSPopulation.pickLastResort}, the shared fallback of the
+	 * {@code pickFit*} methods and of {@code DemesTBT}. Deliberately looser than
+	 * {@link #EPS}: the accumulation runs over up to a few hundred terms of
+	 * potentially large magnitude.
 	 */
 	public static final double EPS_PICK = 1e-6;
 
@@ -370,7 +372,7 @@ public abstract class RNGDistribution {
 	 * returned. The binary search places its first probe at <code>start</code>,
 	 * typically the mean of the distribution.
 	 *
-	 * <h3>Requirements:</h3>
+	 * <h4>Requirements:</h4>
 	 * <ol>
 	 * <li><code>cdf</code> must be non-decreasing with
 	 * <code>cdf[cdf.length - 1] = 1</code>.

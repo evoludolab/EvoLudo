@@ -417,6 +417,15 @@ public class EvoLudoGWT extends EvoLudo {
 	 * @see #scheduleRepeating()
 	 */
 	class RunTimer extends Timer {
+
+		/**
+		 * Create a new timer for running models.
+		 */
+		RunTimer() {
+			// javadoc flags implicit default constructors, while sonar requires
+			// a comment in empty methods/constructors
+		}
+
 		@Override
 		public void run() {
 			runGuarded("running the model", EvoLudoGWT.this::next);

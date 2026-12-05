@@ -29,6 +29,20 @@
 //
 
 /**
- * EvoLudo - A platform for the exploration of evolutionary models.
+ * EvoLudo, a platform for the interactive exploration of evolutionary
+ * dynamics in individual based simulations and differential equations.
+ * <p>
+ * The same code runs in the browser, compiled with GWT, and in the JRE, e.g.
+ * for long simulations on the command line. Platform-neutral code resides in
+ * the module {@code EvoLudoCore}, while {@code EvoLudoGWT} and
+ * {@code EvoLudoJRE} add the user interfaces and graphics of each platform.
+ * In the browser, {@code EvoLudoWeb} in this package is the entry point.
+ * <p>
+ * The engine in {@link org.evoludo.simulator} combines a module from
+ * {@link org.evoludo.simulator.modules}, which defines the traits and
+ * interactions of individuals, with a model from
+ * {@link org.evoludo.simulator.models}, which generates the resulting
+ * dynamics, and shows the results in the views of
+ * {@link org.evoludo.simulator.views}.
  */
 package org.evoludo;

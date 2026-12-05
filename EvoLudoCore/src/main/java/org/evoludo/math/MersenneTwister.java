@@ -482,7 +482,7 @@ public class MersenneTwister {
 	 * bigger than an int (Mersenne Twister only uses the first 32 bits for its
 	 * seed).
 	 * 
-	 * <h3>Implementation Notes:</h3>
+	 * <h4>Implementation Notes:</h4>
 	 * <ol>
 	 * <li>This method delegates to
 	 * {@link #initializeWithSeed(MersenneTwister, long)} to perform the actual

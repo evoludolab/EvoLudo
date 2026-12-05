@@ -57,7 +57,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  * undirected graphs run both ways. They catch errors that reference tests would
  * simply record as the expected result.
  *
- * <h3>JUnit in a nutshell</h3>
+ * <h2>JUnit in a nutshell</h2>
  * <ul>
  * <li>Every method annotated with {@link Test @Test} is a test. JUnit creates
  * an instance of this class, runs the method and reports a failure if it

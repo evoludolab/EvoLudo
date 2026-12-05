@@ -70,7 +70,7 @@ import com.google.gwt.user.client.Command;
  * the context menu allows to select the traits shown along the horizontal and
  * vertical axes.
  *
- * <h3>Responsibilities</h3>
+ * <h2>Responsibilities</h2>
  * <ul>
  * <li>Create and manage one PopGraph2D per species module returned by the
  * engine.
@@ -86,7 +86,7 @@ import com.google.gwt.user.client.Command;
  * modules).</li>
  * </ul>
  *
- * <h3>Behavioral notes</h3>
+ * <h2>Behavioral notes</h2>
  * <ul>
  * <li>The number of bins per axis is configurable from the context menu
  * (100/200/500), with {@code DEFAULT_BINS} (100) as the initial value. For
@@ -99,8 +99,6 @@ import com.google.gwt.user.client.Command;
  * {@link Continuous} module's reported trait min/max; changes to those ranges
  * trigger
  * a hard reset of the corresponding PopGraph2D.</li>
- * <li>The view currently only supports {@link Data#TRAIT} type; calls with
- * other {@link Data} types throw {@code UnsupportedOperationException}.</li>
  * <li>The tooltip content formats trait interval(s), frequency, and (for 1D
  * histograms) the associated time slice.</li>
  * <li>Trait selection via the context menu is available when the module exposes
@@ -110,7 +108,7 @@ import com.google.gwt.user.client.Command;
  * <li>Export formats supported by this view are SVG and PNG.</li>
  * </ul>
  *
- * <h3>Collaborators</h3>
+ * <h2>Collaborators</h2>
  * <ul>
  * <li>{@link EvoLudoGWT} engine — provides modules, configuration, and model
  * time/updates.</li>
@@ -124,7 +122,7 @@ import com.google.gwt.user.client.Command;
  * storage size.</li>
  * </ul>
  *
- * <h3>Notes</h3>
+ * <h2>Notes</h2>
  * Histogram data are copied into the shared bins buffer and immediately applied
  * to the graph's data arrays. This avoids repeated allocations but means that
  * graphs cannot retain history independently.

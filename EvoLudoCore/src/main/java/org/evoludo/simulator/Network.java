@@ -638,7 +638,7 @@ public abstract class Network<N extends Node> extends AbstractList<N> implements
 	 * short-range penalties here, for example to discourage overlap between nodes
 	 * with finite size.
 	 * 
-	 * <h3>Note:</h3>
+	 * <h4>Note:</h4>
 	 * To prevent disjoint parts of a network (and unstructured populations, in
 	 * particular) to continue to fly apart, the repulsion changes sign, i.e. turns
 	 * into attraction, once the distance between nodes exceeds the radius of the

@@ -366,7 +366,7 @@ public class KeyHandler {
 	 * {@link #onKeyUp(String)}. The set of keys handled by {@code onKeyUp} and
 	 * {@code onKeyDown} should be disjoint.
 	 * 
-	 * <h3>Implementation Notes:</h3>
+	 * <h4>Implementation Notes:</h4>
 	 * <ul>
 	 * <li>{@code keydown} events are ignored if:
 	 * <ol>
@@ -476,7 +476,7 @@ public class KeyHandler {
 	 * keys handled by {@code onKeyUp} and {@code onKeyDown} should be
 	 * disjoint.
 	 * 
-	 * <h3>Implementation Notes:</h3>
+	 * <h4>Implementation Notes:</h4>
 	 * <ul>
 	 * <li>{@code keyup} events are ignored if:
 	 * <ol>

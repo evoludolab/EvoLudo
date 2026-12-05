@@ -65,7 +65,7 @@ import org.evoludo.simulator.modules.Module;
  * maintaining one or more PopGraph2D subviews that display the current state of
  * a Module (species) in either individual‑based spatial (IBS) or PDE modes.
  *
- * <h3>Responsibilities</h3>
+ * <h2>Responsibilities</h2>
  * <ul>
  * <li>Allocate and arrange one or more PopGraph2D instances according to the
  * model type (IBS vs PDE) and the number of species.</li>
@@ -81,7 +81,7 @@ import org.evoludo.simulator.modules.Module;
  * <li>Provide export capabilities for graph content (SVG, PNG).</li>
  * </ul>
  *
- * <h3>Behavior notes</h3>
+ * <h2>Behavior notes</h2>
  * <ul>
  * <li>For IBS (individual-based spatial) models, {@code Pop2D} may create
  * separate
@@ -108,7 +108,7 @@ import org.evoludo.simulator.modules.Module;
  * </li>
  * </ul>
  *
- * <h3>Usage and integration</h3>
+ * <h2>Usage and integration</h2>
  * <ul>
  * <li>Pop2D is constructed with an {@code EvoLudoGWT} engine (the simulation
  * controller)
@@ -122,7 +122,7 @@ import org.evoludo.simulator.modules.Module;
  * from arbitrary threads.</li>
  * </ul>
  *
- * <h3>Implementation details</h3>
+ * <h2>Implementation details</h2>
  * <ul>
  * <li>Extends {@code GenericPop<String, Network2D, PopGraph2D>} and follows
  * that
@@ -137,7 +137,7 @@ import org.evoludo.simulator.modules.Module;
  * engine's chosen {@code ColorModelType}.</li>
  * </ul>
  *
- * <h3>Limitations and assumptions</h3>
+ * <h2>Limitations and assumptions</h2>
  * <ul>
  * <li>PDE mode is currently restricted to single-species.</li>
  * <li>Assumes modules provide geometry information via {@code AbstractGeometry}

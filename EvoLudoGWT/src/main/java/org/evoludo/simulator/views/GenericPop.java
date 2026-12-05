@@ -67,7 +67,7 @@ import org.evoludo.util.Formatter;
  * as {@code Pop2D} or {@code Pop3D} to determine the concrete geometry string
  * used in the name).
  * 
- * <h3>Responsibilities:</h3>
+ * <h2>Responsibilities:</h2>
  * <ul>
  * <li>Manage lifecycle of graphs (initialisation, invalidation,
  * destruction).</li>

@@ -55,7 +55,7 @@ import com.google.gwt.user.client.Command;
  * a continuous trajectory over time and provides interactive controls to
  * configure which traits appear on the horizontal (X) and vertical (Y) axes.
  *
- * <h3>Responsibilities</h3>
+ * <h2>Responsibilities</h2>
  * <ul>
  * <li>Obtain the current model state (mean traits) and forward it to the
  * {@code ParaGraph} for plotting as a time‑stamped trajectory point.</li>
@@ -76,7 +76,7 @@ import com.google.gwt.user.client.Command;
  * where required).</li>
  * </ul>
  *
- * <h3>Key behavioral notes</h3>
+ * <h2>Key behavioral notes</h2>
  * <ul>
  * <li>Only a single ParaGraph is allocated and used by this view; the protected
  * {@code graph} field is a convenient reference to that single graph.</li>
@@ -109,7 +109,7 @@ import com.google.gwt.user.client.Command;
  * through the engine.</li>
  * </ul>
  *
- * <h3>Integration notes</h3>
+ * <h2>Integration notes</h2>
  * <ul>
  * <li>The view interacts with an {@code EvoLudoGWT} engine to obtain the
  * current Module and the associated model (for retrieving mean traits, update
@@ -122,11 +122,11 @@ import com.google.gwt.user.client.Command;
  * encapsulates projection and axis configuration logic.</li>
  * </ul>
  *
- * <h3>Export support</h3>
+ * <h2>Export support</h2>
  * The view advertises three export types: SVG, PNG and CSV of the trajectory
  * data.
  *
- * <h3>Usage</h3>
+ * <h2>Usage</h2>
  * Place the view into the application's UI container; call {@code reset(hard)}
  * after model or module changes to synchronize graph settings, and rely on the
  * engine's pacemaker to drive periodic {@code update} calls to append

@@ -276,7 +276,7 @@ public class HierarchicalGeometry extends AbstractLattice {
 
 	/**
 	 * {@inheritDoc}
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * Only well-mixed (complete) or square lattice graphs are currently supported.
 	 */
 	@Override
@@ -463,7 +463,7 @@ public class HierarchicalGeometry extends AbstractLattice {
 	 * {@code (1-w) w}, and so on. Within higher levels the neighbour is drawn
 	 * uniformly at random.
 	 *
-	 * <h3>Requirements/notes:</h3>
+	 * <h4>Requirements/notes:</h4>
 	 * <ol>
 	 * <li>If individuals are linked to all other members of their unit, one
 	 * hierarchy level is lost. This applies to well-mixed units as well as e.g.

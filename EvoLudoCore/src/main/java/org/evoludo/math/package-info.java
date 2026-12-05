@@ -29,6 +29,27 @@
 //
 
 /**
- * A collection of mathematical utilities and functions.
+ * Numerical utilities shared by models, simulations and graphics: random
+ * numbers, arithmetic, statistics and weighted sampling.
+ * <p>
+ * All classes compile with GWT and hence run in the browser as well as in the
+ * JRE. Most are collections of static methods operating on primitive types and
+ * arrays.
+ * <h2>Random numbers</h2>
+ * Simulations draw their random numbers from {@link RNGDistribution}, built on
+ * the {@link MersenneTwister} generator. It samples from the common discrete
+ * and continuous distributions as well as the waiting times of the Gillespie
+ * algorithm.
+ * <h2>Arithmetic</h2>
+ * {@link ArrayMath} provides element-wise operations, norms, distances and
+ * extrema of arrays, {@link Combinatorics} binomial coefficients and
+ * hypergeometric probabilities. {@link Functions} adds functions whose results
+ * must be identical in the JRE and in the browser, such as the fifth root.
+ * <h2>Statistics</h2>
+ * Means, variances, higher moments and correlations of samples and of
+ * probability distributions, see {@link Distributions}.
+ * <h2>Weighted sampling</h2>
+ * {@link FenwickTree} draws elements with probability proportional to integer
+ * weights, which may change between draws, in time \(O(\log n)\).
  */
 package org.evoludo.math;

@@ -62,7 +62,7 @@ import com.google.gwt.event.dom.client.TouchStartEvent;
  * network layouts) and providing custom drawing, hit-testing and user
  * interaction behavior.
  *
- * <h3>Responsibilities</h3>
+ * <h2>Responsibilities</h2>
  * <ul>
  * <li>Calculate layout bounds and element sizes for a variety of geometry
  * types based on the current canvas size and configuration.</li>
@@ -76,7 +76,7 @@ import com.google.gwt.event.dom.client.TouchStartEvent;
  * (e.g., for image export or printing).</li>
  * </ul>
  *
- * <h3>Supported Geometry Types</h3>
+ * <h2>Supported Geometry Types</h2>
  * <ul>
  * <li>TRIANGULAR — drawn as interleaved up/down triangles</li>
  * <li>HONEYCOMB — drawn as regular hexagons</li>
@@ -87,7 +87,7 @@ import com.google.gwt.event.dom.client.TouchStartEvent;
  * draw nodes and links; supports manual node shifting</li>
  * </ul>
  *
- * <h3>Key Concepts &amp; Fields</h3>
+ * <h2>Key Concepts &amp; Fields</h2>
  * <ul>
  * <li>data: a String[] holding per-node CSS color values used to paint each
  * cell/node.</li>
@@ -99,7 +99,7 @@ import com.google.gwt.event.dom.client.TouchStartEvent;
  * hitDragged indicates whether a node is currently being dragged.</li>
  * </ul>
  *
- * <h3>Interaction &amp; Events</h3>
+ * <h2>Interaction &amp; Events</h2>
  * <ul>
  * <li>Mouse Down: left-click resolves a node via findNodeAt and sets up
  * dragging
@@ -111,7 +111,7 @@ import com.google.gwt.event.dom.client.TouchStartEvent;
  * update tooltips as needed.</li>
  * </ul>
  *
- * <h3>Rendering</h3>
+ * <h2>Rendering</h2>
  * The paint method orchestrates drawing:
  * <ul>
  * <li>When a static lattice layout is available it delegates to dedicated
@@ -123,19 +123,19 @@ import com.google.gwt.event.dom.client.TouchStartEvent;
  * zoom) and manages a saved graphics state so drawing is isolated.</li>
  * </ul>
  *
- * <h3>Sizing &amp; Limits</h3>
+ * <h2>Sizing &amp; Limits</h2>
  * <ul>
  * <li>MIN_DW, MIN_DH and MIN_DR define minimum drawable dimensions; if elements
  * would be smaller than these thresholds, the graph is disabled and a
  * message is displayed.</li>
  * </ul>
  *
- * <h3>Performance</h3>
+ * <h2>Performance</h2>
  * Drawing operations use batching and occasional optimizations (e.g., reusing
  * fill style until it changes) but may still be expensive for very large
  * populations or frequent updates.
  *
- * <h3>Extensibility &amp; Limitations</h3>
+ * <h2>Extensibility &amp; Limitations</h2>
  * <ul>
  * <li>3D geometries (CUBE) are not represented graphically in this class and
  * will display an informational message.</li>
@@ -145,7 +145,7 @@ import com.google.gwt.event.dom.client.TouchStartEvent;
  * hit-testing until the layout completes.</li>
  * </ul>
  *
- * <h3>Styling</h3>
+ * <h2>Styling</h2>
  * CSS classes used by the component:
  * <ul>
  * <li>.evoludo-PopGraph2D — primary graph element</li>
@@ -157,7 +157,7 @@ import com.google.gwt.event.dom.client.TouchStartEvent;
  * frame)
  * are controlled by the associated style object.
  *
- * <h3>Usage</h3>
+ * <h2>Usage</h2>
  * Instantiate via the view/module infrastructure this project provides. Ensure
  * to call {@link #activate()} and allow {@link #calcBounds()} to run with the
  * appropriate canvas size; {@link #update()} should be invoked whenever the
@@ -189,7 +189,7 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 	 * population). Allocates the canvas and the label and retrieves the shared
 	 * tooltip and context menu.
 	 * 
-	 * <h3>CSS Style Rules</h3>
+	 * <h4>CSS Style Rules</h4>
 	 * <dl>
 	 * <dt>.evoludo-PopGraph2D</dt>
 	 * <dd>the graph element.</dd>
@@ -1077,7 +1077,7 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 	 * {@link MouseMoveEvent}s to drag the node. The node keeps following the mouse
 	 * (as closely as possible) even if the mouse leaves the graph.
 	 *
-	 * <h3>CSS Style Rules</h3>
+	 * <h4>CSS Style Rules</h4>
 	 * <dl>
 	 * <dt>.evoludo-cursorGrabNode</dt>
 	 * <dd>added to graph element.</dd>

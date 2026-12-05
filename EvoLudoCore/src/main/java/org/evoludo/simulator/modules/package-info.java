@@ -29,6 +29,20 @@
 //
 
 /**
- * The modules to implement various evolutionary models.
+ * Modules define the evolutionary models: the traits of individuals, their
+ * interactions, and how payoffs translate into fitness.
+ * <p>
+ * Every module extends {@link Module}, typically through {@link Discrete} or
+ * {@link Continuous} for discrete or continuous traits. A module declares the
+ * types of models that can generate its dynamics, see
+ * {@link org.evoludo.simulator.models.ModelType}, and requests views by
+ * implementing the {@code Has*} interfaces of
+ * {@link org.evoludo.simulator.views}.
+ * <p>
+ * The modules range from classic {@code 2×2} games and continuous social
+ * dilemmas to voluntary public goods games with punishment, as well as
+ * ecological and epidemiological dynamics. Shared ingredients, such as
+ * mutations, player updates and maps from payoffs to fitness, are provided as
+ * separate classes.
  */
 package org.evoludo.simulator.modules;
