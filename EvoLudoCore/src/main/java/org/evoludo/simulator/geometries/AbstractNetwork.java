@@ -95,8 +95,11 @@ public abstract class AbstractNetwork extends AbstractGeometry {
 	 * <li>The {@code degree} array is expected to be sorted in descending order.
 	 * <li>During construction, already connected pairs are rewired via
 	 * {@link #rewireNeighbourEdge(int, int, int[], int)} to avoid multiple edges.
-	 * <li>If a single node remains unmatched, the method attempts to break one of
-	 * the existing links and reconnect both endpoints to that final node.
+	 * <li>If a single node remains unmatched, the method breaks existing links
+	 * and reconnects both endpoints to that final node, until it lacks at most
+	 * one link. Hence, the requested degree sequence is realised exactly for an
+	 * even sum of degrees, while for an odd sum the last node remains one link
+	 * short.
 	 * </ol>
 	 *
 	 * @param degree the degree (outgoing link count) requested for every node
@@ -119,8 +122,16 @@ public abstract class AbstractNetwork extends AbstractGeometry {
 			return true;
 		if (todo < 0)
 			return false;
-		if (todo == 1)
-			return handleSingleUnmatched(core[0], full);
+		if (todo == 1) {
+			// the last node may lack more than two links; for an odd sum of
+			// degrees it remains one link short
+			int last = core[0];
+			while (degree[last] - out[last].length > 1) {
+				if (!handleSingleUnmatched(last, full))
+					return false;
+			}
+			return true;
+		}
 		throw new IllegalStateException("unreachable code reached in initGeometryDegreeDistr");
 	}
 
