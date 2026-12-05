@@ -30,16 +30,14 @@
 
 package org.evoludo.simulator.views;
 
-import java.awt.Color;
-
 import org.evoludo.graphics.GraphStyle;
 import org.evoludo.graphics.HistoGraph;
-import org.evoludo.simulator.ColorMap;
 import org.evoludo.simulator.ColorMapCSS;
 import org.evoludo.simulator.EvoLudoGWT;
 import org.evoludo.simulator.models.CModel;
 import org.evoludo.simulator.models.DModel;
 import org.evoludo.simulator.modules.Module;
+import org.evoludo.util.Color;
 
 /**
  * Histograms of the payoffs. Discrete modules show one histogram per trait
@@ -100,17 +98,17 @@ public class FitnessHistogram extends TraitHistogram {
 			style.graphColor = ColorMapCSS.Color2Css(Color.BLACK);
 			CModel cmodel = (CModel) model;
 			graph.addMarker(cmodel.getMinMonoScore(id),
-					ColorMapCSS.Color2Css(ColorMap.blendColors(color, Color.BLACK, 0.5)),
+					ColorMapCSS.Color2Css(color.darker(0.5)),
 					"minimum monomorphic payoff");
 			graph.addMarker(cmodel.getMaxMonoScore(id),
-					ColorMapCSS.Color2Css(ColorMap.blendColors(color, Color.WHITE, 0.5)),
+					ColorMapCSS.Color2Css(color.brighter(0.5)),
 					"maximum monomorphic payoff");
 		} else {
 			style.showLabel = true;
 			applyTraitLabel(graph);
 			double mono = ((DModel) model).getMonoScore(id, row);
 			if (!Double.isNaN(mono))
-				graph.addMarker(mono, ColorMapCSS.Color2Css(ColorMap.blendColors(color, Color.WHITE, 0.5)),
+				graph.addMarker(mono, ColorMapCSS.Color2Css(color.brighter(0.5)),
 						"monomorphic payoff");
 		}
 		return setXRange(style, model.getMinScore(id), model.getMaxScore(id));

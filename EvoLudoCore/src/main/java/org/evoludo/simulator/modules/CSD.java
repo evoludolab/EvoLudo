@@ -30,8 +30,6 @@
 
 package org.evoludo.simulator.modules;
 
-import java.awt.Color;
-
 import org.evoludo.simulator.EvoLudo;
 import org.evoludo.simulator.models.Model.HasIBS;
 import org.evoludo.simulator.modules.Features.Payoffs;
@@ -40,6 +38,7 @@ import org.evoludo.simulator.views.HasHistogram;
 import org.evoludo.simulator.views.HasMean;
 import org.evoludo.simulator.views.HasPop2D;
 import org.evoludo.simulator.views.HasPop3D;
+import org.evoludo.util.Color;
 
 /**
  * The module for investigating the evolutionary dynamics of the continuous

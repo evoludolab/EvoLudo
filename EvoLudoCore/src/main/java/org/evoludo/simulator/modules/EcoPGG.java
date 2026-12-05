@@ -30,8 +30,6 @@
 
 package org.evoludo.simulator.modules;
 
-import java.awt.Color;
-
 import org.evoludo.geom.Point2D;
 import org.evoludo.math.Combinatorics;
 import org.evoludo.simulator.EvoLudo;
@@ -49,6 +47,7 @@ import org.evoludo.util.CLODelegate;
 import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOption;
 import org.evoludo.util.CLOCategory;
+import org.evoludo.util.Color;
 
 /**
  * Cooperation in ecological public goods interactions.

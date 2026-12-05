@@ -30,7 +30,6 @@
 
 package org.evoludo.simulator.modules;
 
-import java.awt.Color;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -52,6 +51,7 @@ import org.evoludo.util.CLOCategory;
 import org.evoludo.util.CLODelegate;
 import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOption;
+import org.evoludo.util.Color;
 import org.evoludo.util.Formatter;
 import org.evoludo.util.Plist;
 
@@ -158,9 +158,9 @@ public class NetGames extends Discrete implements Payoffs,
 		if (colorMap instanceof ColorMap.Index) {
 			ColorMap.Gradient1D<T> cMap1D = ((ColorMap.Index<T>) colorMap).toGradient1D(500);
 			cMap1D.setGradient(
-					new Color[] { ColorMap.addAlpha(typeColor[0], 220), //
-							ColorMap.addAlpha(typeColor[1], 220), //
-							ColorMap.addAlpha(typeColor[2], 220) });
+					new Color[] { typeColor[0].withAlpha(Color.TRANSLUCENT), //
+							typeColor[1].withAlpha(Color.TRANSLUCENT), //
+							typeColor[2].withAlpha(Color.TRANSLUCENT) });
 			cMap1D.setRange(-1.0, 1.0);
 			return cMap1D;
 		}
@@ -726,10 +726,10 @@ public class NetGames extends Discrete implements Payoffs,
 			// will no longer compile.
 			if (type == null || type instanceof String || type instanceof Color) {
 				// must be color map for 2D visualizations (GWT or JRE)
-				leafcolor = cMap.color2Color(ColorMap.addAlpha(Color.BLACK, 200));
+				leafcolor = cMap.color2Color(Color.BLACK.withAlpha(Color.TRANSLUCENT));
 			} else
 				// must be color map for #D visualizations (GWT only)
-				leafcolor = cMap.color2Color(ColorMap.addAlpha(Color.GRAY, 200));
+				leafcolor = cMap.color2Color(Color.GRAY.withAlpha(Color.TRANSLUCENT));
 			return leafcolor;
 		}
 

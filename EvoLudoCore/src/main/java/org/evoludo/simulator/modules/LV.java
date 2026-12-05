@@ -29,8 +29,6 @@
 //
 package org.evoludo.simulator.modules;
 
-import java.awt.Color;
-
 import org.evoludo.simulator.EvoLudo;
 import org.evoludo.simulator.models.IBSDPopulation;
 import org.evoludo.simulator.models.Model;
@@ -44,6 +42,7 @@ import org.evoludo.simulator.views.HasMean;
 import org.evoludo.simulator.views.HasPhase2D;
 import org.evoludo.simulator.views.HasPop2D;
 import org.evoludo.simulator.views.HasPop3D;
+import org.evoludo.util.Color;
 
 /**
  * Lotka-Volterra module for EvoLudo. This module implements the

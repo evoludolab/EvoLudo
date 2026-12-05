@@ -30,7 +30,6 @@
 
 package org.evoludo.simulator.views;
 
-import java.awt.Color;
 import java.util.Arrays;
 import java.util.List;
 
@@ -55,6 +54,7 @@ import org.evoludo.simulator.modules.Continuous.ColorModelType;
 import org.evoludo.simulator.modules.Discrete;
 import org.evoludo.simulator.modules.Map2Fitness;
 import org.evoludo.simulator.modules.Module;
+import org.evoludo.util.Color;
 
 /**
  * 2D population view for the EvoLudo model.
@@ -540,7 +540,7 @@ public class Pop2D extends GenericPop<String, Network2D, PopGraph2D> implements 
 			Color[] baseColors = Arrays.copyOf(colors, nTraits);
 			return (dep >= 0) ? new ColorMapCSS.GradientND(baseColors, dep) : new ColorMapCSS.GradientND(baseColors);
 		} else {
-			return new ColorMapCSS.Index(module.getTraitColors(), 220);
+			return new ColorMapCSS.Index(module.getTraitColors(), Color.TRANSLUCENT);
 		}
 	}
 
@@ -553,8 +553,8 @@ public class Pop2D extends GenericPop<String, Network2D, PopGraph2D> implements 
 	 */
 	private ColorMap<String> createFitnessColorMap(Module<?> module) {
 		ColorMap.Gradient1D<String> cMap1D = new ColorMapCSS.Gradient1D(
-				new Color[] { ColorMap.addAlpha(Color.BLACK, 220), ColorMap.addAlpha(Color.GRAY, 220),
-						ColorMap.addAlpha(Color.YELLOW, 220), ColorMap.addAlpha(Color.RED, 220) },
+				new Color[] { Color.BLACK.withAlpha(Color.TRANSLUCENT), Color.GRAY.withAlpha(Color.TRANSLUCENT),
+						Color.YELLOW.withAlpha(Color.TRANSLUCENT), Color.RED.withAlpha(Color.TRANSLUCENT) },
 				500);
 		ColorMap<String> cMap = cMap1D;
 		int tag = module.getId();
@@ -586,8 +586,8 @@ public class Pop2D extends GenericPop<String, Network2D, PopGraph2D> implements 
 			// cast is safe because pop is Continuous
 			CModel cmodel = (CModel) model;
 			// hardcoded colors for min/max mono scores
-			cMap1D.setColor(map2fit.map(cmodel.getMinMonoScore(id)), ColorMap.addAlpha(Color.BLUE.darker(), 220));
-			cMap1D.setColor(map2fit.map(cmodel.getMaxMonoScore(id)), ColorMap.addAlpha(Color.BLUE.brighter(), 220));
+			cMap1D.setColor(map2fit.map(cmodel.getMinMonoScore(id)), Color.BLUE.darker().withAlpha(Color.TRANSLUCENT));
+			cMap1D.setColor(map2fit.map(cmodel.getMaxMonoScore(id)), Color.BLUE.brighter().withAlpha(Color.TRANSLUCENT));
 			return cMap;
 		}
 

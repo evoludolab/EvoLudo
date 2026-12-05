@@ -30,8 +30,6 @@
 
 package org.evoludo.simulator.views;
 
-import java.awt.Color;
-
 import org.evoludo.graphics.GraphStyle;
 import org.evoludo.graphics.HistoGraph;
 import org.evoludo.simulator.ColorMapCSS;
@@ -40,6 +38,7 @@ import org.evoludo.simulator.models.FixationData;
 import org.evoludo.simulator.models.Mode;
 import org.evoludo.simulator.modules.Discrete;
 import org.evoludo.simulator.modules.Module;
+import org.evoludo.util.Color;
 
 /**
  * Base class for histograms of fixation statistics, sampled over many runs, as

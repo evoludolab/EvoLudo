@@ -828,7 +828,7 @@ public class EvoLudoLab extends JFrame
 			new CLODelegate() {
 				@Override
 				public boolean parse(String arg) {
-					setBackgroundGUI(CLOParser.parseColor(arg));
+					setBackgroundGUI(ColorMapJRE.toAWT(CLOParser.parseColor(arg)));
 					return true;
 				}
 			});

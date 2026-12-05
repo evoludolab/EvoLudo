@@ -30,7 +30,6 @@
 
 package org.evoludo.simulator.views;
 
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -43,12 +42,12 @@ import org.evoludo.graphics.GraphStyle;
 import org.evoludo.graphics.LineGraph;
 import org.evoludo.graphics.LineGraph.GraphOption;
 import org.evoludo.math.ArrayMath;
-import org.evoludo.simulator.ColorMap;
 import org.evoludo.simulator.ColorMapCSS;
 import org.evoludo.simulator.EvoLudoGWT;
 import org.evoludo.simulator.models.DModel;
 import org.evoludo.simulator.modules.Module;
 import org.evoludo.util.CLOption;
+import org.evoludo.util.Color;
 
 /**
  * A view that displays time-series plots of mean trait values or mean fitness
@@ -217,7 +216,7 @@ public class Mean extends AbstractView<LineGraph> implements Shifter, Zoomer {
 		String[] mcolors = new String[colors.length];
 		int i = 0;
 		for (Color color : colors)
-			mcolors[i++] = ColorMapCSS.Color2Css(ColorMap.addAlpha(color, 100));
+			mcolors[i++] = ColorMapCSS.Color2Css(color.withAlpha(Color.FAINT));
 		graph.setMarkers(model.getMarkers(), mcolors);
 	}
 
@@ -235,7 +234,7 @@ public class Mean extends AbstractView<LineGraph> implements Shifter, Zoomer {
 		Color color = module.getMeanColors()[idx];
 		String[] traitcolors = new String[3];
 		traitcolors[0] = ColorMapCSS.Color2Css(color); // mean
-		traitcolors[1] = ColorMapCSS.Color2Css(color == Color.BLACK ? Color.LIGHT_GRAY : color.darker()); // min
+		traitcolors[1] = ColorMapCSS.Color2Css(Color.BLACK.equals(color) ? Color.LIGHT_GRAY : color.darker()); // min
 		traitcolors[2] = traitcolors[1]; // max
 		graph.setColors(traitcolors);
 		graph.setMarkers(Collections.emptyList());
@@ -266,7 +265,7 @@ public class Mean extends AbstractView<LineGraph> implements Shifter, Zoomer {
 		String[] monoColors = new String[nState + 1];
 		int k = 0;
 		for (Color color : colors)
-			monoColors[k++] = ColorMapCSS.Color2Css(ColorMap.addAlpha(color, 100));
+			monoColors[k++] = ColorMapCSS.Color2Css(color.withAlpha(Color.FAINT));
 		ArrayList<double[]> marker = new ArrayList<>();
 		marker.add(monoScores);
 		graph.setMarkers(marker, monoColors);

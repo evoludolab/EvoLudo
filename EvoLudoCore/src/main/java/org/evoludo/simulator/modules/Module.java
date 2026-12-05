@@ -30,7 +30,6 @@
 
 package org.evoludo.simulator.modules;
 
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -64,6 +63,7 @@ import org.evoludo.util.CLODelegate;
 import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOProvider;
 import org.evoludo.util.CLOption;
+import org.evoludo.util.Color;
 
 /**
  * Parent class of all EvoLudo modules.
@@ -878,7 +878,7 @@ public abstract class Module<T extends Module<T>>
 	private static String formatColor(Color color) {
 		int alpha = color.getAlpha();
 		String rgb = color.getRed() + "," + color.getGreen() + "," + color.getBlue();
-		return alpha == 255 ? "(" + rgb + ")" : "(" + rgb + "," + alpha + ")";
+		return alpha == Color.OPAQUE ? "(" + rgb + ")" : "(" + rgb + "," + alpha + ")";
 	}
 
 	/**
@@ -967,7 +967,7 @@ public abstract class Module<T extends Module<T>>
 		if (hasVacant() && (colors.length == nTraits - 1 || colors.length == 2 * (nTraits - 1))) {
 			// caller omitted the vacant color - insert default(s)
 			if (colors.length == 2 * (nTraits - 1))
-				colors = ArrayMath.insert(colors, ColorMap.blendColors(VACANT_COLOR, Color.WHITE, 0.333),
+				colors = ArrayMath.insert(colors, VACANT_COLOR.brighter(0.667),
 						nTraits + vacantIdx);
 			colors = ArrayMath.insert(colors, VACANT_COLOR, vacantIdx);
 		}
@@ -977,8 +977,7 @@ public abstract class Module<T extends Module<T>>
 			System.arraycopy(colors, 0, cols, 0, nTraits);
 			// generate lighter versions for switched colors
 			for (int n = nTraits; n < 2 * nTraits; n++)
-				// NOTE: Color.brighter() does not work on pure colors.
-				cols[n] = ColorMap.blendColors(colors[n % nTraits], Color.WHITE, 0.333);
+				cols[n] = colors[n % nTraits].brighter(0.667);
 			colors = cols;
 		}
 		traitColor = colors;
@@ -1968,7 +1967,8 @@ public abstract class Module<T extends Module<T>>
 				 * <strong>Note:</strong> Colors can be specified in various ways:
 				 * <dl>
 				 * <dt>Named</dt>
-				 * <dd>any named color recognized by java.awt.Color</dd>
+				 * <dd>any named color of {@link Color}, e.g. {@code red} or
+				 * {@code lightgray}, see {@link Color#forName(String)}</dd>
 				 * <dt>(g)</dt>
 				 * <dd>gray scale value with {@code g = 0, ..., 255}.</dd>
 				 * <dt>(r,g,b)</dt>

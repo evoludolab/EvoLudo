@@ -30,11 +30,8 @@
 
 package org.evoludo.simulator.modules;
 
-import java.awt.Color;
-
 import org.evoludo.geom.Point2D;
 import org.evoludo.math.ArrayMath;
-import org.evoludo.simulator.ColorMap;
 import org.evoludo.simulator.EvoLudo;
 import org.evoludo.simulator.models.Model.HasIBS;
 import org.evoludo.simulator.modules.Features.Payoffs;
@@ -47,6 +44,7 @@ import org.evoludo.util.CLODelegate;
 import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOption;
 import org.evoludo.util.CLOCategory;
+import org.evoludo.util.Color;
 
 /**
  * The Centipede class provides an EvoLudo module for the centipede game.
@@ -153,9 +151,8 @@ public class Centipede extends Discrete implements Payoffs,
 				payFirst[i][j] = (j < i ? j * (benefit - cost) - cost : i * (benefit - cost));
 				paySecond[i][j] = (i < j + 1 ? i * (benefit - cost) : j * (benefit - cost) + benefit);
 				traitName[row + j] = "(" + i + "," + j + ")";
-				colors[row + j] = ColorMap.addColors(
-						ColorMap.blendColors(Color.BLACK, Color.RED, (double) (nFirst - i - 1) / (nFirst - 1)),
-						ColorMap.blendColors(Color.BLACK, Color.GREEN, (double) (nSecond - j - 1) / (nSecond - 1)));
+				colors[row + j] = Color.RED.darker((double) (nFirst - i - 1) / (nFirst - 1))
+						.add(Color.GREEN.darker((double) (nSecond - j - 1) / (nSecond - 1)));
 			}
 		}
 		setTraitColors(colors);

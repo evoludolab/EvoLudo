@@ -55,6 +55,7 @@ import org.evoludo.graphics.AbstractGraph;
 import org.evoludo.graphics.GraphListener;
 import org.evoludo.graphics.GraphStyle;
 import org.evoludo.graphics.PopGraph2D;
+import org.evoludo.simulator.ColorMapJRE;
 import org.evoludo.simulator.EvoLudo;
 import org.evoludo.simulator.EvoLudoJRE;
 import org.evoludo.simulator.EvoLudoLab;
@@ -323,7 +324,7 @@ public abstract class MVAbstract extends JComponent
 
 	@Override
 	public Color[] getColors(int tag) {
-		return module.getTraitColors();
+		return ColorMapJRE.toAWT(module.getTraitColors());
 	}
 
 	public Color[] getActiveColors(int tag) {
@@ -344,7 +345,7 @@ public abstract class MVAbstract extends JComponent
 
 	@Override
 	public Color getColor(int tag) {
-		return module.getTraitColors()[tag];
+		return ColorMapJRE.toAWT(module.getTraitColors()[tag]);
 	}
 
 	@Override

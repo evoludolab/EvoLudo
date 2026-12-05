@@ -34,7 +34,6 @@ import static org.evoludo.simulator.views.BasicTooltipProvider.tableRowColor;
 
 import static org.evoludo.simulator.views.BasicTooltipProvider.tableRowRight;
 
-import java.awt.Color;
 import java.util.Iterator;
 
 import org.evoludo.graphics.AbstractGraph.HasLogScaleY;
@@ -51,6 +50,7 @@ import org.evoludo.ui.ContextMenuCheckBoxItem;
 import org.evoludo.ui.ContextMenuItem;
 import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOption;
+import org.evoludo.util.Color;
 import org.evoludo.util.Formatter;
 import org.evoludo.util.RingBuffer;
 import org.evoludo.util.Thinner;

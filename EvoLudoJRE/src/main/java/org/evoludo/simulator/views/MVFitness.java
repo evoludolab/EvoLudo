@@ -37,6 +37,7 @@ import org.evoludo.graphics.GraphAxis;
 import org.evoludo.graphics.LineGraph;
 import org.evoludo.graphics.StateData;
 import org.evoludo.graphics.StateGraphListener;
+import org.evoludo.simulator.ColorMapJRE;
 import org.evoludo.simulator.EvoLudoLab;
 import org.evoludo.simulator.models.DModel;
 import org.evoludo.simulator.models.Model;
@@ -88,7 +89,7 @@ public class MVFitness extends MVAbstract implements StateGraphListener {
 
 	@Override
 	public Color[] getColors(int tag) {
-		Color[] c = module.getTraitColors();
+		Color[] c = ColorMapJRE.toAWT(module.getTraitColors());
 		int n = getNData(tag);
 		Color[] colors = new Color[n];
 		System.arraycopy(c, 0, colors, 0, n - 1);

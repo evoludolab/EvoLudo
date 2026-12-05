@@ -30,12 +30,13 @@
 
 package org.evoludo.simulator;
 
-import java.awt.Color;
 import java.util.Arrays;
+import java.util.function.Function;
 
 import org.evoludo.math.ArrayMath;
 import org.evoludo.simulator.models.IBSMCPopulation;
 import org.evoludo.simulator.models.PDE;
+import org.evoludo.util.Color;
 
 /**
  * Interface for mapping data to colors.
@@ -63,18 +64,27 @@ import org.evoludo.simulator.models.PDE;
  * @param <T> type of color object: String or
  *            {@link thothbot.parallax.core.shared.materials.MeshLambertMaterial
  *            MeshLambertMaterial} for GWT and
- *            {@link Color} for JRE
+ *            {@code java.awt.Color} for JRE
  * 
  * @see org.evoludo.simulator.ColorMapCSS ColorMapCSS
  * @see org.evoludo.simulator.ColorMap3D ColorMap3D
- * @see "Also consult GWT emulation of Color in org.evoludo.emulate.java.awt.Color"
+ * @see Color
  */
 public abstract class ColorMap<T extends Object> {
 
 	/**
-	 * Protected constructor to restrict instantiation to subclasses.
+	 * The conversion of colors into the color type {@code T} of the platform.
 	 */
-	protected ColorMap() {
+	private final Function<Color, T> converter;
+
+	/**
+	 * Protected constructor to restrict instantiation to subclasses.
+	 *
+	 * @param converter the conversion of colors into the color type {@code T} of
+	 *                  the platform
+	 */
+	protected ColorMap(Function<Color, T> converter) {
+		this.converter = converter;
 	}
 
 	/**
@@ -175,100 +185,15 @@ public abstract class ColorMap<T extends Object> {
 	}
 
 	/**
-	 * Utility method for adding the <span style="color:red;">red</span>,
-	 * <span style="color:green;">green</span>,
-	 * <span style="color:blue;">blue</span> and alpha components of two colors.
-	 * 
-	 * @param one the first color
-	 * @param two the second color
-	 * @return component-wise addition of the two colors
-	 */
-	public static Color addColors(Color one, Color two) {
-		return new Color(Math.min(one.getRed() + two.getRed(), 255), Math.min(one.getGreen() + two.getGreen(), 255),
-				Math.min(one.getBlue() + two.getBlue(), 255), Math.min(one.getAlpha() + two.getAlpha(), 255));
-	}
-
-	/**
-	 * Utility method to add (or override) the transparency of color {@code color}.
-	 * 
-	 * @param color the color to add transparency
-	 * @param alpha the new transparency (0: opaque, 255: transparent)
-	 * @return the new translucent color
-	 */
-	public static Color addAlpha(Color color, int alpha) {
-		return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
-	}
-
-	/**
-	 * Utility method to add (or override) the transparency in the array
-	 * {@code color}.
-	 * 
-	 * @param colors the color array to add transparency
-	 * @param alpha  the new transparency (0: opaque, 255: transparent)
-	 * @return the new translucent color
-	 */
-	public static Color[] addAlpha(Color[] colors, int alpha) {
-		for (Color color : colors)
-			addAlpha(color, alpha);
-		return colors;
-	}
-
-	/**
-	 * Utility method for the smooth, component-wise blending of two colors, where
-	 * color <code>one</code> has weight <code>w1</code> (and color <code>two</code>
-	 * has weight <code>(1-w1)</code>) and includes the alpha-channel.
-	 * 
-	 * @param one the first color
-	 * @param two the second color
-	 * @param w1  the weight of color <code>one</code>
-	 * @return component-wise addition of the two colors
-	 */
-	public static Color blendColors(Color one, Color two, double w1) {
-		double w2 = 1.0 - w1;
-		return new Color(Math.min((int) (w1 * one.getRed() + w2 * two.getRed()), 255),
-				Math.min((int) (w1 * one.getGreen() + w2 * two.getGreen()), 255),
-				Math.min((int) (w1 * one.getBlue() + w2 * two.getBlue()), 255),
-				Math.min((int) (w1 * one.getAlpha() + w2 * two.getAlpha()), 255));
-	}
-
-	/**
-	 * Utility method for the smooth, component-wise blending of multiple
-	 * <code>colors</code> with respective <code>weights</code> (includes
-	 * alpha-channel).
-	 * 
-	 * @param colors  the colors for blending
-	 * @param weights the weights of each color
-	 * @return component-wise blending of <code>colors</code>
-	 */
-	public static Color blendColors(Color[] colors, double[] weights) {
-		int n = weights.length;
-		if (colors.length < n)
-			return Color.WHITE;
-		// assume that weights are normalized to avoid overhead
-		double red = 0.0;
-		double green = 0.0;
-		double blue = 0.0;
-		double alpha = 0.0;
-		for (int i = 0; i < n; i++) {
-			double w = weights[i];
-			Color ci = colors[i];
-			red += w * ci.getRed();
-			green += w * ci.getGreen();
-			blue += w * ci.getBlue();
-			alpha += w * ci.getAlpha();
-		}
-		return new Color(Math.min((int) red, 255), Math.min((int) green, 255), Math.min((int) blue, 255),
-				Math.min((int) alpha, 255));
-	}
-
-	/**
 	 * Utility method to convert the {@code color} into a color object of type
 	 * {@code T}.
 	 * 
 	 * @param color the color to convert
 	 * @return the color represented as an object of type {@code T}
 	 */
-	public abstract T color2Color(Color color);
+	public T color2Color(Color color) {
+		return converter.apply(color);
+	}
 
 	/**
 	 * Associates integer indices with colors.
@@ -276,11 +201,11 @@ public abstract class ColorMap<T extends Object> {
 	 * @param <T> type of color object: String or
 	 *            {@link thothbot.parallax.core.shared.materials.MeshLambertMaterial
 	 *            MeshLambertMaterial} for GWT and
-	 *            {@link Color} for JRE
+	 *            {@code java.awt.Color} for JRE
 	 * 
 	 * @see org.evoludo.simulator.ColorMapCSS ColorMapCSS
 	 * @see org.evoludo.simulator.ColorMap3D ColorMap3D
-	 * @see "Also consult GWT emulation of Color in org.evoludo.emulate.java.awt.Color"
+	 * @see Color
 	 */
 	public abstract static class Index<T> extends ColorMap<T> {
 
@@ -310,20 +235,24 @@ public abstract class ColorMap<T extends Object> {
 		/**
 		 * Constructs a new index color map.
 		 *
+		 * @param converter the conversion of colors into the color type {@code T}
 		 * @param size the number of colors
 		 */
-		protected Index(int size) {
+		protected Index(Function<Color, T> converter, int size) {
+			super(converter);
 			nColors = size;
 		}
 
 		/**
 		 * Constructs a new index color map with transparency <code>alpha</code>.
 		 * 
+		 * @param converter the conversion of colors into the color type {@code T}
 		 * @param srccolors the indexed colors
 		 * @param alpha     the transparency of the colors
 		 * @param colors    the array to store the colors
 		 */
-		protected Index(Color[] srccolors, int alpha, T[] colors) {
+		protected Index(Function<Color, T> converter, Color[] srccolors, int alpha, T[] colors) {
+			super(converter);
 			this.srccolors = srccolors;
 			this.colors = colors;
 			nColors = colors.length;
@@ -367,7 +296,7 @@ public abstract class ColorMap<T extends Object> {
 		 * @param color the new color for <code>index</code>
 		 */
 		public void setColor(int index, Color color) {
-			setColor(index, color, 255);
+			setColor(index, color, Color.OPAQUE);
 		}
 
 		/**
@@ -384,10 +313,10 @@ public abstract class ColorMap<T extends Object> {
 		public void setColor(int index, Color color, int alpha) {
 			if (index < 0 || index >= nColors)
 				return;
-			if (color.getAlpha() < 255)
+			if (color.getAlpha() < Color.OPAQUE)
 				this.colors[index] = color2Color(color);
 			else
-				this.colors[index] = color2Color(addAlpha(color, alpha));
+				this.colors[index] = color2Color(color.withAlpha(alpha));
 		}
 
 		@Override
@@ -421,18 +350,21 @@ public abstract class ColorMap<T extends Object> {
 	 * 
 	 * @param <T> type of color object: String or
 	 *            {@link thothbot.parallax.core.shared.materials.MeshLambertMaterial
-	 *            MeshLambertMaterial} for GWT and {@link Color} for JRE
+	 *            MeshLambertMaterial} for GWT and {@code java.awt.Color} for JRE
 	 * 
 	 * @see org.evoludo.simulator.ColorMapCSS ColorMapCSS
 	 * @see org.evoludo.simulator.ColorMap3D ColorMap3D
-	 * @see "Also consult GWT emulation of Color in org.evoludo.emulate.java.awt.Color"
+	 * @see Color
 	 */
 	public abstract static class Gradient<T> extends ColorMap<T> {
 
 		/**
 		 * Protected constructor to restrict instantiation to subclasses.
+ * 
+		 * @param converter the conversion of colors into the color type {@code T}
 		 */
-		protected Gradient() {
+		protected Gradient(Function<Color, T> converter) {
+			super(converter);
 		}
 
 		/**
@@ -472,7 +404,7 @@ public abstract class ColorMap<T extends Object> {
 		public void interpolateColors(T[] gradient, Color start, int first, Color end, int last) {
 			for (int n = first; n < last; n++) {
 				double x = (double) (n - first) / (double) (last - first);
-				gradient[n] = color2Color(blendColors(end, start, x));
+				gradient[n] = color2Color(end.blend(start, x));
 			}
 			gradient[last] = color2Color(end);
 		}
@@ -514,11 +446,11 @@ public abstract class ColorMap<T extends Object> {
 	 * @param <T> type of color object: String or
 	 *            {@link thothbot.parallax.core.shared.materials.MeshLambertMaterial
 	 *            MeshLambertMaterial} for GWT and
-	 *            {@link Color} for JRE
+	 *            {@code java.awt.Color} for JRE
 	 * 
 	 * @see org.evoludo.simulator.ColorMapCSS
 	 * @see org.evoludo.simulator.ColorMap3D
-	 * @see "Also consult GWT emulation of Color in org.evoludo.emulate.java.awt.Color"
+	 * @see Color
 	 */
 	public abstract static class Hue<T> extends Gradient1D<T> {
 
@@ -532,6 +464,7 @@ public abstract class ColorMap<T extends Object> {
 		 * <strong>Important:</strong> Cannot allocate the array for the gradient. Must
 		 * be handled by subclasses.
 		 * 
+		 * @param converter the conversion of colors into the color type {@code T}
 		 * @param start     the starting hue
 		 * @param end       the ending hue
 		 * @param ascending the flag to indicate if hue is increasing
@@ -540,8 +473,8 @@ public abstract class ColorMap<T extends Object> {
 		 * @see #setRange(double, double)
 		 * @see #setHueRange(double, double)
 		 */
-		protected Hue(double start, double end, boolean ascending, T[] colors) {
-			super(colors);
+		protected Hue(Function<Color, T> converter, double start, double end, boolean ascending, T[] colors) {
+			super(converter, colors);
 			setHueRange(start, end, ascending);
 		}
 
@@ -582,9 +515,7 @@ public abstract class ColorMap<T extends Object> {
 			double hueincr = (ascending ? 1.0 : -1.0) * ((end > start) ? (end - start) : (end + 1.0 - start))
 					/ nGradient;
 			for (int c = 0; c <= nGradient; c++) {
-				// cast creates unnecessary overhead in GWT but not worth the trouble to resolve
-				// because the hue range is unlikely to change constantly
-				gradient[c] = color2Color(new Color(Color.HSBtoRGB((float) huevalue, 1f, 1f)));
+				gradient[c] = color2Color(new Color(Color.hsb2rgb(huevalue, 1.0, 1.0)));
 				huevalue += hueincr;
 			}
 		}
@@ -595,11 +526,11 @@ public abstract class ColorMap<T extends Object> {
 	 * 
 	 * @param <T> type of color object: String or
 	 *            {@link thothbot.parallax.core.shared.materials.MeshLambertMaterial
-	 *            MeshLambertMaterial} for GWT and {@link Color} for JRE
+	 *            MeshLambertMaterial} for GWT and {@code java.awt.Color} for JRE
 	 * 
 	 * @see org.evoludo.simulator.ColorMapCSS ColorMapCSS
 	 * @see org.evoludo.simulator.ColorMap3D ColorMap3D
-	 * @see "Also consult GWT emulation of Color in org.evoludo.emulate.java.awt.Color"
+	 * @see Color
 	 */
 	public abstract static class Gradient1D<T> extends Gradient<T> {
 
@@ -641,14 +572,15 @@ public abstract class ColorMap<T extends Object> {
 		 * colors in <code>colors</code>. The default range for mapping data values onto
 		 * the color gradient is <code>[0.0, 1.0]</code>.
 		 * 
+		 * @param converter the conversion of colors into the color type {@code T}
 		 * @param colors   the equally spaced reference colors of the gradient
 		 * @param trait    the trait index for the color gradient
 		 * @param gradient the array to store the gradient colors
 		 * 
 		 * @see #setRange(double, double)
 		 */
-		protected Gradient1D(Color[] colors, int trait, T[] gradient) {
-			this(gradient, trait);
+		protected Gradient1D(Function<Color, T> converter, Color[] colors, int trait, T[] gradient) {
+			this(converter, gradient, trait);
 			setGradient(colors, trait);
 		}
 
@@ -657,10 +589,11 @@ public abstract class ColorMap<T extends Object> {
 		 * {@code gradient}
 		 * of type {@code T}.
 		 * 
+		 * @param converter the conversion of colors into the color type {@code T}
 		 * @param gradient the array to store the gradient colors
 		 */
-		protected Gradient1D(T[] gradient) {
-			this(gradient, -1);
+		protected Gradient1D(Function<Color, T> converter, T[] gradient) {
+			this(converter, gradient, -1);
 		}
 
 		/**
@@ -669,12 +602,14 @@ public abstract class ColorMap<T extends Object> {
 		 * of type {@code T} for trait with index {@code trait}. The default range for
 		 * mapping data values onto the color gradient is <code>[0.0, 1.0]</code>.
 		 * 
+		 * @param converter the conversion of colors into the color type {@code T}
 		 * @param gradient the array to store the gradient colors
 		 * @param trait    the trait index for the color gradient
 		 * 
 		 * @see #setRange(double, double)
 		 */
-		protected Gradient1D(T[] gradient, int trait) {
+		protected Gradient1D(Function<Color, T> converter, T[] gradient, int trait) {
+			super(converter);
 			this.gradient = gradient;
 			this.trait = trait;
 			nGradient = gradient.length - 1;
@@ -688,7 +623,7 @@ public abstract class ColorMap<T extends Object> {
 		 * @param color the new color for <code>value</code>
 		 */
 		public void setColor(double value, Color color) {
-			setColor(value, color, 255);
+			setColor(value, color, Color.OPAQUE);
 		}
 
 		/**
@@ -706,10 +641,10 @@ public abstract class ColorMap<T extends Object> {
 			int bin = binOf(value);
 			if (bin < 0)
 				return;
-			if (alpha == 255 && color.getAlpha() < 255)
+			if (alpha == Color.OPAQUE && color.getAlpha() < Color.OPAQUE)
 				gradient[bin] = color2Color(color);
 			else
-				gradient[bin] = color2Color(addAlpha(color, alpha));
+				gradient[bin] = color2Color(color.withAlpha(alpha));
 		}
 
 		/**
@@ -907,11 +842,11 @@ public abstract class ColorMap<T extends Object> {
 	 * @param <T> type of color object: String or
 	 *            {@link thothbot.parallax.core.shared.materials.MeshLambertMaterial
 	 *            MeshLambertMaterial} for GWT and
-	 *            {@link Color} for JRE
+	 *            {@code java.awt.Color} for JRE
 	 * 
 	 * @see org.evoludo.simulator.ColorMapCSS ColorMapCSS
 	 * @see org.evoludo.simulator.ColorMap3D ColorMap3D
-	 * @see "Also consult GWT emulation of Color in org.evoludo.emulate.java.awt.Color"
+	 * @see Color
 	 */
 	public abstract static class Gradient2D<T> extends Gradient<T> {
 
@@ -963,12 +898,13 @@ public abstract class ColorMap<T extends Object> {
 		 * <strong>Important:</strong> The {@code gradient} array is assumed to be
 		 * square.
 		 * 
+		 * @param converter the conversion of colors into the color type {@code T}
 		 * @param colors   the array of trait colors
 		 * @param dep      the index of the dependent trait
 		 * @param gradient the array to store the gradient colors
 		 */
-		protected Gradient2D(Color[] colors, int dep, T[][] gradient) {
-			this(dep < 0 ? 2 : 3, gradient.length - 1);
+		protected Gradient2D(Function<Color, T> converter, Color[] colors, int dep, T[][] gradient) {
+			this(converter, dep < 0 ? 2 : 3, gradient.length - 1);
 			switch (dep) {
 				case 0:
 					trait1 = 1;
@@ -993,8 +929,8 @@ public abstract class ColorMap<T extends Object> {
 			if (dep < 0) {
 				// no dependent trait
 				for (int i = 0; i <= nGradient; i++) {
-					Color start = blendColors(color1, Color.BLACK, w1);
-					Color end = addColors(start, color2);
+					Color start = color1.blend(Color.BLACK, w1);
+					Color end = start.add(color2);
 					interpolateColors(gradient[i], start, 0, end, nGradient);
 					w1 += wincr;
 				}
@@ -1011,8 +947,8 @@ public abstract class ColorMap<T extends Object> {
 				Arrays.fill(row, getFailedColor());
 			Color colordep = colors[dep];
 			for (int i = 0; i <= nGradient; i++) {
-				Color start = blendColors(color1, colordep, w1);
-				Color end = blendColors(start, color2, w1);
+				Color start = color1.blend(colordep, w1);
+				Color end = start.blend(color2, w1);
 				interpolateColors(gradient[i], start, 0, end, nGradient - i);
 				w1 += wincr;
 			}
@@ -1023,12 +959,14 @@ public abstract class ColorMap<T extends Object> {
 		 * {@code nGradient} increments. The default range for mapping data values onto
 		 * the color gradient is <code>[0.0, 1.0]<sup>nTraits</sup></code>.
 		 * 
+		 * @param converter the conversion of colors into the color type {@code T}
 		 * @param nTraits   the number of traits
 		 * @param nGradient the number of color interpolations
 		 * 
 		 * @see #setRange(double, double)
 		 */
-		protected Gradient2D(int nTraits, int nGradient) {
+		protected Gradient2D(Function<Color, T> converter, int nTraits, int nGradient) {
+			super(converter);
 			this.nTraits = nTraits;
 			this.nGradient = nGradient;
 			min = new double[nTraits];
@@ -1043,7 +981,7 @@ public abstract class ColorMap<T extends Object> {
 		 * @param color the new color for <code>value</code>
 		 */
 		public void setColor(double[] value, Color color) {
-			setColor(value, color, 255);
+			setColor(value, color, Color.OPAQUE);
 		}
 
 		/**
@@ -1064,10 +1002,10 @@ public abstract class ColorMap<T extends Object> {
 			int bin1 = binOf(value, trait2);
 			if (bin1 < 0)
 				return;
-			if (alpha == 255 && color.getAlpha() < 255)
+			if (alpha == Color.OPAQUE && color.getAlpha() < Color.OPAQUE)
 				gradient[bin0][bin1] = color2Color(color);
 			else
-				gradient[bin0][bin1] = color2Color(addAlpha(color, alpha));
+				gradient[bin0][bin1] = color2Color(color.withAlpha(alpha));
 		}
 
 		/**
@@ -1237,11 +1175,11 @@ public abstract class ColorMap<T extends Object> {
 	 * @param <T> type of color object: String or
 	 *            {@link thothbot.parallax.core.shared.materials.MeshLambertMaterial
 	 *            MeshLambertMaterial} for GWT and
-	 *            {@link Color} for JRE
+	 *            {@code java.awt.Color} for JRE
 	 * 
 	 * @see org.evoludo.simulator.ColorMapCSS ColorMapCSS
 	 * @see org.evoludo.simulator.ColorMap3D ColorMap3D
-	 * @see "Also consult GWT emulation of Color in org.evoludo.emulate.java.awt.Color"
+	 * @see Color
 	 */
 	public abstract static class GradientND<T> extends ColorMap.Gradient2D<T> {
 
@@ -1268,13 +1206,14 @@ public abstract class ColorMap<T extends Object> {
 		 * The default range for mapping data values onto the color gradient is
 		 * <code>[0.0, 1.0]</code> in all dimensions.
 		 * 
+		 * @param converter the conversion of colors into the color type {@code T}
 		 * @param colors the colors for each dimension
 		 * 
 		 * @see #setRange(double, double)
 		 * @see #setRange(double[], double[])
 		 */
-		protected GradientND(Color[] colors) {
-			this(colors.length);
+		protected GradientND(Function<Color, T> converter, Color[] colors) {
+			this(converter, colors.length);
 			traits = Arrays.copyOf(colors, nTraits);
 		}
 
@@ -1290,6 +1229,7 @@ public abstract class ColorMap<T extends Object> {
 		 * The default range for mapping data values onto the color gradient is
 		 * <code>[0.0, 1.0]</code> in all dimensions.
 		 *
+		 * @param converter the conversion of colors into the color type {@code T}
 		 * @param colors the colors for the <code>N</code> dimensions
 		 * @param bg     the color representing the background (or an <code>N+1</code>,
 		 *               dependent trait)
@@ -1297,8 +1237,8 @@ public abstract class ColorMap<T extends Object> {
 		 * @see #setRange(double, double)
 		 * @see #setRange(double[], double[])
 		 */
-		protected GradientND(Color[] colors, Color bg) {
-			this(colors);
+		protected GradientND(Function<Color, T> converter, Color[] colors, Color bg) {
+			this(converter, colors);
 			if (bg != null)
 				this.bg = bg;
 		}
@@ -1317,14 +1257,15 @@ public abstract class ColorMap<T extends Object> {
 		 * The default range for mapping data values onto the color gradient is
 		 * <code>[0.0, 1.0]</code> in all dimensions.
 		 *
+		 * @param converter the conversion of colors into the color type {@code T}
 		 * @param colors the colors for the <code>N</code> dimensions
 		 * @param idx    the index of the dependent trait
 		 * 
 		 * @see #setRange(double, double)
 		 * @see #setRange(double[], double[])
 		 */
-		protected GradientND(Color[] colors, int idx) {
-			this(idx < 0 || idx >= colors.length ? colors.length : colors.length - 1);
+		protected GradientND(Function<Color, T> converter, Color[] colors, int idx) {
+			this(converter, idx < 0 || idx >= colors.length ? colors.length : colors.length - 1);
 			traits = new Color[nTraits];
 			int trait = 0;
 			for (int n = 0; n < colors.length; n++) {
@@ -1345,12 +1286,13 @@ public abstract class ColorMap<T extends Object> {
 		 * mapping data values onto the color gradient to <code>[0.0, 1.0]</code> in
 		 * every dimension.
 		 * 
+		 * @param converter the conversion of colors into the color type {@code T}
 		 * @param dim the dimension of the gradient colors
 		 * 
 		 * @see #setRange(double, double)
 		 */
-		protected GradientND(int dim) {
-			super(dim, 0);
+		protected GradientND(Function<Color, T> converter, int dim) {
+			super(converter, dim, 0);
 			weights = new double[nTraits];
 			// map is zero because nGradient is zero
 			Arrays.fill(map, 1.0 / nTraits);
@@ -1430,6 +1372,19 @@ public abstract class ColorMap<T extends Object> {
 			for (int n = 0; n < len; n++)
 				color[n] = translate(data[n]);
 			return true;
+		}
+
+		/**
+		 * {@inheritDoc}
+		 * <p>
+		 * <strong>GradientND:</strong> colors are blended on the fly, weighted by
+		 * {@code data}.
+		 */
+		@Override
+		public T translate(double[] data) {
+			if (!weightsOf(data))
+				return getFailedColor();
+			return color2Color(Color.blend(traits, weights));
 		}
 
 		/**

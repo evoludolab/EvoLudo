@@ -30,9 +30,8 @@
 
 package org.evoludo.simulator.views;
 
-import java.awt.Color;
-
 import org.evoludo.simulator.models.SampleListener;
+import org.evoludo.util.Color;
 
 /**
  * {@link org.evoludo.simulator.modules.Module Module}s that implement the

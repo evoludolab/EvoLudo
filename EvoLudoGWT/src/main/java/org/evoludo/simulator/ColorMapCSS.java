@@ -30,9 +30,10 @@
 
 package org.evoludo.simulator;
 
-import java.awt.Color;
+import java.util.function.Function;
 
 import org.evoludo.util.CLOParser;
+import org.evoludo.util.Color;
 import org.evoludo.util.Formatter;
 
 /**
@@ -62,9 +63,15 @@ import org.evoludo.util.Formatter;
 public abstract class ColorMapCSS extends ColorMap<String> {
 
 	/**
+	 * The conversion of colors into CSS color strings.
+	 */
+	static final Function<Color, String> TO_CSS = ColorMapCSS::Color2Css;
+
+	/**
 	 * Protected constructor to restrict instantiation to subclasses.
 	 */
 	protected ColorMapCSS() {
+		super(TO_CSS);
 	}
 
 	/**
@@ -92,7 +99,7 @@ public abstract class ColorMapCSS extends ColorMap<String> {
 	 */
 	public static String Color2Css(Color color) {
 		int alpha = color.getAlpha();
-		if (alpha < 255)
+		if (alpha < Color.OPAQUE)
 			return RGBA2Css(color.getRed(), color.getGreen(), color.getBlue(), alpha);
 		return RGB2Css(color.getRed(), color.getGreen(), color.getBlue());
 	}
@@ -128,7 +135,7 @@ public abstract class ColorMapCSS extends ColorMap<String> {
 	 * 		   <span style="color:blue;">b</span>, a)</code>
 	 */
 	public static String RGBA2Css(int r, int g, int b, int a) {
-		if (a == 255)
+		if (a == Color.OPAQUE)
 			return RGB2Css(r, g, b);
 		return "rgba(" + r + "," + g + "," + b + "," + Formatter.format(a * INV255, 3) + ")";
 	}
@@ -232,7 +239,7 @@ public abstract class ColorMapCSS extends ColorMap<String> {
 		 * @param colors the array of colors to assign to indices
 		 */
 		public Index(Color[] colors) {
-			this(colors, 255);
+			this(colors, Color.OPAQUE);
 		}
 
 		/**
@@ -247,12 +254,7 @@ public abstract class ColorMapCSS extends ColorMap<String> {
 		 * @param alpha  the alpha value for opaque colors
 		 */
 		public Index(Color[] colors, int alpha) {
-			super(colors, alpha, new String[colors.length]);
-		}
-
-		@Override
-		public String color2Color(Color color) {
-			return Color2Css(color);
+			super(TO_CSS, colors, alpha, new String[colors.length]);
 		}
 
 		@Override
@@ -307,12 +309,7 @@ public abstract class ColorMapCSS extends ColorMap<String> {
 		 * @see #setRange(double, double)
 		 */
 		public Hue(double start, double end, int nIncr) {
-			super(start, end, nIncr > 0, new String[Math.abs(nIncr)]);
-		}
-
-		@Override
-		public String color2Color(Color color) {
-			return Color2Css(color);
+			super(TO_CSS, start, end, nIncr > 0, new String[Math.abs(nIncr)]);
 		}
 	}
 
@@ -390,12 +387,7 @@ public abstract class ColorMapCSS extends ColorMap<String> {
 		 * @see #setRange(double, double)
 		 */
 		public Gradient1D(Color[] colors, int trait, int nIncr) {
-			super(colors, trait, new String[nIncr]);
-		}
-
-		@Override
-		public String color2Color(Color color) {
-			return Color2Css(color);
+			super(TO_CSS, colors, trait, new String[nIncr]);
 		}
 	}
 
@@ -451,12 +443,7 @@ public abstract class ColorMapCSS extends ColorMap<String> {
 		 * @see #setRange(double[], double[])
 		 */
 		public Gradient2D(Color[] colors, int dep, int nIncr) {
-			super(colors, dep, new String[nIncr][nIncr]);
-		}
-
-		@Override
-		public String color2Color(Color color) {
-			return Color2Css(color);
+			super(TO_CSS, colors, dep, new String[nIncr][nIncr]);
 		}
 	}
 
@@ -479,7 +466,7 @@ public abstract class ColorMapCSS extends ColorMap<String> {
 		 * @see #setRange(double[], double[])
 		 */
 		public GradientND(Color[] colors) {
-			super(colors);
+			super(TO_CSS, colors);
 		}
 
 		/**
@@ -502,7 +489,7 @@ public abstract class ColorMapCSS extends ColorMap<String> {
 		 * @see #setRange(double[], double[])
 		 */
 		public GradientND(Color[] colors, Color bg) {
-			super(colors, bg);
+			super(TO_CSS, colors, bg);
 		}
 
 		/**
@@ -526,26 +513,7 @@ public abstract class ColorMapCSS extends ColorMap<String> {
 		 * @see #setRange(double[], double[])
 		 */
 		public GradientND(Color[] colors, int idx) {
-			super(colors, idx);
-		}
-
-		/**
-		 * {@inheritDoc}
-		 * <p>
-		 * <strong>GradientND:</strong> color gradients are generated on the fly.
-		 * 
-		 * @return CSS style color string of the corresponding gradient color
-		 */
-		@Override
-		public String translate(double[] data) {
-			if (!weightsOf(data))
-				return getFailedColor();
-			return color2Color(blendColors(traits, weights));
-		}
-
-		@Override
-		public String color2Color(Color color) {
-			return Color2Css(color);
+			super(TO_CSS, colors, idx);
 		}
 
 		@Override

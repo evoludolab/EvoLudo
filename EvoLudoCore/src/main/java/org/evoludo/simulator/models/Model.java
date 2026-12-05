@@ -30,7 +30,6 @@
 
 package org.evoludo.simulator.models;
 
-import java.awt.Color;
 import java.util.List;
 
 import org.evoludo.math.RNGDistribution;
@@ -48,6 +47,7 @@ import org.evoludo.util.CLODelegate;
 import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOProvider;
 import org.evoludo.util.CLOption;
+import org.evoludo.util.Color;
 import org.evoludo.util.Formatter;
 import org.evoludo.util.Plist;
 

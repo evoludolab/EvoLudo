@@ -30,7 +30,6 @@
 
 package org.evoludo.simulator.views;
 
-import java.awt.Color;
 import java.util.Arrays;
 import java.util.List;
 
@@ -53,6 +52,7 @@ import org.evoludo.simulator.modules.Module;
 import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.ContextMenuCheckBoxItem;
 import org.evoludo.util.CLOption;
+import org.evoludo.util.Color;
 
 import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
 
@@ -345,8 +345,8 @@ public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGrap
 	 */
 	private ColorMap<MeshLambertMaterial> createFitnessColorMap(Module<?> module) {
 		ColorMap.Gradient1D<MeshLambertMaterial> cMap1D = new ColorMap3D.Gradient1D(
-				new Color[] { ColorMap.addAlpha(Color.BLACK, 220), ColorMap.addAlpha(Color.GRAY, 220),
-						ColorMap.addAlpha(Color.YELLOW, 220), ColorMap.addAlpha(Color.RED, 220) },
+				new Color[] { Color.BLACK.withAlpha(Color.TRANSLUCENT), Color.GRAY.withAlpha(Color.TRANSLUCENT),
+						Color.YELLOW.withAlpha(Color.TRANSLUCENT), Color.RED.withAlpha(Color.TRANSLUCENT) },
 				500);
 		int id = module.getId();
 		cMap1D.setRange(model.getMinFitness(id), model.getMaxFitness(id));
@@ -372,8 +372,8 @@ public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGrap
 			// cast is safe because module is Continuous
 			CModel cmodel = (CModel) model;
 			// hardcoded colors for min/max mono scores
-			cMap1D.setColor(map2fit.map(cmodel.getMinMonoScore(id)), ColorMap.addAlpha(Color.BLUE.darker(), 220));
-			cMap1D.setColor(map2fit.map(cmodel.getMaxMonoScore(id)), ColorMap.addAlpha(Color.BLUE.brighter(), 220));
+			cMap1D.setColor(map2fit.map(cmodel.getMinMonoScore(id)), Color.BLUE.darker().withAlpha(Color.TRANSLUCENT));
+			cMap1D.setColor(map2fit.map(cmodel.getMaxMonoScore(id)), Color.BLUE.brighter().withAlpha(Color.TRANSLUCENT));
 			return cMap1D;
 		}
 

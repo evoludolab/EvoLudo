@@ -30,14 +30,11 @@
 
 package org.evoludo.util;
 
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
 
@@ -871,33 +868,10 @@ public class CLOParser {
 	}
 
 	/**
-	 * Lookup table for predefined colors.
-	 * 
-	 * @see Color
-	 */
-	private static final Map<String, Color> COLOR_KEYS = new HashMap<>();
-	static {
-		// init slide keys
-		COLOR_KEYS.put("black", Color.black);
-		COLOR_KEYS.put("blue", Color.blue);
-		COLOR_KEYS.put("cyan", Color.cyan);
-		COLOR_KEYS.put("darkgray", Color.darkGray);
-		COLOR_KEYS.put("gray", Color.gray);
-		COLOR_KEYS.put("green", Color.green);
-		COLOR_KEYS.put("lightgray", Color.lightGray);
-		COLOR_KEYS.put("magenta", Color.magenta);
-		COLOR_KEYS.put("orange", Color.orange);
-		COLOR_KEYS.put("pink", Color.pink);
-		COLOR_KEYS.put("red", Color.red);
-		COLOR_KEYS.put("white", Color.white);
-		COLOR_KEYS.put("yellow", Color.yellow);
-	}
-
-	/**
 	 * Parse string <code>aColor</code> as a {@link Color}. The color string can
 	 * have different formats:
 	 * <ul>
-	 * <li>named color</li>
+	 * <li>named color, see {@link Color#forName(String)}</li>
 	 * <li>CSS colors starting with <code>#</code>, <code>rgb(</code> or
 	 * <code>rgba(</code></li>
 	 * <li>a single number [0,255] specifying a gray scale color</li>
@@ -917,7 +891,7 @@ public class CLOParser {
 		if (aColor == null || aColor.isEmpty())
 			return null;
 		aColor = aColor.toLowerCase();
-		Color color = COLOR_KEYS.get(aColor);
+		Color color = Color.forName(aColor);
 		if (color != null)
 			return color;
 		if (aColor.charAt(0) == '#')

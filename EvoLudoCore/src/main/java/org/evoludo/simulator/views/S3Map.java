@@ -32,10 +32,9 @@ package org.evoludo.simulator.views;
 
 import static org.evoludo.simulator.views.BasicTooltipProvider.tableRowRight;
 
-import java.awt.Color;
-
 import org.evoludo.geom.Point2D;
 import org.evoludo.math.ArrayMath;
+import org.evoludo.util.Color;
 import org.evoludo.util.Formatter;
 
 /**

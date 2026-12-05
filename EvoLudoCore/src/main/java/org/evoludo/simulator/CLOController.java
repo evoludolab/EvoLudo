@@ -30,7 +30,6 @@
 
 package org.evoludo.simulator;
 
-import java.awt.Color;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.logging.Level;
@@ -45,6 +44,7 @@ import org.evoludo.util.CLODelegate;
 import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOProvider;
 import org.evoludo.util.CLOption;
+import org.evoludo.util.Color;
 
 /**
  * Encapsulates command line option setup, preprocessing, and parsing for

@@ -107,7 +107,6 @@
         <artifactId>gwt-maven-plugin</artifactId>
         <configuration>
           <moduleName>org.evoludo.EvoLudoWeb</moduleName>
-          <relocateSuperSource>true</relocateSuperSource>
           <style>${gwt.style}</style>
           <compilerArgs>
             <arg>-optimize</arg>

@@ -30,7 +30,9 @@
 
 package org.evoludo.simulator;
 
-import java.awt.Color;
+import java.util.function.Function;
+
+import org.evoludo.util.Color;
 
 /**
  * Coloring is a wrapper class for different schemes to map data onto colors for
@@ -54,14 +56,60 @@ import java.awt.Color;
  * <dd>Multi-dimensional gradient spanned by an identical number of colors</dd>
  * </dl>
  * 
+ * <p>
+ * Colors are specified as {@link Color}, shared with GWT, and translated into
+ * {@link java.awt.Color} for drawing.
+ * 
  * @author Christoph Hauert
  */
-public abstract class ColorMapJRE extends ColorMap<Color> {
+public abstract class ColorMapJRE extends ColorMap<java.awt.Color> {
+
+	/**
+	 * The conversion of colors into AWT colors.
+	 */
+	static final Function<Color, java.awt.Color> TO_AWT = ColorMapJRE::toAWT;
+
+	/**
+	 * Protected constructor to restrict instantiation to subclasses.
+	 */
+	protected ColorMapJRE() {
+		super(TO_AWT);
+	}
+
+	/**
+	 * Convert {@code color} into a {@link java.awt.Color} for drawing in the JRE.
+	 * 
+	 * @param color the color to convert
+	 * @return the corresponding AWT color, or {@code null} if {@code color} is
+	 *         {@code null}
+	 */
+	public static java.awt.Color toAWT(Color color) {
+		if (color == null)
+			return null;
+		return new java.awt.Color(color.getRGB(), true);
+	}
+
+	/**
+	 * Convert {@code colors} into an array of {@link java.awt.Color}s for drawing
+	 * in the JRE.
+	 * 
+	 * @param colors the colors to convert
+	 * @return the corresponding AWT colors, or {@code null} if {@code colors} is
+	 *         {@code null}
+	 */
+	public static java.awt.Color[] toAWT(Color[] colors) {
+		if (colors == null)
+			return null;
+		java.awt.Color[] awt = new java.awt.Color[colors.length];
+		for (int n = 0; n < colors.length; n++)
+			awt[n] = toAWT(colors[n]);
+		return awt;
+	}
 
 	/**
 	 * Associates integer indices with colors.
 	 */
-	public static class Index extends ColorMap.Index<Color> {
+	public static class Index extends ColorMap.Index<java.awt.Color> {
 
 		/**
 		 * Construct a new Index color map.
@@ -69,7 +117,7 @@ public abstract class ColorMapJRE extends ColorMap<Color> {
 		 * @param colors the array of colors to assign to indices
 		 */
 		public Index(Color[] colors) {
-			this(colors, 255);
+			this(colors, Color.OPAQUE);
 		}
 
 		/**
@@ -84,16 +132,11 @@ public abstract class ColorMapJRE extends ColorMap<Color> {
 		 * @param alpha  the alpha value for opaque colors
 		 */
 		public Index(Color[] colors, int alpha) {
-			super(colors, alpha, new Color[colors.length]);
+			super(TO_AWT, colors, alpha, new java.awt.Color[colors.length]);
 		}
 
 		@Override
-		public Color color2Color(Color color) {
-			return color;
-		}
-
-		@Override
-		public Gradient1D<Color> toGradient1D(int nIncr) {
+		public Gradient1D<java.awt.Color> toGradient1D(int nIncr) {
 			return new ColorMapJRE.Gradient1D(srccolors, nIncr);
 		}
 	}
@@ -105,7 +148,7 @@ public abstract class ColorMapJRE extends ColorMap<Color> {
 	 * 
 	 * @see ColorMap.Hue
 	 */
-	public static class Hue extends ColorMap.Hue<Color> {
+	public static class Hue extends ColorMap.Hue<java.awt.Color> {
 
 		/**
 		 * Construct a new Hue color map, starting at a hue of <code>0.0</code> (red) up
@@ -143,19 +186,14 @@ public abstract class ColorMapJRE extends ColorMap<Color> {
 		 * @see #setRange(double, double)
 		 */
 		public Hue(double start, double end, int nIncr) {
-			super(start, end, nIncr > 0, new Color[nIncr]);
-		}
-
-		@Override
-		public Color color2Color(Color color) {
-			return color;
+			super(TO_AWT, start, end, nIncr > 0, new java.awt.Color[Math.abs(nIncr)]);
 		}
 	}
 
 	/**
 	 * One dimensional color gradient spanning two or more colors
 	 */
-	public static class Gradient1D extends ColorMap.Gradient1D<Color> {
+	public static class Gradient1D extends ColorMap.Gradient1D<java.awt.Color> {
 
 		/**
 		 * Construct color gradient ranging from color <code>start</code> to color
@@ -189,7 +227,7 @@ public abstract class ColorMapJRE extends ColorMap<Color> {
 		 * @see #setRange(double, double)
 		 */
 		public Gradient1D(Color[] colors, int nIncr) {
-			super(colors, 0, new Color[nIncr]);
+			super(TO_AWT, colors, 0, new java.awt.Color[nIncr]);
 		}
 
 		/**
@@ -209,19 +247,14 @@ public abstract class ColorMapJRE extends ColorMap<Color> {
 		 * @see #translate(double[][], Object[]) translate(double[][], G[])
 		 */
 		public Gradient1D(Color start, Color end, int trait, int nIncr) {
-			super(new Color[] { start, end }, trait, new Color[nIncr]);
-		}
-
-		@Override
-		public Color color2Color(Color color) {
-			return color;
+			super(TO_AWT, new Color[] { start, end }, trait, new java.awt.Color[nIncr]);
 		}
 	}
 
 	/**
 	 * Two dimensional color gradient with one color for each dimension.
 	 */
-	public static class Gradient2D extends ColorMap.Gradient2D<Color> {
+	public static class Gradient2D extends ColorMap.Gradient2D<java.awt.Color> {
 
 		/**
 		 * Construct two dimensional color gradient to represent two dimensional data
@@ -270,19 +303,14 @@ public abstract class ColorMapJRE extends ColorMap<Color> {
 		 * @see #setRange(double[], double[])
 		 */
 		public Gradient2D(Color[] colors, int dep, int nIncr) {
-			super(colors, dep, new Color[nIncr][nIncr]);
-		}
-
-		@Override
-		public Color color2Color(Color color) {
-			return color;
+			super(TO_AWT, colors, dep, new java.awt.Color[nIncr][nIncr]);
 		}
 	}
 
 	/**
 	 * <code>N</code> dimensional color gradient with one color for each dimension.
 	 */
-	public static class GradientND extends ColorMap.GradientND<Color> {
+	public static class GradientND extends ColorMap.GradientND<java.awt.Color> {
 
 		/**
 		 * Construct <code>N</code> dimensional color gradient to represent
@@ -298,7 +326,7 @@ public abstract class ColorMapJRE extends ColorMap<Color> {
 		 * @see #setRange(double[], double[])
 		 */
 		public GradientND(Color[] colors) {
-			super(colors);
+			super(TO_AWT, colors);
 		}
 
 		/**
@@ -321,7 +349,7 @@ public abstract class ColorMapJRE extends ColorMap<Color> {
 		 * @see #setRange(double[], double[])
 		 */
 		public GradientND(Color[] colors, Color bg) {
-			super(colors, bg);
+			super(TO_AWT, colors, bg);
 		}
 
 		/**
@@ -345,30 +373,11 @@ public abstract class ColorMapJRE extends ColorMap<Color> {
 		 * @see #setRange(double[], double[])
 		 */
 		public GradientND(Color[] colors, int idx) {
-			super(colors, idx);
-		}
-
-		/**
-		 * {@inheritDoc}
-		 * <p>
-		 * <strong>GradientND:</strong> color gradients are generated on the fly.
-		 * 
-		 * @return CSS style color string of the corresponding gradient color
-		 */
-		@Override
-		public Color translate(double[] data) {
-			if (!weightsOf(data))
-				return getFailedColor();
-			return blendColors(traits, weights);
+			super(TO_AWT, colors, idx);
 		}
 
 		@Override
-		public Color color2Color(Color color) {
-			return color;
-		}
-
-		@Override
-		public Gradient1D<Color> toGradient1D(int nIncr) {
+		public Gradient1D<java.awt.Color> toGradient1D(int nIncr) {
 			return new ColorMapJRE.Gradient1D(traits, nIncr);
 		}
 	}

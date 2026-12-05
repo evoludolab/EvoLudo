@@ -30,7 +30,6 @@
 
 package org.evoludo.simulator.views;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -69,6 +68,7 @@ import org.evoludo.simulator.models.Model.HasDE;
 import org.evoludo.simulator.models.PDE;
 import org.evoludo.simulator.modules.Map2Fitness;
 import org.evoludo.simulator.modules.Module;
+import org.evoludo.util.Color;
 import org.evoludo.util.Formatter;
 import org.freehep.graphics2d.VectorGraphics;
 import org.freehep.graphicsio.svg.SVGGraphics2D;
@@ -86,7 +86,7 @@ public class MVPop2D extends MVAbstract implements PopListener {
 	}
 
 	public Data type = Data.VOID;
-	protected ColorMap<Color> colorMap;
+	protected ColorMap<java.awt.Color> colorMap;
 
 	// <jf
 	private final JCheckBoxMenuItem toggleDebugCheckBox = new JCheckBoxMenuItem("Enable debugging", false);
@@ -219,7 +219,7 @@ public class MVPop2D extends MVAbstract implements PopListener {
 				break;
 
 			case FITNESS:
-				ColorMap.Gradient1D<Color> cMap1D = new ColorMapJRE.Gradient1D(
+				ColorMap.Gradient1D<java.awt.Color> cMap1D = new ColorMapJRE.Gradient1D(
 						new Color[] { Color.BLACK, Color.GRAY, Color.YELLOW, Color.RED }, 500);
 				colorMap = cMap1D;
 				// cMap1D.setRange(module.getMinFitness(), module.getMaxFitness());
@@ -334,7 +334,7 @@ public class MVPop2D extends MVAbstract implements PopListener {
 	// jf>
 
 	@Override
-	public double getData(Color[] data, int tag) {
+	public double getData(java.awt.Color[] data, int tag) {
 		Model model = engine.getModel();
 		switch (type) {
 			case DSTRAT:
@@ -343,7 +343,7 @@ public class MVPop2D extends MVAbstract implements PopListener {
 				break;
 			case FITNESS:
 				// cast should be safe for fitness data
-				model.getFitnessData(tag, data, (ColorMap.Gradient1D<Color>) colorMap);
+				model.getFitnessData(tag, data, (ColorMap.Gradient1D<java.awt.Color>) colorMap);
 				break;
 			// case TAG:
 			// population.getTagData(data, colorMap);

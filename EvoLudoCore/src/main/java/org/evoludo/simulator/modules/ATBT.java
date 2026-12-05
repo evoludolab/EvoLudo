@@ -30,14 +30,12 @@
 
 package org.evoludo.simulator.modules;
 
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 import org.evoludo.geom.Point2D;
 import org.evoludo.math.ArrayMath;
-import org.evoludo.simulator.ColorMap;
 import org.evoludo.simulator.EvoLudo;
 import org.evoludo.simulator.models.IBSD;
 import org.evoludo.simulator.models.IBSD.Init;
@@ -51,6 +49,7 @@ import org.evoludo.util.CLODelegate;
 import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOption;
 import org.evoludo.util.CLOCategory;
+import org.evoludo.util.Color;
 
 /**
  * The module for investigating the evolutionary dynamics in asymmetric
@@ -137,8 +136,8 @@ public class ATBT extends TBT implements HasS3, HasPhase2D {
 		setTraitNames(new String[] { "Rich Cooperator", "Rich Defector", "Poor Cooperator", "Poor Defector" });
 		// trait colors (optional)
 		setTraitColors(new Color[] { Color.BLUE, Color.RED,
-				ColorMap.blendColors(Color.BLUE, Color.BLACK, 0.5),
-				ColorMap.blendColors(Color.RED, Color.BLACK, 0.5) });
+				Color.BLUE.darker(0.5),
+				Color.RED.darker(0.5) });
 		// allocate local storage
 		game = payoffs; // reuse payoffs from TBT
 		environment = new double[nTraits / 2];

@@ -29,7 +29,6 @@
 //
 package org.evoludo.simulator.modules;
 
-import java.awt.Color;
 import java.util.Arrays;
 
 import org.evoludo.math.ArrayMath;
@@ -51,6 +50,7 @@ import org.evoludo.util.CLODelegate;
 import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOption;
 import org.evoludo.util.CLOCategory;
+import org.evoludo.util.Color;
 
 /**
  * The SIR module implements the classic Susceptible-Infected-Recovered (SIR)

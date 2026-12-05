@@ -30,7 +30,6 @@
 
 package org.evoludo.simulator.models;
 
-import java.awt.Color;
 import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Level;
@@ -54,6 +53,7 @@ import org.evoludo.simulator.modules.Map2Fitness;
 import org.evoludo.simulator.modules.Module;
 import org.evoludo.simulator.modules.Mutation;
 import org.evoludo.simulator.modules.PlayerUpdate;
+import org.evoludo.util.Color;
 import org.evoludo.util.Formatter;
 import org.evoludo.util.Plist;
 

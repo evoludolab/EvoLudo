@@ -46,6 +46,7 @@ import org.evoludo.graphics.HistoFrameLayer;
 import org.evoludo.graphics.HistoGraph;
 import org.evoludo.graphics.HistoGraphListener;
 import org.evoludo.math.ArrayMath;
+import org.evoludo.simulator.ColorMapJRE;
 import org.evoludo.simulator.EvoLudoLab;
 import org.evoludo.simulator.models.CModel;
 import org.evoludo.simulator.models.DModel;
@@ -163,7 +164,7 @@ public class MVFitHistogram extends MVAbstract implements HistoGraphListener {
 		Color[] colors = getColors(tag);
 		Model model = engine.getModel();
 		if (model.isContinuous()) {
-			Color tcolor = module.getTraitColors()[tag];
+			Color tcolor = ColorMapJRE.toAWT(module.getTraitColors()[tag]);
 			// cast is save because pop is Continuous
 			CModel cmodel = (CModel) model;
 			// for continuous strategies we have a single histogram and may want to mark

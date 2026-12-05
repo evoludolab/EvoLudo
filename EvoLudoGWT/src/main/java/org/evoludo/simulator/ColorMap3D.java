@@ -31,6 +31,7 @@
 package org.evoludo.simulator;
 
 import java.util.Arrays;
+import java.util.function.Function;
 
 import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
 import thothbot.parallax.core.shared.math.Color;
@@ -60,10 +61,10 @@ import thothbot.parallax.core.shared.math.Color;
  * <strong>Important:</strong> the Parallax library provides access to WebGL
  * technology directly from GWT. The following code is compliant with Parallax
  * version 1.6. Unfortunately, colors are handled differently in the two
- * frameworks. In particular, java.awt.Color and
+ * frameworks. In particular, {@link org.evoludo.util.Color} and
  * thothbot.parallax.core.shared.math.Color are incompatible. In the following
  * any reference to Color refers to the WebGL version, while references to
- * regular java Color's use the fully qualified name, java.awt.Color.
+ * EvoLudo's colors use the fully qualified name, org.evoludo.util.Color.
  * 
  * @author Christoph Hauert
  * 
@@ -73,26 +74,32 @@ import thothbot.parallax.core.shared.math.Color;
 public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 
 	/**
+	 * The conversion of colors into WebGL materials.
+	 */
+	static final Function<org.evoludo.util.Color, MeshLambertMaterial> TO_MATERIAL = ColorMap3D::Color2Material;
+
+	/**
 	 * Protected constructor to restrict instantiation to subclasses.
 	 */
 	protected ColorMap3D() {
+		super(TO_MATERIAL);
 	}
 
 	/**
 	 * The color black.
 	 */
-	public static final Color BLACK = Color2Color(java.awt.Color.BLACK);
+	public static final Color BLACK = Color2Color(org.evoludo.util.Color.BLACK);
 
 	/**
 	 * The color of undirected links. A very dark grey keeps the links visible
 	 * against black node/link accents without pulling too much attention.
 	 */
-	public static final Color UNDIRECTED = Color2Color(new java.awt.Color(0x10, 0x10, 0x10));
+	public static final Color UNDIRECTED = Color2Color(new org.evoludo.util.Color(0x10, 0x10, 0x10));
 
 	/**
 	 * The baseline color of directed links.
 	 */
-	public static final Color DIRECTED = Color2Color(java.awt.Color.GRAY);
+	public static final Color DIRECTED = Color2Color(org.evoludo.util.Color.GRAY);
 
 	/**
 	 * The color of directed links at the origin. Directed link gradients start at
@@ -104,15 +111,15 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 	 * The color of directed links at the destination. Directed link gradients fade
 	 * to grey at the arrow target.
 	 */
-	public static final Color DIRECTED_DST = Color2Color(java.awt.Color.GRAY);
+	public static final Color DIRECTED_DST = Color2Color(org.evoludo.util.Color.GRAY);
 
 	/**
-	 * Convert a java.awt.Color object to a Color object.
+	 * Convert an org.evoludo.util.Color object to a Parallax Color object.
 	 * 
-	 * @param color the java.awt.Color
+	 * @param color the org.evoludo.util.Color
 	 * @return the corresponding thothbot.parallax.core.shared.math.Color
 	 */
-	public static Color Color2Color(java.awt.Color color) {
+	public static Color Color2Color(org.evoludo.util.Color color) {
 		return new Color(color.getRGB());
 	}
 
@@ -138,7 +145,7 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 	/**
 	 * Helper constant: the factor to derive darker shades of a color.
 	 * 
-	 * @see java.awt.Color
+	 * @see org.evoludo.util.Color
 	 */
 	private static final double FACTOR = 0.7;
 
@@ -159,7 +166,7 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 	 * @return the Material object for non-shiny surfaces representing the RGB value
 	 *         with transparency (if applicable)
 	 * 
-	 * @see java.awt.Color#darker()
+	 * @see org.evoludo.util.Color#darker()
 	 */
 	public static MeshLambertMaterial Color2Material(double r, double g, double b, double a) {
 		MeshLambertMaterial material = new MeshLambertMaterial();
@@ -174,14 +181,14 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 	}
 
 	/**
-	 * Convert a java.awt.Color to a WebGL Material object. In order to enhance 3D
-	 * effects the ambient color is set to <code>color.darker()</code>.
+	 * Convert an org.evoludo.util.Color to a WebGL Material object. In order to
+	 * enhance 3D effects the ambient color is set to <code>color.darker()</code>.
 	 *
-	 * @param color the java.awt.Color
+	 * @param color the org.evoludo.util.Color
 	 * @return the Material object for non-shiny surfaces with <code>color</code>
 	 *         and transparency (if applicable)
 	 */
-	public static MeshLambertMaterial Color2Material(java.awt.Color color) {
+	public static MeshLambertMaterial Color2Material(org.evoludo.util.Color color) {
 		final double scale = 0.00390625; // 1/256
 		return Color2Material(color.getRed() * scale, color.getGreen() * scale, color.getBlue() * scale,
 				color.getAlpha() * scale);
@@ -197,8 +204,8 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 		 * 
 		 * @param colors the array of colors to assign to indices
 		 */
-		public Index(java.awt.Color[] colors) {
-			this(colors, 255);
+		public Index(org.evoludo.util.Color[] colors) {
+			this(colors, org.evoludo.util.Color.OPAQUE);
 		}
 
 		/**
@@ -212,13 +219,8 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 		 * @param colors the array of colors to assign to indices
 		 * @param alpha  the alpha value for opaque colors
 		 */
-		public Index(java.awt.Color[] colors, int alpha) {
-			super(colors, alpha, new MeshLambertMaterial[colors.length]);
-		}
-
-		@Override
-		public MeshLambertMaterial color2Color(java.awt.Color color) {
-			return Color2Material(color);
+		public Index(org.evoludo.util.Color[] colors, int alpha) {
+			super(TO_MATERIAL, colors, alpha, new MeshLambertMaterial[colors.length]);
 		}
 
 		@Override
@@ -272,12 +274,7 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 		 * @see #setRange(double, double)
 		 */
 		public Hue(double start, double end, int nIncr) {
-			super(start, end, nIncr > 0, new MeshLambertMaterial[Math.abs(nIncr)]);
-		}
-
-		@Override
-		public MeshLambertMaterial color2Color(java.awt.Color color) {
-			return Color2Material(color);
+			super(TO_MATERIAL, start, end, nIncr > 0, new MeshLambertMaterial[Math.abs(nIncr)]);
 		}
 	}
 
@@ -299,8 +296,8 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 		 * 
 		 * @see #setRange(double, double)
 		 */
-		public Gradient1D(java.awt.Color start, java.awt.Color end, int nIncr) {
-			this(new java.awt.Color[] { start, end }, nIncr);
+		public Gradient1D(org.evoludo.util.Color start, org.evoludo.util.Color end, int nIncr) {
+			this(new org.evoludo.util.Color[] { start, end }, nIncr);
 		}
 
 		/**
@@ -317,13 +314,8 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 		 * 
 		 * @see #setRange(double, double)
 		 */
-		public Gradient1D(java.awt.Color[] colors, int nIncr) {
-			super(colors, 0, new MeshLambertMaterial[nIncr]);
-		}
-
-		@Override
-		public MeshLambertMaterial color2Color(java.awt.Color color) {
-			return Color2Material(color);
+		public Gradient1D(org.evoludo.util.Color[] colors, int nIncr) {
+			super(TO_MATERIAL, colors, 0, new MeshLambertMaterial[nIncr]);
 		}
 	}
 
@@ -349,7 +341,7 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 		 * @see #setRange(double, double)
 		 * @see #setRange(double[], double[])
 		 */
-		public Gradient2D(java.awt.Color[] colors, int nIncr) {
+		public Gradient2D(org.evoludo.util.Color[] colors, int nIncr) {
 			this(colors, -1, nIncr);
 		}
 
@@ -378,12 +370,12 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 		 * @see #setRange(double, double)
 		 * @see #setRange(double[], double[])
 		 */
-		public Gradient2D(java.awt.Color[] colors, int dep, int nIncr) {
-			super(colors, dep, new MeshLambertMaterial[nIncr][nIncr]);
+		public Gradient2D(org.evoludo.util.Color[] colors, int dep, int nIncr) {
+			super(TO_MATERIAL, colors, dep, new MeshLambertMaterial[nIncr][nIncr]);
 		}
 
 		@Override
-		public void setColor(double[] value, java.awt.Color color) {
+		public void setColor(double[] value, org.evoludo.util.Color color) {
 			gradient[(int) ((value[0] - min[0]) * map[0] + 0.5)][(int) ((value[1] - min[1]) * map[1]
 					+ 0.5)] = Color2Material(color);
 		}
@@ -398,11 +390,6 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 		@Override
 		public void setRange(double[] min, double[] max) {
 			setRange(min, max, -1);
-		}
-
-		@Override
-		public MeshLambertMaterial color2Color(java.awt.Color color) {
-			return Color2Material(color);
 		}
 	}
 
@@ -424,8 +411,8 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 		 * @see #setRange(double, double)
 		 * @see #setRange(double[], double[])
 		 */
-		public GradientND(java.awt.Color[] colors) {
-			super(colors);
+		public GradientND(org.evoludo.util.Color[] colors) {
+			super(TO_MATERIAL, colors);
 		}
 
 		/**
@@ -447,8 +434,8 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 		 * @see #setRange(double, double)
 		 * @see #setRange(double[], double[])
 		 */
-		public GradientND(java.awt.Color[] colors, java.awt.Color bg) {
-			super(colors, bg);
+		public GradientND(org.evoludo.util.Color[] colors, org.evoludo.util.Color bg) {
+			super(TO_MATERIAL, colors, bg);
 		}
 
 		/**
@@ -471,27 +458,8 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 		 * @see #setRange(double, double)
 		 * @see #setRange(double[], double[])
 		 */
-		public GradientND(java.awt.Color[] colors, int idx) {
-			super(colors, idx);
-		}
-
-		/**
-		 * {@inheritDoc}
-		 * <p>
-		 * <strong>GradientND:</strong> color gradients are generated on the fly.
-		 * 
-		 * @return WebGL Material representing the corresponding gradient color
-		 */
-		@Override
-		public MeshLambertMaterial translate(double[] data) {
-			if (!weightsOf(data))
-				return getFailedColor();
-			return color2Color(blendColors(traits, weights));
-		}
-
-		@Override
-		public MeshLambertMaterial color2Color(java.awt.Color color) {
-			return Color2Material(color);
+		public GradientND(org.evoludo.util.Color[] colors, int idx) {
+			super(TO_MATERIAL, colors, idx);
 		}
 
 		@Override

@@ -32,7 +32,6 @@ package org.evoludo.simulator.views;
 
 import static org.evoludo.simulator.views.BasicTooltipProvider.tableRow;
 
-import java.awt.Color;
 import java.util.List;
 
 import org.evoludo.graphics.AbstractGraph;
@@ -55,6 +54,7 @@ import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.ContextMenuCheckBoxItem;
 import org.evoludo.ui.ContextMenuItem;
 import org.evoludo.ui.ContextMenuRadioItem;
+import org.evoludo.util.Color;
 import org.evoludo.util.RingBuffer;
 import org.evoludo.util.Formatter;
 

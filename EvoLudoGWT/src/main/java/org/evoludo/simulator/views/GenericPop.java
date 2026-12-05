@@ -32,7 +32,6 @@ package org.evoludo.simulator.views;
 
 import static org.evoludo.simulator.views.BasicTooltipProvider.tableRow;
 
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -54,6 +53,7 @@ import org.evoludo.simulator.models.PDE;
 import org.evoludo.simulator.modules.Features.Payoffs;
 import org.evoludo.simulator.modules.Map2Fitness;
 import org.evoludo.simulator.modules.Module;
+import org.evoludo.util.Color;
 import org.evoludo.util.Formatter;
 
 /**
