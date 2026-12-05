@@ -56,29 +56,16 @@ public class RandomGeometry extends AbstractNetwork {
 	 * spanning tree and then sprinkling additional random links, see
 	 * {@link #initRandomLinks(int)}. Undirected graphs have half as many links
 	 * (edges) as directed ones for the same connectivity.
-	 * <p>
-	 * For inter-species interactions every node is also linked to itself, i.e. to
-	 * the individual at the same site in the other species, see
-	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
-	public void init() {
-		if (size <= 0)
-			throw new IllegalStateException("size must be set before initializing a random graph geometry");
+	protected void build() {
 		isRegular = false;
-		if (size == 1) {
-			addSelfLinks();
-			isValid = true;
+		if (size == 1)
 			return;
-		}
-		clear();
-
 		// the link to the same site (inter-species interactions) is added last
 		double k = isInterspecies() ? connectivity - 1 : connectivity;
 		int nLinks = (int) Math.floor(k * size + 0.5);
 		initRandomLinks(isUndirected ? nLinks / 2 : nLinks);
-		addSelfLinks();
-		isValid = true;
 	}
 
 	/**

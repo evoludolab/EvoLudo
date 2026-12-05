@@ -104,25 +104,15 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 	 * \(k(N-1)/N\). With probability {@code pSmallWorld} each link of a new node
 	 * is redirected from an active node to a random node, chosen with a
 	 * probability proportional to its degree, which adds small-world shortcuts.
-	 * <p>
-	 * For inter-species interactions every node is also linked to itself, i.e. to
-	 * the individual at the same site in the other species, see
-	 * {@link AbstractGeometry#addSelfLinks()}.
 	 *
 	 * @see <a href="http://dx.doi.org/10.1103/PhysRevE.65.057102">Klemm &amp;
 	 *      Eguíluz (2002) Phys. Rev. E 65, 057102</a>
 	 */
 	@Override
-	public void init() {
-		if (size <= 0)
-			throw new IllegalStateException("size must be set before initializing a Klemm-Eguiluz geometry");
-		if (size == 1) {
-			addSelfLinks();
-			isValid = true;
-			return;
-		}
+	protected void build() {
 		isRegular = false;
-		clear();
+		if (size == 1)
+			return;
 
 		// the link to the same site (inter-species interactions) is added last
 		double k = isInterspecies() ? connectivity - 1 : connectivity;
@@ -161,17 +151,17 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 				}
 				for (int r = 0; r < nRandom; r++)
 					addWeightedEdge(n, pickPreferential(n, weights), weights);
-				weights.add(n, out[n].length);
+				weights.add(n, outDegree(n));
 			}
 			double norm = 0.0;
 			for (int i = 0; i < nActive; i++)
-				norm += 1.0 / out[active[i]].length;
-			double hitNew = 1.0 / out[n].length;
+				norm += 1.0 / outDegree(active[i]);
+			double hitNew = 1.0 / outDegree(n);
 			double dice = rng.random01() * (norm + hitNew) - hitNew;
 			if (dice < 0.0)
 				continue nextnode;
 			for (int i = 0; i < nActive; i++) {
-				dice -= 1.0 / out[active[i]].length;
+				dice -= 1.0 / outDegree(active[i]);
 				if (dice < 0.0) {
 					active[i] = n;
 					continue nextnode;
@@ -179,8 +169,6 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 			}
 			throw new IllegalStateException("Emergency in Klemm-Eguiluz network creation.");
 		}
-		addSelfLinks();
-		isValid = true;
 	}
 
 	/**

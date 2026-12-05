@@ -56,13 +56,19 @@ public class StrongSuppressorGeometry extends AbstractGeometry {
 	 * \(N=n^2(1+n(1+n))=n^2+n^3+n^4\) for integer \(n\) with three node types
 	 * \(U=n^3\), \(V=n^4\) and \(W=n^2\). Each node in \(V\) connects to one node
 	 * in \(U\) and to all nodes in \(W\).
-	 *
-	 * @see <a href="https://doi.org/10.48550/arXiv.1611.01585">Giakkoupis (2016)
-	 *      Amplifiers and Suppressors of Selection...</a>
+	 * <p>
+	 * The neighbourhoods are assigned directly, see
+	 * {@link #setOutlinksAt(int, int[], int)}. Adding the links one by one would
+	 * copy the neighbourhoods of the nodes in \(W\), with \(n^4\) neighbours
+	 * each, for every link. Neighbours are listed in ascending order, except that
+	 * nodes in \(V\) list their neighbour in \(U\) first.
 	 * <p>
 	 * For inter-species interactions every node is also linked to itself, i.e. to
 	 * the individual at the same site in the other species, see
 	 * {@link AbstractGeometry#addSelfLinks()}.
+	 *
+	 * @see <a href="https://doi.org/10.48550/arXiv.1611.01585">Giakkoupis (2016)
+	 *      Amplifiers and Suppressors of Selection...</a>
 	 */
 	@Override
 	public void init() {
@@ -75,12 +81,27 @@ public class StrongSuppressorGeometry extends AbstractGeometry {
 		int w0 = vn;
 		int wn = vn + unit * unit;
 		int u0 = wn;
+		int un = u0 + vn / unit;
+		int[] buffer = new int[Math.max(vn, wn - w0 + 1)];
+		// each node in V links to one node in U and to all nodes in W
+		for (int w = w0; w < wn; w++)
+			buffer[w - w0 + 1] = w;
 		for (int v = v0; v < vn; v++) {
-			int u = u0 + (v - v0) / unit;
-			addEdgeAt(v, u);
-			for (int w = w0; w < wn; w++)
-				addEdgeAt(v, w);
+			buffer[0] = u0 + (v - v0) / unit;
+			setOutlinksAt(v, buffer, wn - w0 + 1);
 		}
+		// each node in W links to all nodes in V
+		for (int v = v0; v < vn; v++)
+			buffer[v - v0] = v;
+		for (int w = w0; w < wn; w++)
+			setOutlinksAt(w, buffer, vn - v0);
+		// each node in U links to unit consecutive nodes in V
+		for (int u = u0; u < un; u++) {
+			for (int i = 0; i < unit; i++)
+				buffer[i] = v0 + (u - u0) * unit + i;
+			setOutlinksAt(u, buffer, unit);
+		}
+		reconstructInlinks();
 		addSelfLinks();
 		isValid = true;
 	}

@@ -1502,7 +1502,9 @@ public abstract class AbstractGeometry {
 	 * that are longer by one, which takes time proportional to their degrees.
 	 * Geometries with hubs should assign the neighbourhoods of hubs directly, see
 	 * e.g. {@link StarGeometry#init()}, and lattices assign all neighbourhoods
-	 * directly, see {@link #setOutlinksAt(int, int[], int)}.</li>
+	 * directly, see {@link #setOutlinksAt(int, int[], int)}. Random networks add
+	 * links in constant (amortized) time while they are built, see
+	 * {@link AbstractNetwork#build()}.</li>
 	 * <li>Outgoing links are appended. Incoming links are appended for undirected
 	 * graphs but inserted in ascending order for directed graphs, which keeps
 	 * them in canonical order (see {@link #reconstructInlinks()}).</li>
@@ -1705,7 +1707,7 @@ public abstract class AbstractGeometry {
 	 * @return the index of the first occurrence of {@code value} or {@code -1} if
 	 *         not found
 	 */
-	private static int indexOf(int[] links, int k, int value) {
+	static int indexOf(int[] links, int k, int value) {
 		for (int i = 0; i < k; i++)
 			if (links[i] == value)
 				return i;
@@ -2183,9 +2185,12 @@ public abstract class AbstractGeometry {
 	 * dynamical networks.</li>
 	 * <li>Geometries that are not unique are never exported and need no
 	 * canonical order.</li>
+	 * <li>Also derives the incoming links of networks that were built, see
+	 * {@link AbstractNetwork#build()}, or whose outgoing links were assigned
+	 * directly, see {@link #setOutlinksAt(int, int[], int)}.</li>
 	 * </ol>
 	 */
-	private void reconstructInlinks() {
+	void reconstructInlinks() {
 		if (isUndirected) {
 			for (int n = 0; n < size; n++)
 				in[n] = ArrayMath.clone(out[n]);

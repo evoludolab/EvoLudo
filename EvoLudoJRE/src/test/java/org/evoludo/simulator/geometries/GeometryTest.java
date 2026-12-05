@@ -96,16 +96,23 @@ class GeometryTest {
 	/**
 	 * Networks: named graphs, stars, wheels, superstars, strong amplifiers and
 	 * suppressors, and random and scale-free graphs. Named graphs have a fixed
-	 * size.
+	 * size. Random regular graphs of higher degree ({@code r10}) are more likely
+	 * to end up with a single node that lacks several links.
 	 */
 	private static final String[] NETWORKS = { "0", "1", "2", "3", "4", "5", "6", "s", "w", "S2,11", "S7,3", "S5,5",
-			"-", "+", "r4", "R4", "D4", "f4", "F4", "F4,0.5", "p-2.5,2" };
+			"-", "+", "r4", "r10", "R4", "D4", "f4", "F4", "F4,0.5", "p-2.5,2" };
 
 	/**
 	 * Requested population sizes. Geometries adjust them to feasible sizes, e.g.
 	 * square numbers for square lattices.
 	 */
 	private static final int[] SIZES = { 4, 16, 36, 100, 400, 1000 };
+
+	/**
+	 * The number of seeds for which random regular graphs are checked, see
+	 * {@link #randomRegularIsRegular(int, int, boolean)}.
+	 */
+	private static final int RRG_SEEDS = 50;
 
 	/**
 	 * Load a module and register all geometry types, as the GUI or command line
@@ -219,7 +226,10 @@ class GeometryTest {
 
 	/**
 	 * In undirected graphs every link runs both ways, as often in either
-	 * direction.
+	 * direction. Hence, the sorted out-links of every node equal the sorted
+	 * sources of the links that point to it. Comparing these lists takes time
+	 * \(O(N k\log k)\) instead of \(O(N k^2)\) for counting every link in both
+	 * directions, which matters for complete graphs.
 	 *
 	 * @param spec         the geometry specification
 	 * @param size         the requested population size
@@ -231,9 +241,24 @@ class GeometryTest {
 		AbstractGeometry geometry = build(spec, size, interspecies);
 		if (!geometry.isUndirected())
 			return;
-		for (int a = 0; a < geometry.getSize(); a++)
+		int n = geometry.getSize();
+		int[] nSources = new int[n];
+		for (int a = 0; a < n; a++)
 			for (int b : geometry.out[a])
-				assertEquals(count(geometry.out[a], b), count(geometry.out[b], a), "links between " + a + " and " + b);
+				nSources[b]++;
+		int[][] sources = new int[n][];
+		for (int b = 0; b < n; b++)
+			sources[b] = new int[nSources[b]];
+		Arrays.fill(nSources, 0);
+		// sources are added in ascending order
+		for (int a = 0; a < n; a++)
+			for (int b : geometry.out[a])
+				sources[b][nSources[b]++] = a;
+		for (int a = 0; a < n; a++) {
+			int[] links = geometry.out[a].clone();
+			Arrays.sort(links);
+			assertArrayEquals(links, sources[a], "links of node " + a);
+		}
 	}
 
 	/**
@@ -413,6 +438,55 @@ class GeometryTest {
 			}
 		}
 		return tail;
+	}
+
+	/**
+	 * Random regular graphs are simple, connected and regular for every seed. Each
+	 * case covers a different path of the construction:
+	 * <ul>
+	 * <li>{@code r3}, {@code r10}: sparse graphs, including odd degrees;
+	 * <li>{@code r10}, {@code r50} with \(N=1000\): the construction used to end
+	 * with a single node that lacks several links for about 5% and 30% of seeds;
+	 * <li>{@code r49}, {@code r50} with \(N=100\): about half density, the hardest
+	 * to build, on either side of the switch to complements;
+	 * <li>{@code r98}, {@code r99}, {@code r14} with \(N=16\): dense graphs built
+	 * as complements, up to complete graphs;
+	 * <li>{@code r3}, {@code r51} with \(N=101\): odd sums of degrees, where the
+	 * size is increased by one;
+	 * <li>two species, which add the link to the same site.
+	 * </ul>
+	 * Seeded graphs make failures reproducible.
+	 *
+	 * @param degree       the requested degree
+	 * @param size         the requested population size
+	 * @param interspecies {@code true} for interactions between two species,
+	 *                     which add the link to the same site
+	 */
+	@ParameterizedTest(name = "r{0} N={1} interspecies={2}")
+	@CsvSource({ "3, 100, false", "10, 100, false", "49, 100, false", "50, 100, false", "98, 100, false",
+			"99, 100, false", "14, 16, false", "10, 1000, true", "50, 1000, false", "60, 100, true",
+			"3, 101, false", "51, 101, false" })
+	void randomRegularIsRegular(int degree, int size, boolean interspecies) {
+		int k = interspecies ? degree + 1 : degree;
+		for (long seed = 0; seed < RRG_SEEDS; seed++) {
+			engine.getRNG().setSeed(seed);
+			AbstractGeometry geometry = build("r" + degree, size, interspecies);
+			int n = geometry.getSize();
+			String label = "seed " + seed;
+			assertEquals(k, (int) Math.rint(geometry.getConnectivity()), "connectivity");
+			assertTrue(geometry.isGraphConnected(), label + ": connected");
+			for (int i = 0; i < n; i++) {
+				int[] links = geometry.out[i];
+				assertEquals(k, links.length, label + ": degree of node " + i);
+				assertArrayEquals(links, geometry.in[i], label + ": in-links of node " + i);
+				boolean[] seen = new boolean[n];
+				for (int j : links) {
+					assertTrue(!seen[j], label + ": double link " + i + "-" + j);
+					assertTrue(interspecies || j != i, label + ": self-link of node " + i);
+					seen[j] = true;
+				}
+			}
+		}
 	}
 
 	/**

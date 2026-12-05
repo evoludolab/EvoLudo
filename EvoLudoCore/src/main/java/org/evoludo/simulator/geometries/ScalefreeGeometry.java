@@ -171,30 +171,17 @@ public class ScalefreeGeometry extends AbstractNetwork {
 	 * <p>
 	 * Generates a connected undirected network with the degree sequence of
 	 * {@link #computeDegrees(boolean)}, see {@link #initDegreeSequence(int[])}.
-	 * <p>
-	 * For inter-species interactions every node is also linked to itself, i.e. to
-	 * the individual at the same site in the other species, see
-	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
-	public void init() {
-		if (size <= 0)
-			throw new IllegalStateException("size must be set before initializing a scale-free geometry");
+	protected void build() {
 		isRegular = false;
-		if (size == 1) {
-			clear();
-			addSelfLinks();
-			isValid = true;
+		if (size == 1)
 			return;
-		}
 		if (degrees == null || degrees.length != size)
 			computeDegrees(false);
 		for (int trial = 0; trial < MAX_TRIALS; trial++) {
-			if (initDegreeSequence(degrees)) {
-				addSelfLinks();
-				isValid = true;
+			if (initDegreeSequence(degrees))
 				return;
-			}
 		}
 		throw new IllegalStateException("failed to generate scale-free graph with exponent "
 				+ Formatter.format(sfExponent, 2) + " and minimum degree " + kMin + ".");
@@ -385,12 +372,17 @@ public class ScalefreeGeometry extends AbstractNetwork {
 	 * <li>Merge the components of the graph, again with swaps of links that
 	 * preserve the degrees of all nodes, see {@link #connect()}.</li>
 	 * </ol>
+	 * The neighbourhoods start with room for the degree of every node, see
+	 * {@link #resetLinks(int[])}, which adds links in constant time. Otherwise,
+	 * adding a link copies the neighbourhoods of both nodes each time, which is
+	 * prohibitive for hubs.
 	 *
 	 * @param seq the graphic degree sequence with a sum of at least \(2(N-1)\)
 	 * @return {@code true} if the graph was generated successfully
 	 */
 	private boolean initDegreeSequence(int[] seq) {
-		clear();
+		// degrees are known and preserved by swaps
+		resetLinks(seq);
 		if (!havelHakimi(seq))
 			return false;
 		randomize();
@@ -479,20 +471,20 @@ public class ScalefreeGeometry extends AbstractNetwork {
 	private void randomize() {
 		int nStubs = 0;
 		for (int i = 0; i < size; i++)
-			nStubs += out[i].length;
+			nStubs += outDegree(i);
 		// each node appears once for every link, i.e. drawing a random entry and a
 		// random neighbour of that node yields a link uniformly at random
 		int[] stubs = new int[nStubs];
 		int s = 0;
 		for (int i = 0; i < size; i++)
-			for (int j = 0; j < out[i].length; j++)
+			for (int j = 0; j < outDegree(i); j++)
 				stubs[s++] = i;
 		long swaps = 5L * nStubs;
 		for (long n = 0; n < swaps; n++) {
 			int a = stubs[rng.random0n(nStubs)];
-			int b = out[a][rng.random0n(out[a].length)];
+			int b = out[a][rng.random0n(outDegree(a))];
 			int c = stubs[rng.random0n(nStubs)];
-			int d = out[c][rng.random0n(out[c].length)];
+			int d = out[c][rng.random0n(outDegree(c))];
 			if (a == c || a == d || b == c || b == d || isLinked(a, d) || isLinked(c, b))
 				continue;
 			removeEdgeAt(a, b);
@@ -511,7 +503,7 @@ public class ScalefreeGeometry extends AbstractNetwork {
 	 * @return {@code true} if {@code a} and {@code b} are linked
 	 */
 	private boolean isLinked(int a, int b) {
-		return out[a].length <= out[b].length ? isNeighborOf(a, b) : isNeighborOf(b, a);
+		return outDegree(a) <= outDegree(b) ? isNeighborOf(a, b) : isNeighborOf(b, a);
 	}
 
 	/**
@@ -544,7 +536,7 @@ public class ScalefreeGeometry extends AbstractNetwork {
 		// component
 		long nLinks = 0;
 		for (int i = 0; i < size; i++)
-			nLinks += out[i].length;
+			nLinks += outDegree(i);
 		int maxCycles = (int) (nLinks / 2);
 		int[] cyc1 = new int[maxCycles];
 		int[] cyc2 = new int[maxCycles];
@@ -569,7 +561,7 @@ public class ScalefreeGeometry extends AbstractNetwork {
 				queue[tail++] = r;
 				while (head < tail) {
 					int u = queue[head++];
-					for (int i = 0; i < out[u].length; i++) {
+					for (int i = 0; i < outDegree(u); i++) {
 						int w = out[u][i];
 						if (comp[w] < 0) {
 							comp[w] = nComp;

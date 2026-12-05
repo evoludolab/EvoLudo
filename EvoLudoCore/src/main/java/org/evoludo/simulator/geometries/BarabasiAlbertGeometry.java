@@ -67,22 +67,12 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 	 * \(O(\log N)\), which generates the network in time \(O(N\log N)\) instead
 	 * of \(O(N^2)\) for scanning all nodes. The draws are the same as for the
 	 * scan, such that the networks are unchanged.
-	 * <p>
-	 * For inter-species interactions every node is also linked to itself, i.e. to
-	 * the individual at the same site in the other species, see
-	 * {@link AbstractGeometry#addSelfLinks()}.
 	 */
 	@Override
-	public void init() {
-		if (size <= 0)
-			throw new IllegalStateException("size must be set before initializing a Barabasi-Albert geometry");
-		if (size == 1) {
-			addSelfLinks();
-			isValid = true;
-			return;
-		}
+	protected void build() {
 		isRegular = false;
-		clear();
+		if (size == 1)
+			return;
 
 		// the link to the same site (inter-species interactions) is added last
 		double k = isInterspecies() ? connectivity - 1 : connectivity;
@@ -112,23 +102,22 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 				int[] myNeigh = out[n];
 				int nl = 0;
 				for (int j = 0; j < i; j++)
-					nl += out[myNeigh[j]].length;
+					nl += outDegree(myNeigh[j]);
 				int choices = Math.max(1, nLinks - nl);
 				int randnode = weights.find(rng.random0n(choices));
 				if (randnode < 0)
 					throw new IllegalStateException("Failed to attach node in Barabasi-Albert geometry");
 				// exclude new neighbour from further draws for node n
-				weights.add(randnode, -out[randnode].length);
+				weights.add(randnode, -outDegree(randnode));
 				addEdgeAt(n, randnode);
 				nLinks++;
 			}
 			// restore the weights of the neighbours, now with the link to n, and add n
-			for (int neigh : out[n])
-				weights.add(neigh, out[neigh].length);
-			weights.add(n, out[n].length);
+			int[] neighs = out[n];
+			for (int i = 0; i < myLinks; i++)
+				weights.add(neighs[i], outDegree(neighs[i]));
+			weights.add(n, myLinks);
 			nLinks += myLinks;
 		}
-		addSelfLinks();
-		isValid = true;
 	}
 }
