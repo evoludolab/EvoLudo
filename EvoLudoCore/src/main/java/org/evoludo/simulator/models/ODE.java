@@ -304,8 +304,9 @@ public class ODE extends Model implements DModel {
 	 * <code>{@link #CONV_TOLERANCE_RELATIVE_BR} * (maxFitness -
 	 * minFitness)</code>, precomputed once whenever the species configuration
 	 * changes (see {@link #evaluateSpecies()}). Used by
-	 * {@link #updateBestResponse} to detect when the payoff spread has become
-	 * negligible and the dynamics can be frozen. Allocated only if at least one
+	 * {@link #isBestResponseSettled(double[])} to detect when the payoff spread
+	 * has become negligible in all best-response species and the dynamics can be
+	 * frozen. Allocated only if at least one
 	 * species uses {@link PlayerUpdate.Type#BEST_RESPONSE}.
 	 */
 	double[] convToleranceBR;
@@ -1759,6 +1760,11 @@ public class ODE extends Model implements DModel {
 	 * <strong>Note:</strong> inactive traits are excluded and do not qualify as
 	 * a best response.
 	 * <p>
+	 * <strong>Note:</strong> the dynamics of species <code>mod</code> is frozen
+	 * only once <em>all</em> species using best-response dynamics have settled,
+	 * see {@link #isBestResponseSettled(double[])}, rather than as soon as
+	 * <code>mod</code> itself is (nearly) indifferent.
+	 * <p>
 	 * <strong>IMPORTANT:</strong> needs to be thread safe (must supply memory for
 	 * calculations and results)
 	 * 
@@ -1779,33 +1785,18 @@ public class ODE extends Model implements DModel {
 		int end = skip + nTraits;
 		boolean[] active = mod.getActiveTraits();
 
-		// first pass: reset change, determine min and max fitness among active traits
-		double min = Double.MAX_VALUE;
+		// reset change, freeze dynamics once all best-response species settled
+		for (int i = skip; i < end; i++)
+			change[i] = 0.0;
+		if (isBestResponseSettled(fitness))
+			return 0.0;
+
+		// mark all best responses
 		double max = -Double.MAX_VALUE;
 		for (int i = skip; i < end; i++) {
-			change[i] = 0.0;
-			if (active == null || active[i - skip]) {
-				double fiti = fitness[i];
-				if (fiti < min)
-					min = fiti;
-				if (fiti > max)
-					max = fiti;
-			}
+			if (active == null || active[i - skip])
+				max = Math.max(max, fitness[i]);
 		}
-
-		double diff = max - min;
-		// note:
-		// - the payoff-range-threshold to signal convergence is delicate. e.g.
-		// convergence no longer triggered for CDL with threshold of 1e-4.
-		// - the second condition already triggers early on whenever approaching
-		// points where another trait becomes the best response.
-		if (diff < convToleranceBR[index] && diff * dtTry < accuracy) {
-			for (int n = skip; n < end; n++)
-				change[n] = 0.0;
-			return 0.0;
-		}
-
-		// second pass: mark all best responses
 		processBR(max, active, fitness, skip, end, tieTolerance[index], change);
 
 		// apply dynamics: move towards best response profile
@@ -1816,6 +1807,69 @@ public class ODE extends Model implements DModel {
 			err += dyn;
 		}
 		return err;
+	}
+
+	/**
+	 * Checks whether the best-response dynamics has settled in <em>every</em>
+	 * species that uses {@link PlayerUpdate.Type#BEST_RESPONSE}. A species has
+	 * settled if the spread of fitness values among its active traits,
+	 * <code>maxFitness - minFitness</code>, is below its convergence tolerance
+	 * {@link #convToleranceBR} and the change this spread could cause over the
+	 * next attempted time step, <code>spread * dtTry</code>, is below
+	 * {@link #accuracy}.
+	 *
+	 * <h3>Implementation Notes:</h3>
+	 * <ol>
+	 * <li>Freezing must be decided jointly for all species. Freezing a species
+	 * once it alone is indifferent stalls it just outside the indifference band
+	 * of the others, which keep moving. With an interior equilibrium, e.g. in
+	 * {@link org.evoludo.simulator.modules.Mutualism Mutualism}, this yields a
+	 * persistent limit cycle around the equilibrium: the dynamics never converges
+	 * and adaptive integrators crawl along with tiny time steps.
+	 * <li>Species using other player updates (or ecological dynamics) are
+	 * ignored.
+	 * <li>The payoff threshold is delicate, e.g. convergence fails for
+	 * {@link org.evoludo.simulator.modules.CDL CDL} with <code>1e-4</code>. The
+	 * second condition already triggers when approaching points where the best
+	 * response switches.
+	 * <li>Must be thread safe (reads only).
+	 * </ol>
+	 *
+	 * @param fitness array of fitness values of types in all species
+	 * @return <code>true</code> if the dynamics of all best-response species has
+	 *         settled
+	 */
+	private boolean isBestResponseSettled(double[] fitness) {
+		int index = 0;
+		for (Module<?> mod : species) {
+			// species with vacant sites follow ecological dynamics, see applyUpdates;
+			// in multi-species modules player updates are set per species (e.g.
+			// --playerupdate best-response:imitate) and species using other updates
+			// must not prevent the best-response species from settling
+			if (mod.getVacantIdx() < 0
+					&& mod.getPlayerUpdate().getType() == PlayerUpdate.Type.BEST_RESPONSE) {
+				int skip = idxSpecies[index];
+				int end = skip + mod.getNTraits();
+				boolean[] active = mod.getActiveTraits();
+				double min = Double.MAX_VALUE;
+				double max = -Double.MAX_VALUE;
+				for (int i = skip; i < end; i++) {
+					if (active == null || active[i - skip]) {
+						double fiti = fitness[i];
+						if (fiti < min)
+							min = fiti;
+						if (fiti > max)
+							max = fiti;
+					}
+				}
+				double diff = max - min;
+				// negated test: a NaN spread must not count as settled
+				if (!(diff < convToleranceBR[index] && diff * dtTry < accuracy))
+					return false;
+			}
+			index++;
+		}
+		return true;
 	}
 
 	/**
