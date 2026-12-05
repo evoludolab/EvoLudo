@@ -30,14 +30,16 @@
 
 package org.evoludo.simulator.geometries;
 
-import org.evoludo.math.RNGDistribution;
 import org.evoludo.simulator.EvoLudo;
 
 /**
  * Random directed graph geometry that wires a spanning tree first to ensure
- * connectivity before adding remaining edges uniformly at random.
+ * connectivity before adding remaining links uniformly at random. Apart from
+ * the direction of links, it is generated in the same way as
+ * {@link RandomGeometry}, but with twice as many links for the same
+ * connectivity.
  */
-public class RandomDirectedGeometry extends AbstractGeometry {
+public class RandomDirectedGeometry extends RandomGeometry {
 
 	/**
 	 * Create a directed random-graph geometry controlled by the provided engine.
@@ -48,60 +50,5 @@ public class RandomDirectedGeometry extends AbstractGeometry {
 		super(engine);
 		setType(GeometryType.RANDOM_GRAPH_DIRECTED);
 		isUndirected = false;
-	}
-
-	@Override
-	public boolean parse(String arg) {
-		connectivity = (int) parseConnectivity(arg);
-		return true;
-	}
-
-	/**
-	 * Generates a connected directed random graph by first creating a spanning
-	 * tree and then adding remaining edges uniformly at random.
-	 * <p>
-	 * For inter-species interactions every node is also linked to itself, i.e. to
-	 * the individual at the same site in the other species, see
-	 * {@link AbstractGeometry#addSelfLinks()}.
-	 */
-	@Override
-	public void init() {
-		if (size <= 0)
-			throw new IllegalStateException("size must be set before initializing a directed random graph geometry");
-		isRegular = false;
-		if (size == 1) {
-			addSelfLinks();
-			isValid = true;
-			return;
-		}
-		clear();
-
-		// the link to the same site (inter-species interactions) is added last
-		double k = isInterspecies() ? connectivity - 1 : connectivity;
-		RandomGeometry.initRandomLinks(this, (int) Math.floor(k * size + 0.5), true);
-		addSelfLinks();
-		isValid = true;
-	}
-
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * The connectivity is the requested one, limited by the size of the graph.
-	 */
-	@Override
-	protected boolean checkSettings() {
-		if (size > 0) {
-			double maxConn = Math.max(0, size - 1);
-			double minConn = size > 2 ? 2.0 : maxConn;
-			double adjusted = Math.max(minConn, Math.min(connectivity, maxConn));
-			if (Math.abs(adjusted - connectivity) > RNGDistribution.EPS) {
-				connectivity = adjusted;
-				warn("requires connectivity between " + minConn + " and " + maxConn + " - using " + adjusted + "!");
-			}
-		}
-		// inter-species interactions include the individual at the same site
-		if (isInterspecies())
-			connectivity += 1.0;
-		return false;
 	}
 }

@@ -50,17 +50,6 @@ public class RandomRegularGeometry extends AbstractNetwork {
 		setType(GeometryType.RANDOM_REGULAR_GRAPH);
 	}
 
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * The degree defaults to the smallest connected random regular graph,
-	 * {@code k=2}, i.e. a cycle, if none is specified.
-	 */
-	@Override
-	public boolean parse(String arg) {
-		connectivity = (int) parseConnectivity(arg);
-		return true;
-	}
 
 	/**
 	 * Generates a connected undirected random regular graph with degree equal to
@@ -105,19 +94,5 @@ public class RandomRegularGeometry extends AbstractNetwork {
 	@Override
 	public String getSizeRequirement() {
 		return "even link count";
-	}
-
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * The degree is the requested one, limited by the size of the graph.
-	 */
-	@Override
-	protected boolean checkSettings() {
-		connectivity = Math.min(connectivity, size - 1.0);
-		// inter-species interactions include the individual at the same site
-		if (isInterspecies())
-			connectivity += 1.0;
-		return false;
 	}
 }

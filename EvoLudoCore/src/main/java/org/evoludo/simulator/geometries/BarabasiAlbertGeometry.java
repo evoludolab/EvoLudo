@@ -59,23 +59,6 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 	}
 
 	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * The connectivity is the requested one, limited by the size of the graph.
-	 */
-	@Override
-	protected boolean checkSettings() {
-		if (size > 1 && connectivity > size - 1.0) {
-			connectivity = size - 1.0;
-			warn("invalid connectivity - reduced to " + (size - 1));
-		}
-		// inter-species interactions include the individual at the same site
-		if (isInterspecies())
-			connectivity += 1.0;
-		return false;
-	}
-
-	/**
 	 * Generates a connected undirected scale-free network following the
 	 * Barabási–Albert preferential attachment model.
 	 * <p>

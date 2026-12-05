@@ -31,14 +31,14 @@
 package org.evoludo.simulator.geometries;
 
 import org.evoludo.math.FenwickTree;
-import org.evoludo.math.RNGDistribution;
 import org.evoludo.simulator.EvoLudo;
 
 /**
  * Random (undirected) graph geometry that ensures the generated network is
- * connected before sprinkling additional random edges.
+ * connected before sprinkling additional random edges. Directed random graphs,
+ * see {@link RandomDirectedGeometry}, are generated in the same way.
  */
-public class RandomGeometry extends AbstractGeometry {
+public class RandomGeometry extends AbstractNetwork {
 
 	/**
 	 * Create an undirected random-graph geometry coordinated by the provided
@@ -51,15 +51,11 @@ public class RandomGeometry extends AbstractGeometry {
 		setType(GeometryType.RANDOM_GRAPH);
 	}
 
-	@Override
-	public boolean parse(String arg) {
-		connectivity = (int) parseConnectivity(arg);
-		return true;
-	}
-
 	/**
-	 * Generates a connected undirected random graph. Ensures connectivity by
-	 * first building a spanning tree and then sprinkling additional random edges.
+	 * Generates a connected random graph. Ensures connectivity by first building a
+	 * spanning tree and then sprinkling additional random links, see
+	 * {@link #initRandomLinks(int)}. Undirected graphs have half as many links
+	 * (edges) as directed ones for the same connectivity.
 	 * <p>
 	 * For inter-species interactions every node is also linked to itself, i.e. to
 	 * the individual at the same site in the other species, see
@@ -80,15 +76,15 @@ public class RandomGeometry extends AbstractGeometry {
 		// the link to the same site (inter-species interactions) is added last
 		double k = isInterspecies() ? connectivity - 1 : connectivity;
 		int nLinks = (int) Math.floor(k * size + 0.5);
-		initRandomLinks(this, (nLinks - nLinks % 2) / 2, false);
+		initRandomLinks(isUndirected ? nLinks / 2 : nLinks);
 		addSelfLinks();
 		isValid = true;
 	}
 
 	/**
-	 * Link the nodes of {@code geometry} at random: a random spanning tree
-	 * connects all nodes first, then links between random pairs of nodes that
-	 * are not yet linked are added until there are {@code nLinks} links.
+	 * Link the nodes at random: a random spanning tree connects all nodes first,
+	 * then links between random pairs of nodes that are not yet linked are added
+	 * until there are {@code nLinks} links.
 	 *
 	 * <h3>Requirements/notes:</h3>
 	 * <ol>
@@ -98,20 +94,18 @@ public class RandomGeometry extends AbstractGeometry {
 	 * time \(O(\log N)\), which keeps the generation of the tree at
 	 * \(O(N\log N)\) (rather than \(O(N^2)\) for removing nodes from an
 	 * ordered list).</li>
-	 * <li>Directed graphs link the tree from the node already in the tree to the
-	 * new node, which connects all nodes downstream of the root.</li>
+	 * <li>Undirected graphs add edges, directed graphs add links, see
+	 * {@link #isUndirected()}. Directed graphs link the tree from the node
+	 * already in the tree to the new node, which connects all nodes downstream of
+	 * the root.</li>
 	 * <li>The neighbourhoods of all nodes must be empty and {@code nLinks} must be
 	 * at least {@code N-1}. Does not add links to the same site for inter-species
 	 * interactions, see {@link #addSelfLinks()}.</li>
 	 * </ol>
 	 *
-	 * @param geometry the geometry to link
-	 * @param nLinks   the number of links (edges for undirected graphs)
-	 * @param directed {@code true} for directed links
+	 * @param nLinks the number of links (edges for undirected graphs)
 	 */
-	static void initRandomLinks(AbstractGeometry geometry, int nLinks, boolean directed) {
-		int size = geometry.size;
-		RNGDistribution rng = geometry.rng;
+	protected void initRandomLinks(int nLinks) {
 		// nodes not yet in the tree, drawn by rank
 		FenwickTree isolated = new FenwickTree(size, 1);
 		int[] connected = new int[size];
@@ -128,7 +122,7 @@ public class RandomGeometry extends AbstractGeometry {
 			int childIdx = isolated.find(rng.random0n(todo--));
 			isolated.add(childIdx, -1);
 			connected[done++] = childIdx;
-			addLink(geometry, parentIdx, childIdx, directed);
+			addLink(parentIdx, childIdx);
 			todoLinks--;
 		}
 		while (todoLinks > 0) {
@@ -136,47 +130,24 @@ public class RandomGeometry extends AbstractGeometry {
 			int childIdx = rng.random0n(size - 1);
 			if (childIdx >= parentIdx)
 				childIdx++;
-			if (geometry.isNeighborOf(parentIdx, childIdx))
+			if (isNeighborOf(parentIdx, childIdx))
 				continue;
-			addLink(geometry, parentIdx, childIdx, directed);
+			addLink(parentIdx, childIdx);
 			todoLinks--;
 		}
 	}
 
 	/**
-	 * Add a directed or an undirected link from {@code from} to {@code to}.
+	 * Add an edge between {@code from} and {@code to} for undirected graphs, or a
+	 * directed link from {@code from} to {@code to} otherwise.
 	 *
-	 * @param geometry the geometry to link
-	 * @param from     the index of the source node
-	 * @param to       the index of the destination node
-	 * @param directed {@code true} for a directed link
+	 * @param from the index of the source node
+	 * @param to   the index of the destination node
 	 */
-	private static void addLink(AbstractGeometry geometry, int from, int to, boolean directed) {
-		if (directed)
-			geometry.addLinkAt(from, to);
+	private void addLink(int from, int to) {
+		if (isUndirected)
+			addEdgeAt(from, to);
 		else
-			geometry.addEdgeAt(from, to);
-	}
-
-	/**
-	 * {@inheritDoc}
-	 * <p>
-	 * The connectivity is the requested one, limited by the size of the graph.
-	 */
-	@Override
-	protected boolean checkSettings() {
-		if (size > 0) {
-			double maxConn = Math.max(0, size - 1);
-			double minConn = size > 2 ? 2.0 : maxConn;
-			double adjusted = Math.max(minConn, Math.min(connectivity, maxConn));
-			if (Math.abs(adjusted - connectivity) > RNGDistribution.EPS) {
-				connectivity = adjusted;
-				warn("requires connectivity between " + minConn + " and " + maxConn + " - using " + adjusted + "!");
-			}
-		}
-		// inter-species interactions include the individual at the same site
-		if (isInterspecies())
-			connectivity += 1.0;
-		return false;
+			addLinkAt(from, to);
 	}
 }

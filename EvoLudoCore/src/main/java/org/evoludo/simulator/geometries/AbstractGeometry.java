@@ -1182,7 +1182,7 @@ public abstract class AbstractGeometry {
 	 * can be rerouted. Hence, connected undirected graphs remain connected and in
 	 * directed graphs every node remains reachable from all nodes it was reachable
 	 * from before, e.g. from the root of
-	 * {@link RandomDirectedGeometry#init() directed random graphs}.</li>
+	 * {@link RandomGeometry#initRandomLinks(int) directed random graphs}.</li>
 	 * <li>Undirected graphs: nodes with a single link are never swapped.</li>
 	 * <li>Directed graphs: swaps cannot reach all graphs with the same in- and
 	 * out-degrees, e.g. reversing the orientation of a directed triangle

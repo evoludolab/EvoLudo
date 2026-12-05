@@ -35,7 +35,10 @@ import java.util.Arrays;
 import org.evoludo.simulator.EvoLudo;
 
 /**
- * Base class for geometries constructed from specific degree distributions.
+ * Base class for random networks, whose connectivity is the requested one,
+ * limited by the size of the network. It also provides the construction of
+ * networks with a given degree sequence, see
+ * {@link #initGeometryDegreeDistr(int[])}.
  */
 public abstract class AbstractNetwork extends AbstractGeometry {
 
@@ -51,6 +54,36 @@ public abstract class AbstractNetwork extends AbstractGeometry {
 	 */
 	protected AbstractNetwork(EvoLudo engine) {
 		super(engine);
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The argument is the (integer) connectivity, which defaults to {@code 2}.
+	 */
+	@Override
+	public boolean parse(String arg) {
+		connectivity = (int) parseConnectivity(arg);
+		return true;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The connectivity is the requested one, limited by the size of the graph.
+	 * For inter-species interactions it includes the link to the individual at
+	 * the same site.
+	 */
+	@Override
+	protected boolean checkSettings() {
+		if (size > 0 && connectivity > size - 1.0) {
+			connectivity = size - 1.0;
+			warn("invalid connectivity - reduced to " + (size - 1));
+		}
+		// inter-species interactions include the individual at the same site
+		if (isInterspecies())
+			connectivity += 1.0;
+		return false;
 	}
 
 	/**

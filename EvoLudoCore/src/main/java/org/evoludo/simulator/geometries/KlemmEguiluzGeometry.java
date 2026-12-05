@@ -80,15 +80,8 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 	 */
 	@Override
 	protected boolean checkSettings() {
-		if (size > 1 && connectivity > size - 1.0) {
-			connectivity = size - 1.0;
-			warn("invalid connectivity - reduced to " + (size - 1));
-		}
 		rejectWiring("adding or rewiring links not supported - ignoring requests.");
-		// inter-species interactions include the individual at the same site
-		if (isInterspecies())
-			connectivity += 1.0;
-		return false;
+		return super.checkSettings();
 	}
 
 	/**
