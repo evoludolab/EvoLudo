@@ -30,6 +30,7 @@
 
 package org.evoludo.simulator.geometries;
 
+import org.evoludo.math.FenwickTree;
 import org.evoludo.math.RNGDistribution;
 import org.evoludo.simulator.EvoLudo;
 import org.evoludo.util.CLOParser;
@@ -142,8 +143,16 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 			for (int j = 0; j < i; j++)
 				addEdgeAt(i, j);
 
+		// degrees of nodes 0, ..., n-1 for preferential attachment of shortcuts
+		FenwickTree weights = null;
+		if (pSmallWorld >= RNGDistribution.EPS) {
+			weights = new FenwickTree(size);
+			for (int i = 0; i < nStart; i++)
+				weights.add(i, nStart - 1);
+		}
+
 		nextnode: for (int n = nStart; n < size; n++) {
-			if (pSmallWorld < RNGDistribution.EPS) {
+			if (weights == null) {
 				for (int i = 0; i < nActive; i++) {
 					addEdgeAt(n, active[i]);
 				}
@@ -155,10 +164,11 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 					if (pSmallWorld > 1.0 - RNGDistribution.EPS || rng.random01() < pSmallWorld)
 						nRandom++;
 					else
-						addEdgeAt(n, active[i]);
+						addWeightedEdge(n, active[i], weights);
 				}
 				for (int r = 0; r < nRandom; r++)
-					addEdgeAt(n, pickPreferential(n));
+					addWeightedEdge(n, pickPreferential(n, weights), weights);
+				weights.add(n, out[n].length);
 			}
 			double norm = 0.0;
 			for (int i = 0; i < nActive; i++)
@@ -181,28 +191,36 @@ public class KlemmEguiluzGeometry extends AbstractNetwork {
 	}
 
 	/**
+	 * Link the new node {@code n} to node {@code to} and increase the weight of
+	 * {@code to} for preferential attachment accordingly. The weight of {@code n}
+	 * is added once all its links are in place.
+	 *
+	 * @param n       the index of the new node
+	 * @param to      the index of the node to link to, less than {@code n}
+	 * @param weights the degrees of nodes {@code 0, ..., n-1}
+	 */
+	private void addWeightedEdge(int n, int to, FenwickTree weights) {
+		addEdgeAt(n, to);
+		weights.add(to, 1);
+	}
+
+	/**
 	 * Pick a node among the nodes {@code 0, ..., n-1} with a probability
 	 * proportional to its degree (preferential attachment), excluding the current
-	 * neighbours of node {@code n}.
+	 * neighbours of node {@code n}, which are rejected and drawn again.
+	 * <p>
+	 * The {@link FenwickTree} draws nodes in time \(O(\log N)\) instead of
+	 * \(O(N)\) for scanning all nodes, but picks the same nodes as the scan.
 	 *
-	 * @param n the index of the new node
+	 * @param n       the index of the new node
+	 * @param weights the degrees of nodes {@code 0, ..., n-1}
 	 * @return the index of the picked node
 	 */
-	private int pickPreferential(int n) {
-		int links = 0;
-		for (int j = 0; j < n; j++)
-			links += out[j].length;
+	private int pickPreferential(int n, FenwickTree weights) {
+		int links = weights.total();
 		int randnode;
 		do {
-			int ndice = rng.random0n(Math.max(1, links));
-			randnode = -1;
-			for (int j = 0; j < n; j++) {
-				ndice -= out[j].length;
-				if (ndice < 0) {
-					randnode = j;
-					break;
-				}
-			}
+			randnode = weights.find(rng.random0n(Math.max(1, links)));
 		} while (randnode < 0 || isNeighborOf(n, randnode));
 		return randnode;
 	}

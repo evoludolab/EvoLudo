@@ -30,6 +30,7 @@
 
 package org.evoludo.simulator.geometries;
 
+import org.evoludo.math.FenwickTree;
 import org.evoludo.simulator.EvoLudo;
 import org.evoludo.util.Formatter;
 
@@ -78,6 +79,12 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 	 * Generates a connected undirected scale-free network following the
 	 * Barabási–Albert preferential attachment model.
 	 * <p>
+	 * New nodes attach to existing ones with probability proportional to their
+	 * degree. A {@link FenwickTree} over the degrees draws them in time
+	 * \(O(\log N)\), which generates the network in time \(O(N\log N)\) instead
+	 * of \(O(N^2)\) for scanning all nodes. The draws are the same as for the
+	 * scan, such that the networks are unchanged.
+	 * <p>
 	 * For inter-species interactions every node is also linked to itself, i.e. to
 	 * the individual at the same site in the other species, see
 	 * {@link AbstractGeometry#addSelfLinks()}.
@@ -108,6 +115,11 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 			for (int j = 0; j < i; j++)
 				addEdgeAt(i, j);
 
+		// nodes are drawn proportional to their degree; the weights of nodes not yet
+		// added and of neighbours of the new node are zero
+		FenwickTree weights = new FenwickTree(size);
+		for (int i = 0; i < nCore; i++)
+			weights.add(i, nCore - 1);
 		int nLinks = nCore * (nCore - 1);
 		for (int n = nCore; n < size; n++) {
 			int myLinks = m;
@@ -119,34 +131,21 @@ public class BarabasiAlbertGeometry extends AbstractNetwork {
 				for (int j = 0; j < i; j++)
 					nl += out[myNeigh[j]].length;
 				int choices = Math.max(1, nLinks - nl);
-				int ndice = rng.random0n(choices);
-				int randnode = pickPreferentialNode(n, ndice);
+				int randnode = weights.find(rng.random0n(choices));
 				if (randnode < 0)
 					throw new IllegalStateException("Failed to attach node in Barabasi-Albert geometry");
+				// exclude new neighbour from further draws for node n
+				weights.add(randnode, -out[randnode].length);
 				addEdgeAt(n, randnode);
 				nLinks++;
 			}
+			// restore the weights of the neighbours, now with the link to n, and add n
+			for (int neigh : out[n])
+				weights.add(neigh, out[neigh].length);
+			weights.add(n, out[n].length);
 			nLinks += myLinks;
 		}
 		addSelfLinks();
 		isValid = true;
-	}
-
-	/**
-	 * Picks a node according to preferential attachment.
-	 *
-	 * @param n     current node index
-	 * @param ndice random index for selection
-	 * @return selected node index
-	 */
-	private int pickPreferentialNode(int n, int ndice) {
-		for (int j = 0; j < n; j++) {
-			if (!isNeighborOf(n, j)) {
-				ndice -= out[j].length;
-				if (ndice < 0)
-					return j;
-			}
-		}
-		return -1;
 	}
 }

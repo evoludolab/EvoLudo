@@ -30,6 +30,7 @@
 
 package org.evoludo.simulator.geometries;
 
+import org.evoludo.math.FenwickTree;
 import org.evoludo.math.RNGDistribution;
 import org.evoludo.simulator.EvoLudo;
 
@@ -79,53 +80,82 @@ public class RandomGeometry extends AbstractGeometry {
 		// the link to the same site (inter-species interactions) is added last
 		double k = isInterspecies() ? connectivity - 1 : connectivity;
 		int nLinks = (int) Math.floor(k * size + 0.5);
-		nLinks = (nLinks - nLinks % 2) / 2;
-		int[] isolated = new int[size];
-		int[] connected = new int[size];
-		for (int i = 0; i < size; i++)
-			isolated[i] = i;
-		int todo = size;
-		int done = 0;
-
-		int parent = rng.random0n(todo);
-		int parentIdx = isolated[parent];
-		todo--;
-		if (parent != todo)
-			System.arraycopy(isolated, parent + 1, isolated, parent, todo - parent);
-		connected[done++] = parentIdx;
-
-		int child = rng.random0n(todo);
-		int childIdx = isolated[child];
-		todo--;
-		System.arraycopy(isolated, child + 1, isolated, child, todo - child);
-		connected[done++] = childIdx;
-		addEdgeAt(parentIdx, childIdx);
-		nLinks--;
-
-		while (todo > 0) {
-			parent = rng.random0n(done);
-			parentIdx = connected[parent];
-			child = rng.random0n(todo);
-			childIdx = isolated[child];
-			todo--;
-			System.arraycopy(isolated, child + 1, isolated, child, todo - child);
-			connected[done++] = childIdx;
-			addEdgeAt(parentIdx, childIdx);
-			nLinks--;
-		}
-
-		while (nLinks > 0) {
-			parentIdx = rng.random0n(size);
-			childIdx = rng.random0n(size - 1);
-			if (childIdx >= parentIdx)
-				childIdx++;
-			if (isNeighborOf(parentIdx, childIdx))
-				continue;
-			addEdgeAt(parentIdx, childIdx);
-			nLinks--;
-		}
+		initRandomLinks(this, (nLinks - nLinks % 2) / 2, false);
 		addSelfLinks();
 		isValid = true;
+	}
+
+	/**
+	 * Link the nodes of {@code geometry} at random: a random spanning tree
+	 * connects all nodes first, then links between random pairs of nodes that
+	 * are not yet linked are added until there are {@code nLinks} links.
+	 *
+	 * <h3>Requirements/notes:</h3>
+	 * <ol>
+	 * <li>The tree grows by linking a random node of the tree to a random node
+	 * not yet in the tree, which is drawn by its rank among the remaining nodes
+	 * in ascending order. A {@link FenwickTree} finds the node of a given rank in
+	 * time \(O(\log N)\), which keeps the generation of the tree at
+	 * \(O(N\log N)\) (rather than \(O(N^2)\) for removing nodes from an
+	 * ordered list).</li>
+	 * <li>Directed graphs link the tree from the node already in the tree to the
+	 * new node, which connects all nodes downstream of the root.</li>
+	 * <li>The neighbourhoods of all nodes must be empty and {@code nLinks} must be
+	 * at least {@code N-1}. Does not add links to the same site for inter-species
+	 * interactions, see {@link #addSelfLinks()}.</li>
+	 * </ol>
+	 *
+	 * @param geometry the geometry to link
+	 * @param nLinks   the number of links (edges for undirected graphs)
+	 * @param directed {@code true} for directed links
+	 */
+	static void initRandomLinks(AbstractGeometry geometry, int nLinks, boolean directed) {
+		int size = geometry.size;
+		RNGDistribution rng = geometry.rng;
+		// nodes not yet in the tree, drawn by rank
+		FenwickTree isolated = new FenwickTree(size, 1);
+		int[] connected = new int[size];
+		int todo = size;
+		int done = 0;
+		int parentIdx = isolated.find(rng.random0n(todo--));
+		isolated.add(parentIdx, -1);
+		connected[done++] = parentIdx;
+		int todoLinks = nLinks;
+		while (todo > 0) {
+			// the first link starts at the root, later ones at a random node of the tree
+			if (done > 1)
+				parentIdx = connected[rng.random0n(done)];
+			int childIdx = isolated.find(rng.random0n(todo--));
+			isolated.add(childIdx, -1);
+			connected[done++] = childIdx;
+			addLink(geometry, parentIdx, childIdx, directed);
+			todoLinks--;
+		}
+		while (todoLinks > 0) {
+			parentIdx = rng.random0n(size);
+			int childIdx = rng.random0n(size - 1);
+			if (childIdx >= parentIdx)
+				childIdx++;
+			if (geometry.isNeighborOf(parentIdx, childIdx))
+				continue;
+			addLink(geometry, parentIdx, childIdx, directed);
+			todoLinks--;
+		}
+	}
+
+	/**
+	 * Add a directed or an undirected link from {@code from} to {@code to}.
+	 *
+	 * @param geometry the geometry to link
+	 * @param from     the index of the source node
+	 * @param to       the index of the destination node
+	 * @param directed {@code true} for a directed link
+	 */
+	private static void addLink(AbstractGeometry geometry, int from, int to, boolean directed) {
+		if (directed)
+			geometry.addLinkAt(from, to);
+		else
+			geometry.addEdgeAt(from, to);
 	}
 
 	/**

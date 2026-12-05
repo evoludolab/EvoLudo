@@ -78,51 +78,7 @@ public class RandomDirectedGeometry extends AbstractGeometry {
 
 		// the link to the same site (inter-species interactions) is added last
 		double k = isInterspecies() ? connectivity - 1 : connectivity;
-		int nLinks = (int) Math.floor(k * size + 0.5);
-		int[] isolated = new int[size];
-		int[] connected = new int[size];
-		for (int i = 0; i < size; i++)
-			isolated[i] = i;
-		int todo = size;
-		int done = 0;
-
-		int parent = rng.random0n(todo);
-		int parentIdx = isolated[parent];
-		todo--;
-		if (parent != todo)
-			System.arraycopy(isolated, parent + 1, isolated, parent, todo - parent);
-		connected[done++] = parentIdx;
-
-		int child = rng.random0n(todo);
-		int childIdx = isolated[child];
-		todo--;
-		System.arraycopy(isolated, child + 1, isolated, child, todo - child);
-		connected[done++] = childIdx;
-		addLinkAt(parentIdx, childIdx);
-		nLinks--;
-
-		while (todo > 0) {
-			parent = rng.random0n(done);
-			parentIdx = connected[parent];
-			child = rng.random0n(todo);
-			childIdx = isolated[child];
-			todo--;
-			System.arraycopy(isolated, child + 1, isolated, child, todo - child);
-			connected[done++] = childIdx;
-			addLinkAt(parentIdx, childIdx);
-			nLinks--;
-		}
-
-		while (nLinks > 0) {
-			parentIdx = rng.random0n(size);
-			childIdx = rng.random0n(size - 1);
-			if (childIdx >= parentIdx)
-				childIdx++;
-			if (isNeighborOf(parentIdx, childIdx))
-				continue;
-			addLinkAt(parentIdx, childIdx);
-			nLinks--;
-		}
+		RandomGeometry.initRandomLinks(this, (int) Math.floor(k * size + 0.5), true);
 		addSelfLinks();
 		isValid = true;
 	}
