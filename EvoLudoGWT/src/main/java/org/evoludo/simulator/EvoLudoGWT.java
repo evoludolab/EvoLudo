@@ -649,7 +649,12 @@ public class EvoLudoGWT extends EvoLudo {
 			// updates onto nextHalt when within Model.EPS (see IBS#next) - guessing
 			// "close enough" here instead would skip that snap.
 			double remaining = chunkTargetUpdates - updates;
-			if (remaining <= 0.0) {
+			// deterministic models (ODE, PDE) do not advance for steps below
+			// Model.EPS (see ODE#next), so a floating-point residual of the summed
+			// substeps, e.g. 10 x 0.1 = 0.9999999999999999, completes the step -
+			// otherwise next() is asked for the residual forever.
+			double residualTol = (activeModel instanceof IBS) ? 0.0 : Model.EPS;
+			if (remaining <= residualTol) {
 				finishChunkedStep(updates + boundaryTol < nextHalt);
 				return false;
 			}
@@ -661,7 +666,7 @@ public class EvoLudoGWT extends EvoLudo {
 				return false;
 			}
 			updates = activeModel.getUpdates();
-			if (updates >= chunkTargetUpdates) {
+			if (updates >= chunkTargetUpdates - residualTol) {
 				finishChunkedStep(updates + boundaryTol < nextHalt);
 				return false;
 			}
