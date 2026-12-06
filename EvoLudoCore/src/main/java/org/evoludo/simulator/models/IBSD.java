@@ -313,6 +313,8 @@ public class IBSD extends IBS implements DModel {
 		 * for traits {@code 1,...,d} (default).
 		 * <dt>uniform
 		 * <dd>Uniform random distribution of traits.
+		 * <dt>number &lt;n1,...,nd&gt;
+		 * <dd>Random distribution with the specified number of each trait.
 		 * <dt>monomorphic &lt;t[,v]&gt;
 		 * <dd>Monomorphic initialization of trait {@code t}. For modules that admit
 		 * vacant sites, their frequency is {@code v}.
@@ -377,6 +379,11 @@ public class IBSD extends IBS implements DModel {
 			 * kaleidoscopes for deterministic synchronous updates.
 			 */
 			KALEIDOSCOPE("kaleidoscope", "evolutionary kaleidoscopes"),
+
+			/**
+			 * Random placement of specified numbers of each trait.
+			 */
+			NUMBER("number", "random distribution with counts <n1,..,nd>"),
 
 			/**
 			 * Stripes of different traits. Requires square lattice geometry.
