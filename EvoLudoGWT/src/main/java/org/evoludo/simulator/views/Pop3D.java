@@ -324,16 +324,22 @@ public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGrap
 				return new ColorMap.Gradient1D<>(ColorMap3D.PLATFORM, colors[dep], colors[trait], trait, 100);
 			}
 			int nIndep = (dep >= 0) ? nTraits - 1 : nTraits;
+			// vacant space is not a trait: its color is the background onto which
+			// the trait colors are added, each trait spanning its full range
+			boolean vacantDep = (dep >= 0 && dep == module.getVacantIdx());
 			if (nIndep <= 2)
-				return new ColorMap.Gradient2D<>(ColorMap3D.PLATFORM, colors, dep, 100);
+				return vacantDep ? new ColorMap.Gradient2D<>(ColorMap3D.PLATFORM, colors, dep, colors[dep], 100)
+						: new ColorMap.Gradient2D<>(ColorMap3D.PLATFORM, colors, dep, 100);
 			// 3 or more independent traits: same as Gradient2D but in N dimensions.
 			// the trait colors are added, weighted by their densities, and the
-			// dependent trait's color fills the remainder
+			// dependent trait's color, or vacant space, fills the remainder
 			// keep nodes translucent, as for the index color map below, but leave
 			// more transparent colors (e.g. of vacant space) as they are
 			for (int n = 0; n < nTraits; n++)
 				if (colors[n].getAlpha() > ALPHA)
 					colors[n] = colors[n].withAlpha(ALPHA);
+			if (vacantDep)
+				return new ColorMap.GradientND<>(ColorMap3D.PLATFORM, colors, dep, colors[dep]);
 			return (dep >= 0) ? new ColorMap.GradientND<>(ColorMap3D.PLATFORM, colors, dep)
 					: new ColorMap.GradientND<>(ColorMap3D.PLATFORM, colors, Color.BLACK.withAlpha(ALPHA));
 		} else {

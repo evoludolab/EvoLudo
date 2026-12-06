@@ -525,11 +525,17 @@ public class Pop2D extends GenericPop<String, Network2D, PopGraph2D> implements 
 				return new ColorMap.Gradient1D<>(ColorMapCSS.PLATFORM, colors[dep], colors[trait], trait, 100);
 			}
 			int nIndep = (dep >= 0) ? nTraits - 1 : nTraits;
+			// vacant space is not a trait: its color is the background onto which
+			// the trait colors are added, each trait spanning its full range
+			boolean vacantDep = (dep >= 0 && dep == module.getVacantIdx());
 			if (nIndep <= 2)
-				return new ColorMap.Gradient2D<>(ColorMapCSS.PLATFORM, colors, dep, 100);
+				return vacantDep ? new ColorMap.Gradient2D<>(ColorMapCSS.PLATFORM, colors, dep, colors[dep], 100)
+						: new ColorMap.Gradient2D<>(ColorMapCSS.PLATFORM, colors, dep, 100);
 			// 3 or more independent traits: same as Gradient2D but in N dimensions.
 			// the trait colors are added, weighted by their densities, and the
-			// dependent trait's color fills the remainder
+			// dependent trait's color, or vacant space, fills the remainder
+			if (vacantDep)
+				return new ColorMap.GradientND<>(ColorMapCSS.PLATFORM, colors, dep, colors[dep]);
 			return (dep >= 0) ? new ColorMap.GradientND<>(ColorMapCSS.PLATFORM, colors, dep)
 					: new ColorMap.GradientND<>(ColorMapCSS.PLATFORM, colors);
 		} else {

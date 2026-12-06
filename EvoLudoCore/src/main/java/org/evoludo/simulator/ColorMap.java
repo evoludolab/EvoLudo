@@ -1047,6 +1047,14 @@ public abstract class ColorMap<T extends Object> {
 		int trait2 = 1;
 
 		/**
+		 * The flag to indicate whether the data lies on a simplex, i.e. a dependent
+		 * trait makes up the remainder of the other traits and its color is mixed in
+		 * accordingly. Otherwise each trait spans its full range and the trait colors
+		 * are added onto a background color.
+		 */
+		protected boolean simplex = false;
+
+		/**
 		 * Construct a 2D color gradient without a dependent trait and with
 		 * {@code nIncr} shades in each dimension, see
 		 * {@link #Gradient2D(Platform, Color[], int, int)}.
@@ -1065,8 +1073,9 @@ public abstract class ColorMap<T extends Object> {
 		 * simplex: the colors of the two traits are averaged, weighted by their values
 		 * {@code x1, x2}, with the color of the dependent trait making up the
 		 * remainder {@code 1-x1-x2}. Without a dependent trait ({@code dep < 0}) the
-		 * colors of the two traits, weighted by their values, are added on black. In
-		 * both cases see {@link #mixARGB(int, double, Color[], double[], int)}.
+		 * colors of the two traits, weighted by their values, are added on black, see
+		 * {@link #Gradient2D(Platform, Color[], int, Color, int)}. In both cases see
+		 * {@link #mixARGB(int, double, Color[], double[], int)}.
 		 * 
 		 * @param platform the platform that converts colors into type {@code T}
 		 * @param colors   the array of trait colors
@@ -1075,6 +1084,40 @@ public abstract class ColorMap<T extends Object> {
 		 */
 		public Gradient2D(Platform<T> platform, Color[] colors, int dep, int nIncr) {
 			this(platform, dep < 0 ? 2 : 3, nIncr - 1);
+			init(colors, dep, dep < 0 ? Color.BLACK : null);
+		}
+
+		/**
+		 * Construct a 2D color gradient with {@code nIncr} shades in each dimension
+		 * for data with three traits, where the trait {@code skip} is not shown, e.g.
+		 * vacant space in ecological models. The colors of the two other traits,
+		 * weighted by their values {@code x1, x2}, are added onto the background
+		 * {@code bg}, which fills the remainder {@code max(0, 1-x1-x2)}, see
+		 * {@link #mixARGB(int, double, Color[], double[], int)}. Unlike on a simplex,
+		 * each trait spans its full range, such that both can be at their maximum.
+		 * 
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param colors   the array of trait colors
+		 * @param skip     the index of the trait that is not shown
+		 * @param bg       the background color
+		 * @param nIncr    the number of shades in each dimension
+		 */
+		public Gradient2D(Platform<T> platform, Color[] colors, int skip, Color bg, int nIncr) {
+			this(platform, skip < 0 ? 2 : 3, nIncr - 1);
+			init(colors, skip, bg);
+		}
+
+		/**
+		 * Helper to create the gradient colors. With a background color {@code bg}
+		 * the trait colors are added onto {@code bg}, otherwise the gradient is
+		 * created on the simplex with the dependent trait {@code dep}.
+		 * 
+		 * @param colors the array of trait colors
+		 * @param dep    the index of the dependent trait or of the trait not shown
+		 * @param bg     the background color or {@code null} for a simplex
+		 */
+		private void init(Color[] colors, int dep, Color bg) {
+			int nIncr = nGradient + 1;
 			switch (dep) {
 				case 0:
 					trait1 = 1;
@@ -1093,18 +1136,20 @@ public abstract class ColorMap<T extends Object> {
 			Color[] pair = { colors[trait1], colors[trait2] };
 			double[] w = new double[2];
 			double inc = 1.0 / nGradient;
-			if (dep < 0) {
-				// no dependent trait: add the trait colors on black
-				int black = Color.BLACK.getRGB();
+			if (bg != null) {
+				// add the trait colors on the background, which fills the remainder
+				int argb = bg.getRGB();
 				for (int i = 0; i <= nGradient; i++) {
 					w[0] = i * inc;
 					for (int j = 0; j <= nGradient; j++) {
 						w[1] = j * inc;
-						gradient[i][j] = platform.convert(mixARGB(black, 1.0, pair, w, 2));
+						double wbg = Math.max(0.0, 1.0 - w[0] - w[1]);
+						gradient[i][j] = platform.convert(mixARGB(argb, wbg, pair, w, 2));
 					}
 				}
 				return;
 			}
+			simplex = true;
 			// create color gradient on simplex
 			// pre-fill the entire (square) array with the failed color first: only the
 			// triangular region with bin0+bin1<=nGradient is populated below, e.g.
@@ -1269,11 +1314,57 @@ public abstract class ColorMap<T extends Object> {
 			map[idx] = max <= min ? 0.0 : nGradient / (max - min);
 		}
 
+		/**
+		 * Set the range of the independent traits on the simplex of a gradient with
+		 * a dependent trait to {@code [0,max]}. All independent traits share the
+		 * same scale, such that the data remains on the simplex: a sum of
+		 * independent traits of {@code max} maps onto the edge opposite of the
+		 * dependent trait. With {@code max < 1} sparse traits are thus enhanced
+		 * without changing their ratios.
+		 *
+		 * @param max the maximum sum of the independent traits,
+		 *            {@code 0 < max <= 1}
+		 */
+		public void setSimplexRange(double max) {
+			setRange(0.0, max, trait1);
+			setRange(0.0, max, trait2);
+		}
+
+		/**
+		 * Check whether the data lies on a simplex, i.e. whether a dependent trait
+		 * makes up the remainder of the other traits, see {@link #simplex}.
+		 * 
+		 * @return {@code true} if the data lies on a simplex
+		 */
+		public boolean isSimplex() {
+			return simplex;
+		}
+
+		/**
+		 * Get the gradient color for the bins {@code bin0} and {@code bin1}. With a
+		 * dependent trait only the triangle {@code bin0 + bin1 <= nGradient} holds
+		 * valid colors. Rounding each bin to the nearest integer may overshoot the
+		 * edge of the triangle by one, which is corrected here.
+		 *
+		 * @param bin0 the bin of the first trait
+		 * @param bin1 the bin of the second trait
+		 * @return the gradient color, or {@link #getFailedColor()} for invalid bins
+		 */
+		protected T colorOf(int bin0, int bin1) {
+			if (bin0 < 0 || bin1 < 0)
+				return getFailedColor();
+			if (simplex && bin0 + bin1 == nGradient + 1) {
+				if (bin0 > bin1)
+					bin0--;
+				else
+					bin1--;
+			}
+			return gradient[bin0][bin1];
+		}
+
 		@Override
 		public T translate(double[] data) {
-			int bin0 = binOf(data, trait1);
-			int bin1 = binOf(data, trait2);
-			return (bin0 < 0 || bin1 < 0) ? getFailedColor() : gradient[bin0][bin1];
+			return colorOf(binOf(data, trait1), binOf(data, trait2));
 		}
 
 		/**
@@ -1298,9 +1389,7 @@ public abstract class ColorMap<T extends Object> {
 			int len = color.length;
 			int idx = 0;
 			for (int n = 0; n < len; n++) {
-				int bin0 = binOf(data[idx], trait1);
-				int bin1 = binOf(data[idx + 1], trait2);
-				color[n] = (bin0 < 0 || bin1 < 0) ? getFailedColor() : gradient[bin0][bin1];
+				color[n] = colorOf(binOf(data[idx], trait1), binOf(data[idx + 1], trait2));
 				idx += nTraits;
 			}
 			return true;
@@ -1332,9 +1421,7 @@ public abstract class ColorMap<T extends Object> {
 			int len = color.length;
 			for (int n = 0; n < len; n++) {
 				double[] datan = data[n];
-				int bin0 = binOf(datan, trait1);
-				int bin1 = binOf(datan, trait2);
-				color[n] = (bin0 < 0 || bin1 < 0) ? getFailedColor() : gradient[bin0][bin1];
+				color[n] = colorOf(binOf(datan, trait1), binOf(datan, trait2));
 			}
 			return true;
 		}
@@ -1346,8 +1433,8 @@ public abstract class ColorMap<T extends Object> {
 	 * precomputed colors of {@link Gradient2D}, see
 	 * {@link #mixARGB(int, double, Color[], double[], int)}: without a dependent
 	 * trait the colors, weighted by the trait values, are added onto the
-	 * background, and with a dependent trait its color makes up the remainder of
-	 * the weighted average.
+	 * background, which fills the remainder (if any), and with a dependent trait
+	 * its color makes up the remainder of the weighted average on the simplex.
 	 * 
 	 * @param <T> type of color object: String or
 	 *            {@link thothbot.parallax.core.shared.materials.MeshLambertMaterial
@@ -1372,8 +1459,10 @@ public abstract class ColorMap<T extends Object> {
 		Color bg = Color.BLACK;
 
 		/**
-		 * The flag to indicate whether the data include a dependent trait, whose
-		 * color, {@link #bg}, makes up the remainder of the weights.
+		 * The flag to indicate whether the data include a trait that is not shown,
+		 * i.e. the dependent trait, whose color, {@link #bg}, makes up the remainder
+		 * of the weights on a simplex (see {@link #simplex}), or a trait whose
+		 * remainder is filled by the background.
 		 */
 		private boolean hasDependent = false;
 
@@ -1422,7 +1511,8 @@ public abstract class ColorMap<T extends Object> {
 		/**
 		 * Construct <code>N</code> dimensional color gradient to represent
 		 * <code>N</code> dimensional data values. The colors of each dimension,
-		 * <code>colors[i]</code>, weighted by the data values are added on black.
+		 * <code>colors[i]</code>, weighted by the data values are added on black,
+		 * which fills the remainder (if any).
 		 * <p>
 		 * The default range for mapping data values onto the color gradient is
 		 * <code>[0.0, 1.0]</code> in all dimensions.
@@ -1444,7 +1534,8 @@ public abstract class ColorMap<T extends Object> {
 		 * Construct <code>N</code> dimensional color gradient to represent
 		 * <code>N</code> dimensional data with a background color other than black.
 		 * The colors of each dimension, <code>colors[i]</code>, weighted by the data
-		 * values are added on <code>bg</code>. For example, a translucent background
+		 * values are added on <code>bg</code>, which fills the remainder (if any).
+		 * For example, a translucent background
 		 * together with equally translucent colors yields translucent mixes.
 		 * <p>
 		 * The default range for mapping data values onto the color gradient is
@@ -1499,7 +1590,31 @@ public abstract class ColorMap<T extends Object> {
 			if (idx >= 0 && idx < colors.length) {
 				bg = colors[idx];
 				hasDependent = true;
+				simplex = true;
 			}
+		}
+
+		/**
+		 * Construct <code>N</code> dimensional color gradient to represent
+		 * <code>N+1</code> dimensional data values where the trait {@code skip} is not
+		 * shown, e.g. vacant space in ecological models. The colors
+		 * <code>colors[i]</code>, weighted by the data values, are added onto the
+		 * background {@code bg}, which fills the remainder (if any). Unlike on a
+		 * simplex, each trait spans its full range, such that all can be at their
+		 * maximum.
+		 *
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param colors   the colors for the <code>N+1</code> traits
+		 * @param skip     the index of the trait that is not shown
+		 * @param bg       the background color
+		 * 
+		 * @see #setRange(double[], double[])
+		 */
+		public GradientND(Platform<T> platform, Color[] colors, int skip, Color bg) {
+			this(platform, colors, skip);
+			simplex = false;
+			if (bg != null)
+				this.bg = bg;
 		}
 
 		/**
@@ -1539,11 +1654,53 @@ public abstract class ColorMap<T extends Object> {
 				if (!Double.isFinite(value))
 					return false;
 				double w = (value - min[n]) * map[n];
-				if (w < 0.0 || w > 1.0)
+				// allow for rounding errors, e.g. after scaling, see setSimplexRange
+				if (w < 0.0 || w > 1.0 + 1e-8)
 					return false;
-				weights[n] = w;
+				weights[n] = Math.min(w, 1.0);
 			}
 			return true;
+		}
+
+		/**
+		 * {@inheritDoc}
+		 * <p>
+		 * The trait values are the weights of the trait colors, scaled by
+		 * {@code 1/max}.
+		 */
+		@Override
+		public void setSimplexRange(double max) {
+			Arrays.fill(min, 0.0);
+			Arrays.fill(map, max > 0.0 ? 1.0 / max : 1.0);
+		}
+
+		/**
+		 * {@inheritDoc}
+		 * <p>
+		 * The trait values are the weights of the trait colors, scaled to
+		 * {@code [0,1]}.
+		 */
+		@Override
+		public void setRange(double min, double max) {
+			Arrays.fill(this.min, min);
+			Arrays.fill(map, max <= min ? 0.0 : 1.0 / (max - min));
+		}
+
+		/**
+		 * {@inheritDoc}
+		 * <p>
+		 * The ranges refer to the traits in the data, including the trait not shown
+		 * (if any). The trait values are the weights of the trait colors, scaled to
+		 * {@code [0,1]}.
+		 */
+		@Override
+		public void setRange(double[] min, double[] max) {
+			for (int n = 0; n < nTraits; n++) {
+				double minn = min[index[n]];
+				double maxn = max[index[n]];
+				this.min[n] = minn;
+				map[n] = maxn <= minn ? 0.0 : 1.0 / (maxn - minn);
+			}
 		}
 
 		/**
@@ -1612,15 +1769,14 @@ public abstract class ColorMap<T extends Object> {
 		public T translate(double[] data) {
 			if (!weightsOf(data))
 				return getFailedColor();
+			// the background, or the dependent trait, fills the remainder
 			double wbg = 1.0;
-			if (hasDependent) {
-				for (int n = 0; n < nTraits; n++)
-					wbg -= weights[n];
-				// outside of simplex (allow for rounding errors)
-				if (wbg < -1e-8)
-					return getFailedColor();
-				wbg = Math.max(wbg, 0.0);
-			}
+			for (int n = 0; n < nTraits; n++)
+				wbg -= weights[n];
+			// outside of simplex (allow for rounding errors)
+			if (simplex && wbg < -1e-8)
+				return getFailedColor();
+			wbg = Math.max(wbg, 0.0);
 			int argb = mixARGB(bg.getRGB(), wbg, traits, weights, nTraits) & QUANTIZE;
 			// restore full intensity and opacity for the top level
 			argb |= (argb >>> 6) & 0x03030303;

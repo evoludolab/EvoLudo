@@ -31,6 +31,8 @@
 package org.evoludo.simulator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import org.evoludo.util.Color;
@@ -130,6 +132,70 @@ class ColorMapTest {
 		map = new ColorMap.Gradient2D<>(AWT, new Color[] { Color.RED, Color.GREEN, Color.TRANSPARENT }, 2, 11);
 		assertEquals(Color.RED.withAlpha(128).getRGB(), map.translate(new double[] { 0.5, 0.0, 0.5 }).getRGB());
 		assertEquals(new Color(128, 128, 0).getRGB(), map.translate(new double[] { 0.5, 0.5, 0.0 }).getRGB());
+	}
+
+	/**
+	 * Scaling the independent traits of a 2D gradient with a dependent trait by a
+	 * common factor keeps the data on the simplex, and rounding at the edge of the
+	 * simplex never yields the failed color.
+	 */
+	@Test
+	void gradient2DSimplexRange() {
+		Color[] colors = { Color.RED, Color.GREEN, Color.BLUE };
+		ColorMap.Gradient2D<java.awt.Color> map = new ColorMap.Gradient2D<>(AWT, colors, 2, 11);
+		map.setSimplexRange(0.2);
+		assertEquals(Color.RED.getRGB(), map.translate(new double[] { 0.2, 0.0, 0.8 }).getRGB());
+		assertEquals(new Color(128, 128, 0).getRGB(), map.translate(new double[] { 0.1, 0.1, 0.8 }).getRGB());
+		assertEquals(Color.BLUE.getRGB(), map.translate(new double[] { 0.0, 0.0, 1.0 }).getRGB());
+		// odd nGradient = 99: bins 1.5 and 97.5 round (to even) to 2 and 98
+		map = new ColorMap.Gradient2D<>(AWT, colors, 0, 100);
+		java.awt.Color edge = map.translate(new double[] { 0.0, 1.5 / 99, 97.5 / 99 });
+		assertNotEquals(ColorMap.FAILED_COLOR.getRGB(), edge.getRGB());
+		assertEquals(255, edge.getAlpha());
+	}
+
+	/**
+	 * Scaling the independent traits of an N-dimensional gradient with a
+	 * dependent trait by a common factor enhances sparse traits.
+	 */
+	@Test
+	void gradientNDSimplexRange() {
+		ColorMap.GradientND<java.awt.Color> map = new ColorMap.GradientND<>(AWT,
+				new Color[] { Color.RED, Color.GREEN, Color.BLUE }, 2);
+		map.setSimplexRange(0.5);
+		assertEquals(quantized(128, 128, 0), map.translate(new double[] { 0.25, 0.25, 0.5 }).getRGB());
+		assertEquals(Color.GREEN.getRGB(), map.translate(new double[] { 0.0, 0.5, 0.5 }).getRGB());
+		// rounding errors of the scaled weights are tolerated
+		assertEquals(Color.RED.getRGB(), map.translate(new double[] { 0.5 + 1e-12, 0.0, 0.5 }).getRGB());
+	}
+
+	/**
+	 * Gradients that do not show one trait (e.g. vacant space) add the colors of
+	 * the other traits onto a background color, which fills the remainder. Each
+	 * trait spans its full range, such that all can be at their maximum, and
+	 * occupied sites are opaque even on a translucent background.
+	 */
+	@Test
+	void gradientBackground() {
+		Color faint = Color.GRAY.withAlpha(100);
+		Color[] colors = { Color.RED, Color.GREEN, faint };
+		ColorMap.Gradient2D<java.awt.Color> map2D = new ColorMap.Gradient2D<>(AWT, colors, 2, faint, 11);
+		assertFalse(map2D.isSimplex());
+		assertEquals(faint.getRGB(), map2D.translate(new double[] { 0.0, 0.0, 1.0 }).getRGB());
+		assertEquals(Color.YELLOW.getRGB(), map2D.translate(new double[] { 1.0, 1.0, 0.0 }).getRGB());
+		assertEquals(Color.RED.getRGB(), map2D.translate(new double[] { 1.0, 0.0, 0.0 }).getRGB());
+		// per-trait ranges: half the maximum density of each trait
+		map2D.setRange(new double[] { 0.0, 0.0, 0.0 }, new double[] { 0.5, 0.5, 1.0 });
+		assertEquals(Color.YELLOW.getRGB(), map2D.translate(new double[] { 0.5, 0.5, 0.0 }).getRGB());
+		ColorMap.GradientND<java.awt.Color> mapND = new ColorMap.GradientND<>(AWT, colors, 2, faint);
+		assertFalse(mapND.isSimplex());
+		assertEquals(Color.YELLOW.getRGB(), mapND.translate(new double[] { 1.0, 1.0, 0.0 }).getRGB());
+		// empty site: the faint background (quantized like all blended colors)
+		java.awt.Color empty = mapND.translate(new double[] { 0.0, 0.0, 1.0 });
+		assertEquals(quantized(128, 128, 128) & 0x00ffffff, empty.getRGB() & 0x00ffffff);
+		assertEquals(100 | (100 >>> 6), empty.getAlpha());
+		mapND.setRange(new double[] { 0.0, 0.0, 0.0 }, new double[] { 0.5, 0.25, 1.0 });
+		assertEquals(Color.YELLOW.getRGB(), mapND.translate(new double[] { 0.5, 0.25, 0.0 }).getRGB());
 	}
 
 	/**

@@ -173,6 +173,9 @@ public class MVPop2D extends MVAbstract implements PopListener {
 					// trait colors for densities: vacant space is faint by default
 					Color[] dColors = module.getDensityColors();
 					int dep = ((HasDE) module).getDependent();
+					// vacant space is not a trait: its color is the background onto which
+					// the trait colors are added, each trait spanning its full range
+					boolean vacantDep = (dep >= 0 && dep == module.getVacantIdx());
 					switch (module.getNTraits()) {
 						case 1:
 							colorMap = new ColorMap.Gradient1D<>(ColorMapJRE.PLATFORM, tColors, 500);
@@ -188,13 +191,17 @@ public class MVPop2D extends MVAbstract implements PopListener {
 							break;
 						case 3:
 							if (dep >= 0) {
-								colorMap = new ColorMap.Gradient2D<>(ColorMapJRE.PLATFORM, dColors, dep, 100);
+								colorMap = vacantDep
+										? new ColorMap.Gradient2D<>(ColorMapJRE.PLATFORM, dColors, dep, dColors[dep], 100)
+										: new ColorMap.Gradient2D<>(ColorMapJRE.PLATFORM, dColors, dep, 100);
 								break;
 							}
 							//$FALL-THROUGH$
 						default:
 							if (dep >= 0)
-								colorMap = new ColorMap.GradientND<>(ColorMapJRE.PLATFORM, dColors, dep);
+								colorMap = vacantDep
+										? new ColorMap.GradientND<>(ColorMapJRE.PLATFORM, dColors, dep, dColors[dep])
+										: new ColorMap.GradientND<>(ColorMapJRE.PLATFORM, dColors, dep);
 							else
 								colorMap = new ColorMap.GradientND<>(ColorMapJRE.PLATFORM, dColors);
 							break;
