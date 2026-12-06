@@ -319,8 +319,10 @@ public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGrap
 			// trait colors for densities: vacant space is faint by default
 			Color[] colors = module.getDensityColors();
 			int dep = ((HasDE) module).getDependent();
-			if (nTraits == 2 && dep >= 0)
-				return new ColorMap.Gradient1D<>(ColorMap3D.PLATFORM, colors[dep], colors[(dep + 1) % nTraits], 100);
+			if (nTraits == 2 && dep >= 0) {
+				int trait = (dep + 1) % nTraits;
+				return new ColorMap.Gradient1D<>(ColorMap3D.PLATFORM, colors[dep], colors[trait], trait, 100);
+			}
 			int nIndep = (dep >= 0) ? nTraits - 1 : nTraits;
 			if (nIndep <= 2)
 				return new ColorMap.Gradient2D<>(ColorMap3D.PLATFORM, colors, dep, 100);

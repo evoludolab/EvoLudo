@@ -193,7 +193,10 @@ public class MVPop2D extends MVAbstract implements PopListener {
 							}
 							//$FALL-THROUGH$
 						default:
-							colorMap = new ColorMap.GradientND<>(ColorMapJRE.PLATFORM, dColors, dep);
+							if (dep >= 0)
+								colorMap = new ColorMap.GradientND<>(ColorMapJRE.PLATFORM, dColors, dep);
+							else
+								colorMap = new ColorMap.GradientND<>(ColorMapJRE.PLATFORM, dColors);
 							break;
 					}
 				} else
