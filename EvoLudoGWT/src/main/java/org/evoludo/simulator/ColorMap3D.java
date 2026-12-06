@@ -212,8 +212,7 @@ public final class ColorMap3D {
 	 *         {@code argb} and transparency (if applicable)
 	 */
 	public static MeshLambertMaterial ARGB2Material(int argb) {
-		final double scale = 0.00390625; // 1/256
-		return Color2Material(((argb >> 16) & 0xff) * scale, ((argb >> 8) & 0xff) * scale, (argb & 0xff) * scale,
-				(argb >>> 24) * scale);
+		return Color2Material(((argb >> 16) & 0xff) * ColorMap.INV255, ((argb >> 8) & 0xff) * ColorMap.INV255,
+				(argb & 0xff) * ColorMap.INV255, (argb >>> 24) * ColorMap.INV255);
 	}
 }
