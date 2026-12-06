@@ -30,11 +30,8 @@
 
 package org.evoludo.graphics;
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
-
 import org.evoludo.geom.Node3D;
+import org.evoludo.graphics.Nodes3D.Shape;
 import org.evoludo.simulator.ColorMap3D;
 import org.evoludo.simulator.Network.Status;
 import org.evoludo.simulator.Network3D;
@@ -67,16 +64,11 @@ import thothbot.parallax.core.client.renderers.WebGLRenderer;
 import thothbot.parallax.core.shared.cameras.Camera;
 import thothbot.parallax.core.shared.cameras.OrthographicCamera;
 import thothbot.parallax.core.shared.cameras.PerspectiveCamera;
-import thothbot.parallax.core.shared.core.Object3D;
-import thothbot.parallax.core.shared.core.Raycaster;
-import thothbot.parallax.core.shared.geometries.BoxGeometry;
-import thothbot.parallax.core.shared.geometries.SphereGeometry;
 import thothbot.parallax.core.shared.lights.AmbientLight;
 import thothbot.parallax.core.shared.lights.PointLight;
 import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
 import thothbot.parallax.core.shared.math.Quaternion;
 import thothbot.parallax.core.shared.math.Vector3;
-import thothbot.parallax.core.shared.objects.Mesh;
 import thothbot.parallax.core.shared.scenes.Scene;
 import thothbot.parallax.plugins.effects.Anaglyph;
 import thothbot.parallax.plugins.effects.Effect;
@@ -124,9 +116,9 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	Camera graph3DCamera;
 
 	/**
-	 * The colors of the nodes.
+	 * The nodes of the graph, drawn in a few draw calls.
 	 */
-	ArrayList<Mesh> spheres = new ArrayList<>();
+	final Nodes3D nodes = new Nodes3D();
 
 	/**
 	 * Link renderer used to draw wide network links.
@@ -225,6 +217,8 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	@Override
 	protected void onUnload() {
 		releaseRenderer();
+		// the WebGL context is lost: the nodes need new shaders, buffers and textures
+		nodes.release();
 		remove(graph3DPanel);
 		graph3DScene = null;
 		graph3DPanel = null;
@@ -233,7 +227,6 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		ambient = null;
 		light = null;
 		linkRenderer = null;
-		spheres.clear();
 		element = null;
 		super.onUnload();
 	}
@@ -355,15 +348,25 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		if (super.paint(force))
 			return true;
 		if (hasStaticLayout()) {
-			drawLattice();
+			// the layout of lattices only changes when invalidated
+			if (invalidated || nodes.getCount() != geometry.getSize() || !isUniverseReady())
+				drawLattice();
+		} else if (invalidated)
 			return false;
-		}
-		if (invalidated)
-			return false;
-		int k = 0;
-		for (Mesh sphere : spheres)
-			sphere.setMaterial(data[k++]);
+		nodes.setColors(data);
 		return false;
+	}
+
+	/**
+	 * Check whether the scene contains the nodes and the camera, see
+	 * {@link #drawUniverse()}.
+	 * 
+	 * @return {@code true} if the scene is ready for rendering
+	 */
+	private boolean isUniverseReady() {
+		Scene scene = (graph3DScene == null ? null : graph3DScene.getScene());
+		return scene != null && nodes.getParent() == scene && graph3DCamera != null
+				&& graph3DCamera.getParent() == scene;
 	}
 
 	@Override
@@ -394,27 +397,26 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 				displayMessage("No representation for " + type.getTitle() + "!");
 				break;
 		}
+		nodes.commit();
 		drawUniverse();
 	}
 
 	@Override
 	protected void drawNetwork() {
 		if (invalidated) {
-			initUniverse(new SphereGeometry(50, 16, 12));
+			initUniverse(Shape.SPHERE, 50.0);
 			if (network.isStatus(Status.HAS_LAYOUT))
 				network.finishLayout(); // add links
 		}
-		// link nodes
-		Node3D[] nodes = network.toArray();
 		// place spheres
-		int k = 0;
-		for (Mesh mesh : spheres) {
-			Node3D node = nodes[k++];
-			double radius = 2.0 * node.getR() / Network3D.UNIVERSE_RADIUS;
-			mesh.getScale().set(radius, radius, radius);
-			mesh.getPosition().set(node.getX(), node.getY(), node.getZ());
-			mesh.updateMatrix();
+		Node3D[] nodes3D = network.toArray();
+		int count = Math.min(nodes.getCount(), nodes3D.length);
+		for (int k = 0; k < count; k++) {
+			Node3D node = nodes3D[k];
+			nodes.setNode(k, node.getX(), node.getY(), node.getZ(), 2.0 * node.getR() / Network3D.UNIVERSE_RADIUS);
 		}
+		nodes.commit();
+		// link nodes
 		network.linkNodes();
 		drawUniverse();
 	}
@@ -430,7 +432,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 			return;
 		requestRender();
 		scene.getChildren().clear();
-		scene.add(new Object3D().add(spheres));
+		scene.add(nodes);
 		if (!ensureCamera())
 			return;
 		scene.add(graph3DCamera);
@@ -472,13 +474,14 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		int zdim = (size == 25000 ? 10 : side);
 		double incr = 2.0 * Network3D.UNIVERSE_RADIUS / side;
 		double box = 1.75 * Math.max(1.0, incr * 0.3);
-		Iterator<Mesh> meshes = initUniverse(new BoxGeometry(box, box, box));
+		initUniverse(Shape.BOX, box);
 		double shift = (side - 1) * 0.5 * incr;
 		double zshift = (zdim - 1) * 0.5 * incr;
+		int n = 0;
 		for (int k = 0; k < zdim; k++)
 			for (int j = 0; j < side; j++)
 				for (int i = 0; i < side; i++)
-					place(meshes, i * incr - shift, j * incr - shift, k * incr - zshift);
+					place(n++, i * incr - shift, j * incr - shift, k * incr - zshift);
 	}
 
 	/**
@@ -516,11 +519,12 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		}
 		double shift = 0.5 * pos[side - 1];
 		double box = 1.75 * radius;
-		Iterator<Mesh> meshes = initUniverse(new BoxGeometry(box, box, box));
+		initUniverse(Shape.BOX, box);
 		double z = (staggered ? 0.4375 * radius : 0.0);
+		int n = 0;
 		for (int j = 0; j < side; j++)
 			for (int i = 0; i < side; i++)
-				place(meshes, pos[i] - shift, pos[j] - shift, (i + j) % 2 == 0 ? z : -z);
+				place(n++, pos[i] - shift, pos[j] - shift, (i + j) % 2 == 0 ? z : -z);
 	}
 
 	/**
@@ -530,12 +534,13 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		int side = (int) Math.sqrt(geometry.getSize());
 		double hincr = 2.0 * Network3D.UNIVERSE_RADIUS / side;
 		double vincr = hincr * 0.5 * Math.sqrt(3.0);
-		Iterator<Mesh> meshes = initUniverse(new SphereGeometry(Math.max(1.0, hincr * 0.4), 16, 12));
+		initUniverse(Shape.SPHERE, Math.max(1.0, hincr * 0.4));
 		double shift = (side - 0.5) * 0.5 * hincr;
 		double vshift = (side - 1) * 0.5 * vincr;
+		int n = 0;
 		for (int j = 0; j < side; j++)
 			for (int i = 0; i < side; i++)
-				place(meshes, (i + 0.5 * (j % 2)) * hincr - shift, j * vincr - vshift, 0.0);
+				place(n++, (i + 0.5 * (j % 2)) * hincr - shift, j * vincr - vshift, 0.0);
 	}
 
 	/**
@@ -547,56 +552,47 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		int size2 = side / 2;
 		double vincr = 2.0 * Network3D.UNIVERSE_RADIUS / side;
 		double hincr = vincr * Math.sqrt(3.0);
-		Iterator<Mesh> meshes = initUniverse(new SphereGeometry(Math.max(1.0, vincr * 0.4), 16, 12));
+		initUniverse(Shape.SPHERE, Math.max(1.0, vincr * 0.4));
 		double shift = (size2 - 0.5) * 0.5 * hincr;
 		double vshift = (side - 1.25) * 0.75 * vincr;
+		int n = 0;
 		for (int odd = 0; odd < 2; odd++) {
 			double y = -vshift - 0.5 * odd * vincr;
 			for (int j = 0; j < side; j++) {
 				for (int i = 0; i < size2; i++)
-					place(meshes, (i + 0.5 * odd) * hincr - shift, y, 0.0);
+					place(n++, (i + 0.5 * odd) * hincr - shift, y, 0.0);
 				y += (1 + (j + odd) % 2) * vincr;
 			}
 		}
 	}
 
 	/**
-	 * Place the next mesh of {@code meshes} at {@code (x, y, z)}.
+	 * Place node {@code k} at {@code (x, y, z)}.
 	 * 
-	 * @param meshes the meshes to place
-	 * @param x      the {@code x}-coordinate
-	 * @param y      the {@code y}-coordinate
-	 * @param z      the {@code z}-coordinate
+	 * @param k the index of the node
+	 * @param x the {@code x}-coordinate
+	 * @param y the {@code y}-coordinate
+	 * @param z the {@code z}-coordinate
 	 */
-	private static void place(Iterator<Mesh> meshes, double x, double y, double z) {
-		Mesh mesh = meshes.next();
-		mesh.getPosition().set(x, y, z);
-		mesh.updateMatrix();
+	private void place(int k, double x, double y, double z) {
+		nodes.setNode(k, x, y, z, 1.0);
 	}
 
 	/**
-	 * Initialize the universe of the 3D graph. Allocate the spheres and set their
-	 * material (colour).
+	 * Initialize the universe of the 3D graph. Allocate the nodes, which are
+	 * placed later.
 	 * 
-	 * @param unit the geometry of the unit (sphere) representing a node
-	 * @return the iterator over the meshes of the nodes, for placing them
+	 * @param shape the shape of the nodes
+	 * @param size  the size of the nodes, the edge length of boxes or the radius
+	 *              of spheres
 	 */
-	protected Iterator<Mesh> initUniverse(thothbot.parallax.core.shared.core.Geometry unit) {
-		spheres.clear();
-		// allocate elements of universe - place them later
+	protected void initUniverse(Shape shape, double size) {
 		// NOTE: must rely on geometry.getSize() (instead of network.nNodes) because
 		// network may not yet have been properly synchronized (Network.doLayoutPrep
 		// will take care of this) No need to check whether network is null because
 		// ODE/SDE models would never get here.
-		for (int k = 0; k < geometry.getSize(); k++) {
-			Mesh mesh = new Mesh(unit);
-			mesh.setMaterial(data[k]);
-			mesh.setName(Integer.toString(k));
-			mesh.setMatrixAutoUpdate(false);
-			spheres.add(mesh);
-		}
+		nodes.allocate(geometry.getSize(), shape, size);
 		invalidated = false;
-		return spheres.iterator();
 	}
 
 	/**
@@ -867,11 +863,6 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	}
 
 	/**
-	 * Helper field for determining which node has been hit by mouse or tap.
-	 */
-	Raycaster raycaster = new Raycaster();
-
-	/**
 	 * Helper variable for additional effects on the 3D view. This handles anaglyph
 	 * and stereo projections.
 	 */
@@ -888,16 +879,15 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 			return FINDNODEAT_UNIMPLEMENTED;
 		Vector3 vector = new Vector3(2.0 * x / graph3DPanel.getOffsetWidth() - 1.0,
 				-2.0 * y / graph3DPanel.getOffsetHeight() + 1.0, -1).unproject(graph3DCamera);
+		int node;
 		if (graph3DCamera instanceof PerspectiveCamera) {
-			raycaster.set(graph3DCamera.getPosition(), vector.sub(graph3DCamera.getPosition()).normalize());
+			Vector3 origin = graph3DCamera.getPosition();
+			node = nodes.findNode(origin, vector.sub(origin).normalize());
 		} else {
 			Vector3 dir = new Vector3(0, 0, -1).transformDirection(graph3DCamera.getMatrixWorld());
-			raycaster.set(vector, dir);
+			node = nodes.findNode(vector, dir);
 		}
-		List<Raycaster.Intersect> intersects = raycaster.intersectObjects(spheres, false);
-		if (intersects.isEmpty())
-			return FINDNODEAT_OUT_OF_BOUNDS;
-		return Integer.parseInt(intersects.get(0).object.getName());
+		return (node < 0 ? FINDNODEAT_OUT_OF_BOUNDS : node);
 	}
 
 	@Override
@@ -1120,6 +1110,8 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 					// note: non-short-circuit or to always record the camera state
 					if (viewChanged() | needsRender) {
 						needsRender = false;
+						// translucent nodes need to be sorted for the current view
+						nodes.prepare(graph3DCamera);
 						getRenderer().render(getScene(), graph3DCamera);
 					}
 				}
