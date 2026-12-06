@@ -59,6 +59,27 @@ import org.evoludo.util.Formatter;
 public final class ColorMapCSS {
 
 	/**
+	 * The two digit, lower case hexadecimal representations of the numbers
+	 * <code>0-255</code>.
+	 */
+	private static final String[] HEX = new String[256];
+
+	/**
+	 * The CSS representations of the alpha (transparency) values
+	 * <code>0-255</code> as numbers in <code>[0,1]</code> with up to three
+	 * decimals.
+	 */
+	private static final String[] ALPHA = new String[256];
+
+	static {
+		String digits = "0123456789abcdef";
+		for (int n = 0; n < 256; n++) {
+			HEX[n] = new String(new char[] { digits.charAt(n >> 4), digits.charAt(n & 0xf) });
+			ALPHA[n] = Formatter.format(n * ColorMap.INV255, 3);
+		}
+	}
+
+	/**
 	 * The platform for CSS color strings.
 	 */
 	public static final ColorMap.Platform<String> PLATFORM = new ColorMap.Platform<String>() {
@@ -129,7 +150,9 @@ public final class ColorMapCSS {
 
 	/**
 	 * Convert the packed color {@code argb} to a CSS style string, see
-	 * {@link #Color2Css(Color)}.
+	 * {@link #Color2Css(Color)}. The color components are looked up in
+	 * precomputed tables, which makes this cheap enough to be called for every
+	 * node in every frame.
 	 * 
 	 * @param argb the color packed as {@code 0xAARRGGBB}
 	 * @return CSS color string
@@ -156,7 +179,7 @@ public final class ColorMapCSS {
 	public static String RGBA2Css(int r, int g, int b, int a) {
 		if (a == Color.OPAQUE)
 			return RGB2Css(r, g, b);
-		return "rgba(" + r + "," + g + "," + b + "," + Formatter.format(a * ColorMap.INV255, 3) + ")";
+		return "rgba(" + r + "," + g + "," + b + "," + ALPHA[a] + ")";
 	}
 
 	/**
@@ -173,23 +196,7 @@ public final class ColorMapCSS {
 	 * 		   style="color:blue;">bb</span></code>
 	 */
 	public static String RGB2Css(int r, int g, int b) {
-		return "#" + pad(Integer.toHexString(r)) + pad(Integer.toHexString(g)) + pad(Integer.toHexString(b));
-	}
-
-	/**
-	 * Utility function to add padding (if needed) of leading zero'es to ensure that
-	 * each color component is encoded by a two digit hexadecimal.
-	 * 
-	 * @param in the input string
-	 * @return leading zero'es added as needed to ensure two digit string
-	 */
-	private static String pad(String in) {
-		int len = in.length();
-		if (len == 2)
-			return in;
-		if (len == 1)
-			return "0" + in;
-		return "00";
+		return "#" + HEX[r] + HEX[g] + HEX[b];
 	}
 
 	/**
