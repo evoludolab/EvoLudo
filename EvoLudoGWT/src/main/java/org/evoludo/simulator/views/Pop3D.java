@@ -393,11 +393,6 @@ public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGrap
 	}
 
 	@Override
-	protected void onModelDidInit() {
-		update();
-	}
-
-	@Override
 	public String getOptionsDescription() {
 		return CLOption.getDescriptionKey(Mode.values());
 	}
