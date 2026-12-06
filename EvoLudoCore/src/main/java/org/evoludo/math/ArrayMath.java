@@ -572,23 +572,6 @@ public class ArrayMath {
 	}
 
 	/**
-	 * Find minimum element in float array/vector <code>a</code>.
-	 * 
-	 * @param a the array <code>float[]</code>
-	 * @return the minimum element
-	 */
-	public static float min(float[] a) {
-		int dim = a.length;
-		float min = Float.MAX_VALUE;
-		for (int n = 0; n < dim; n++) {
-			float an = a[n];
-			if (an < min)
-				min = an;
-		}
-		return min;
-	}
-
-	/**
 	 * Find minimum element in double array/vector <code>a</code>.
 	 * 
 	 * @param a the array <code>double[]</code>
@@ -633,23 +616,6 @@ public class ArrayMath {
 		long min = Long.MAX_VALUE;
 		for (int n = 0; n < dim; n++) {
 			long an = min(a[n]);
-			if (an < min)
-				min = an;
-		}
-		return min;
-	}
-
-	/**
-	 * Find minimum element in float array/matrix <code>a</code>.
-	 * 
-	 * @param a the array <code>float[][]</code>
-	 * @return the minimum element
-	 */
-	public static float min(float[][] a) {
-		int dim = a.length;
-		float min = Float.MAX_VALUE;
-		for (int n = 0; n < dim; n++) {
-			float an = min(a[n]);
 			if (an < min)
 				min = an;
 		}
@@ -712,26 +678,6 @@ public class ArrayMath {
 	}
 
 	/**
-	 * Find index of minimum element in float array.
-	 * 
-	 * @param a the array <code>float[]</code>
-	 * @return the index of the minimum element
-	 */
-	public static int minIndex(float[] a) {
-		int dim = a.length;
-		float min = Float.MAX_VALUE;
-		int idx = -1;
-		for (int n = 0; n < dim; n++) {
-			float an = a[n];
-			if (min > an) {
-				min = an;
-				idx = n;
-			}
-		}
-		return idx;
-	}
-
-	/**
 	 * Find index of minimum element in double array.
 	 * 
 	 * @param a the array <code>double[]</code>
@@ -749,23 +695,6 @@ public class ArrayMath {
 			}
 		}
 		return idx;
-	}
-
-	/**
-	 * Find minimum element in two float arrays <code>a</code> and <code>b</code>.
-	 * 
-	 * @param a the first array
-	 * @param b the second array
-	 * @return the minimum element in <code>a</code> and <code>b</code>
-	 */
-	public static float[] min(float[] a, float[] b) {
-		int dim = a.length;
-		for (int n = 0; n < dim; n++) {
-			float bn = b[n];
-			if (bn < a[n])
-				a[n] = bn;
-		}
-		return a;
 	}
 
 	/**
@@ -857,23 +786,6 @@ public class ArrayMath {
 	}
 
 	/**
-	 * Find maximum element in float array/vector <code>a</code>.
-	 * 
-	 * @param a the array <code>float[]</code>
-	 * @return the maximum element
-	 */
-	public static float max(float[] a) {
-		int dim = a.length;
-		float max = -Float.MAX_VALUE;
-		for (int n = 0; n < dim; n++) {
-			float an = a[n];
-			if (an > max)
-				max = an;
-		}
-		return max;
-	}
-
-	/**
 	 * Find maximum element in double array/vector <code>a</code>.
 	 * 
 	 * @param a the array <code>double[]</code>
@@ -918,23 +830,6 @@ public class ArrayMath {
 		long max = -Long.MAX_VALUE;
 		for (int n = 0; n < dim; n++) {
 			long an = max(a[n]);
-			if (an > max)
-				max = an;
-		}
-		return max;
-	}
-
-	/**
-	 * Find maximum element in float array/matrix <code>a</code>.
-	 * 
-	 * @param a the array <code>float[][]</code>
-	 * @return the maximum element
-	 */
-	public static float max(float[][] a) {
-		int dim = a.length;
-		float max = -Float.MAX_VALUE;
-		for (int n = 0; n < dim; n++) {
-			float an = max(a[n]);
 			if (an > max)
 				max = an;
 		}
@@ -997,26 +892,6 @@ public class ArrayMath {
 	}
 
 	/**
-	 * Find index of maximum element in float array.
-	 * 
-	 * @param a the array <code>float[]</code>
-	 * @return the index of maximum element
-	 */
-	public static int maxIndex(float[] a) {
-		int dim = a.length;
-		float max = -Float.MAX_VALUE;
-		int idx = -1;
-		for (int n = 0; n < dim; n++) {
-			float an = a[n];
-			if (max < an) {
-				max = an;
-				idx = n;
-			}
-		}
-		return idx;
-	}
-
-	/**
 	 * Find index of maximum element in double array.
 	 * 
 	 * @param a the array <code>double[]</code>
@@ -1034,23 +909,6 @@ public class ArrayMath {
 			}
 		}
 		return idx;
-	}
-
-	/**
-	 * Find maximum element in two float arrays <code>a</code> and <code>b</code>.
-	 * 
-	 * @param a the first array
-	 * @param b the second array
-	 * @return the maximum element in <code>a</code> and <code>b</code>
-	 */
-	public static float[] max(float[] a, float[] b) {
-		int dim = a.length;
-		for (int n = 0; n < dim; n++) {
-			float bn = b[n];
-			if (bn > a[n])
-				a[n] = bn;
-		}
-		return a;
 	}
 
 	/**
@@ -1121,20 +979,6 @@ public class ArrayMath {
 	}
 
 	/**
-	 * Norm of float array <code>a</code>.
-	 * 
-	 * @param a the array <code>float[]</code>
-	 * @return the sum of all elements <code>a[i]</code>
-	 */
-	public static float norm(float[] a) {
-		int dim = a.length;
-		float norm = 0f;
-		for (int n = 0; n < dim; n++)
-			norm += a[n];
-		return norm;
-	}
-
-	/**
 	 * Norm of double array <code>a</code>.
 	 * 
 	 * @param a the array <code>double[]</code>
@@ -1146,44 +990,6 @@ public class ArrayMath {
 		for (int n = 0; n < dim; n++)
 			norm += a[n];
 		return norm;
-	}
-
-	/**
-	 * Normalize float array <code>a</code>. Scales elements such that the sum over
-	 * all elements <code>a[i]</code> adds up to <code>1</code>. Normalization
-	 * usually only makes sense if the sign of all elements is the same but this is
-	 * not checked. Elements of <code>a</code> are overwritten with new values.
-	 * 
-	 * @param a the array <code>float[]</code>
-	 * @return the normalized array <code>a</code>
-	 */
-	public static float[] normalize(float[] a) {
-		return normalize(a, 0, a.length);
-	}
-
-	/**
-	 * Normalize elements ranging from index <code>from</code> to index
-	 * <code>to</code> in float array <code>a</code>. Scales elements such that the
-	 * sum over elements <code>a[i]</code> with <code>i=from,...,to</code> add up to
-	 * <code>1</code>. Normalization usually only makes sense if the sign of all
-	 * elements is the same but this is not checked. Elements of <code>a</code> are
-	 * overwritten with new values.
-	 * 
-	 * @param a    the <code>float[]</code> array to normalize
-	 * @param from the start index of the section to normalize
-	 * @param to   the end index of the section to normalize
-	 * @return the array <code>a</code> with normalized section
-	 * 
-	 * @see #normalize(double[])
-	 */
-	public static float[] normalize(float[] a, int from, int to) {
-		float norm = 0f;
-		for (int n = from; n < to; n++)
-			norm += a[n];
-		norm = 1f / norm;
-		for (int n = from; n < to; n++)
-			a[n] *= norm;
-		return a;
 	}
 
 	/**
@@ -1336,22 +1142,6 @@ public class ArrayMath {
 	}
 
 	/**
-	 * Add <code>scalar</code> value to each element of float array/vector
-	 * <code>dst</code>. Elements of <code>dst</code> are overwritten with new
-	 * values.
-	 * 
-	 * @param dst    the array <code>float[]</code>
-	 * @param scalar the value to add to each element of <code>dst</code>
-	 * @return the modified array <code>dst</code>
-	 */
-	public static float[] add(float[] dst, float scalar) {
-		int dim = dst.length;
-		for (int n = 0; n < dim; n++)
-			dst[n] += scalar;
-		return dst;
-	}
-
-	/**
 	 * Add <code>scalar</code> value to each element of double array/vector
 	 * <code>dst</code>. Elements of <code>dst</code> are overwritten with new
 	 * values.
@@ -1401,26 +1191,6 @@ public class ArrayMath {
 	 *                                        <code>add.length&lt;dst.length</code>
 	 */
 	public static long[] add(long[] dst, long[] add) {
-		int dim = dst.length;
-		for (int n = 0; n < dim; n++)
-			dst[n] += add[n];
-		return dst;
-	}
-
-	/**
-	 * Add float arrays <code>dst</code> and <code>add</code>. Place result in
-	 * <code>dst</code> (array <code>add</code> remains unchanged). Arrays
-	 * <code>dst</code> and <code>add</code> can be of different lengths as long as
-	 * <code>dst.length&lt;add.length</code>. If <code>add</code> is longer,
-	 * additional elements are ignored.
-	 * 
-	 * @param dst the destination array
-	 * @param add the array to add to <code>dst</code>
-	 * @return the modified array <code>dst</code>
-	 * @throws ArrayIndexOutOfBoundsException if
-	 *                                        <code>add.length&lt;dst.length</code>
-	 */
-	public static float[] add(float[] dst, float[] add) {
 		int dim = dst.length;
 		for (int n = 0; n < dim; n++)
 			dst[n] += add[n];
@@ -1487,29 +1257,6 @@ public class ArrayMath {
 	 *                                        or <code>b.length&lt;a.length</code>
 	 */
 	public static long[] add(long[] a, long[] b, long[] dst) {
-		int dim = a.length;
-		for (int n = 0; n < dim; n++)
-			dst[n] = a[n] + b[n];
-		return dst;
-	}
-
-	/**
-	 * Non-destructive array addition. Add float arrays <code>a</code> and
-	 * <code>b</code> and place result in <code>dst</code> (arrays <code>a</code>
-	 * and <code>b</code> remain unchanged). Arrays <code>a</code>, <code>b</code>
-	 * and <code>dst</code> can be of different lengths as long as
-	 * <code>a.length&le;b.length&le;dst.length</code>. If <code>b</code> or
-	 * <code>dst</code> is longer than <code>a</code>, additional elements are
-	 * ignored.
-	 * 
-	 * @param a   the first array
-	 * @param b   the second array
-	 * @param dst the result array
-	 * @return the modified array <code>dst=a+b</code>
-	 * @throws ArrayIndexOutOfBoundsException if <code>dst.length&lt;a.length</code>
-	 *                                        or <code>b.length&lt;a.length</code>
-	 */
-	public static float[] add(float[] a, float[] b, float[] dst) {
 		int dim = a.length;
 		for (int n = 0; n < dim; n++)
 			dst[n] = a[n] + b[n];
@@ -1605,26 +1352,6 @@ public class ArrayMath {
 	}
 
 	/**
-	 * Subtract float array <code>sub</code> from array <code>dst</code>. Place
-	 * result in <code>dst</code> (array <code>sub</code> remains unchanged). Arrays
-	 * <code>dst</code> and <code>sub</code> can be of different lengths as long as
-	 * <code>dst.length&lt;sub.length</code>. If <code>sub</code> is longer,
-	 * additional elements are ignored.
-	 * 
-	 * @param dst the destination array
-	 * @param sub the array to subtract from <code>dst</code>
-	 * @return the modified array <code>dst</code>
-	 * @throws ArrayIndexOutOfBoundsException if
-	 *                                        <code>sub.length&lt;dst.length</code>
-	 */
-	public static float[] sub(float[] dst, float[] sub) {
-		int dim = dst.length;
-		for (int n = 0; n < dim; n++)
-			dst[n] -= sub[n];
-		return dst;
-	}
-
-	/**
 	 * Subtract double array <code>sub</code> from array <code>dst</code>. Place
 	 * result in <code>dst</code> (array <code>sub</code> remains unchanged). Arrays
 	 * <code>dst</code> and <code>sub</code> can be of different lengths as long as
@@ -1688,31 +1415,6 @@ public class ArrayMath {
 	 *                                        <code>sub.length&lt;orig.length</code>
 	 */
 	public static long[] sub(long[] orig, long[] sub, long[] dst) {
-		int dim = orig.length;
-		for (int n = 0; n < dim; n++)
-			dst[n] = orig[n] - sub[n];
-		return dst;
-	}
-
-	/**
-	 * Non-destructive array subtraction. Subtract float array <code>sub</code> from
-	 * array <code>orig</code> and place result in <code>dst</code> (arrays
-	 * <code>orig</code> and <code>sub</code> remain unchanged). Arrays
-	 * <code>orig</code>, <code>sub</code> and <code>dst</code> can be of different
-	 * lengths as long as <code>orig.length&le;sub.length&le;dst.length</code>. If
-	 * <code>dst</code> or <code>sub</code> are longer, additional elements are
-	 * ignored.
-	 * 
-	 * @param orig the first array
-	 * @param sub  the second array to subtract from <code>orig</code>
-	 * @param dst  the result array
-	 * @return the modified array <code>dst=orig-sub</code>
-	 * @throws ArrayIndexOutOfBoundsException if
-	 *                                        <code>dst.length&lt;orig.length</code>
-	 *                                        or
-	 *                                        <code>sub.length&lt;orig.length</code>
-	 */
-	public static float[] sub(float[] orig, float[] sub, float[] dst) {
 		int dim = orig.length;
 		for (int n = 0; n < dim; n++)
 			dst[n] = orig[n] - sub[n];
@@ -1843,23 +1545,6 @@ public class ArrayMath {
 	}
 
 	/**
-	 * Dot product of two float arrays <code>a</code> and <code>b</code> given by
-	 * the sum over <code>a[i]*b[i]</code>. Arrays <code>a</code> and <code>b</code>
-	 * are preserved.
-	 * 
-	 * @param a the first array
-	 * @param b the second array
-	 * @return the dot product <code>a.b</code>
-	 */
-	public static float dot(float[] a, float[] b) {
-		int dim = a.length;
-		float dot = 0;
-		for (int n = 0; n < dim; n++)
-			dot += a[n] * b[n];
-		return dot;
-	}
-
-	/**
 	 * Dot product of two double arrays <code>a</code> and <code>b</code> given by
 	 * the sum over <code>a[i]*b[i]</code>. Arrays <code>a</code> and <code>b</code>
 	 * are preserved.
@@ -1899,20 +1584,6 @@ public class ArrayMath {
 	 * @return the modified array <code>dst</code>
 	 */
 	public static long[] multiply(long[] dst, long scalar) {
-		int dim = dst.length;
-		for (int n = 0; n < dim; n++)
-			dst[n] *= scalar;
-		return dst;
-	}
-
-	/**
-	 * Scalar multiplication of float array <code>dst</code> by <code>scalar</code>.
-	 * 
-	 * @param dst    the array
-	 * @param scalar the multiplier
-	 * @return the modified array <code>dst</code>
-	 */
-	public static float[] multiply(float[] dst, float scalar) {
 		int dim = dst.length;
 		for (int n = 0; n < dim; n++)
 			dst[n] *= scalar;
@@ -1960,22 +1631,6 @@ public class ArrayMath {
 	 * @return the modified array <code>dst</code>
 	 */
 	public static long[] multiply(long[] a, long scalar, long[] dst) {
-		int dim = a.length;
-		for (int n = 0; n < dim; n++)
-			dst[n] = a[n] * scalar;
-		return dst;
-	}
-
-	/**
-	 * Scalar multiplication of float array <code>a</code> by <code>scalar</code>
-	 * with result in <code>dst</code>.
-	 * 
-	 * @param a      the array of <code>float</code>'s
-	 * @param scalar the multiplier
-	 * @param dst    the destination array
-	 * @return the modified array <code>dst</code>
-	 */
-	public static float[] multiply(float[] a, float scalar, float[] dst) {
 		int dim = a.length;
 		for (int n = 0; n < dim; n++)
 			dst[n] = a[n] * scalar;
@@ -2031,22 +1686,6 @@ public class ArrayMath {
 	}
 
 	/**
-	 * Element-wise multiplication of float arrays <code>a</code> and
-	 * <code>dst</code>. The result is placed in <code>dst</code> (array
-	 * <code>a</code> is preserved).
-	 * 
-	 * @param dst the first array
-	 * @param a   the second array
-	 * @return the modified array <code>dst</code>
-	 */
-	public static float[] multiply(float[] dst, float[] a) {
-		int dim = dst.length;
-		for (int n = 0; n < dim; n++)
-			dst[n] *= a[n];
-		return dst;
-	}
-
-	/**
 	 * Element-wise multiplication of double array <code>a</code> and
 	 * <code>dst</code>. The result is placed in <code>dst</code> (array
 	 * <code>a</code> is preserved).
@@ -2090,23 +1729,6 @@ public class ArrayMath {
 	 * @return the modified array <code>dst[i]=a[i]*b[i]</code>
 	 */
 	public static long[] multiply(long[] a, long[] b, long[] dst) {
-		int dim = a.length;
-		for (int n = 0; n < dim; n++)
-			dst[n] = a[n] * b[n];
-		return a;
-	}
-
-	/**
-	 * Non-destructive, element-wise multiplication of float arrays <code>a</code>
-	 * and <code>b</code>. The result is placed in <code>dst</code> (arrays
-	 * <code>a</code> and <code>b</code> are preserved).
-	 * 
-	 * @param a   the first array
-	 * @param b   the second array
-	 * @param dst the result array
-	 * @return the modified array <code>dst[i]=a[i]*b[i]</code>
-	 */
-	public static float[] multiply(float[] a, float[] b, float[] dst) {
 		int dim = a.length;
 		for (int n = 0; n < dim; n++)
 			dst[n] = a[n] * b[n];
@@ -2177,29 +1799,6 @@ public class ArrayMath {
 	}
 
 	/**
-	 * Non-destructive float matrix multiplication. Matrix <code>mat</code>
-	 * multiplied by array <code>vec</code> and the result stored in
-	 * <code>dst</code> (right multiplication). Matrix <code>mat</code> and array
-	 * <code>vec</code> preserved.
-	 * 
-	 * @param mat the matrix
-	 * @param vec the array
-	 * @param dst the result array
-	 * @return the modified array <code>dst=mat * vec</code>
-	 */
-	public static float[] multiply(float[][] mat, float[] vec, float[] dst) {
-		int n = mat.length;
-		for (int i = 0; i < n; i++) {
-			dst[i] = 0f;
-			float[] row = mat[i];
-			for (int j = 0; j < n; j++) {
-				dst[i] += row[j] * vec[j];
-			}
-		}
-		return dst;
-	}
-
-	/**
 	 * Non-destructive double matrix multiplication. Matrix <code>mat</code>
 	 * multiplied by array <code>vec</code> and the result stored in
 	 * <code>dst</code> (right multiplication). Matrix <code>mat</code> and array
@@ -2236,19 +1835,6 @@ public class ArrayMath {
 	}
 
 	/**
-	 * Element-wise absolute value of float array <code>a</code>.
-	 * 
-	 * @param a the array to apply absolute value to
-	 * @return the modified array <code>a</code>
-	 */
-	public static float[] abs(float[] a) {
-		int dim = a.length;
-		for (int n = 0; n < dim; n++)
-			a[n] = Math.abs(a[n]);
-		return a;
-	}
-
-	/**
 	 * Element-wise absolute value of double array <code>a</code>.
 	 * 
 	 * @param a the array to apply absolute value to
@@ -2262,19 +1848,6 @@ public class ArrayMath {
 	}
 
 	/**
-	 * Element-wise logarithm of float array <code>a</code> (base 10).
-	 * 
-	 * @param a the array to apply logarithm to
-	 * @return the modified array <code>a</code>
-	 */
-	public static float[] log10(float[] a) {
-		int dim = a.length;
-		for (int n = 0; n < dim; n++)
-			a[n] = (float) Math.log10(a[n]);
-		return a;
-	}
-
-	/**
 	 * Element-wise logarithm of double array <code>a</code> (base 10).
 	 * 
 	 * @param a the array to apply logarithm to
@@ -2284,19 +1857,6 @@ public class ArrayMath {
 		int dim = a.length;
 		for (int n = 0; n < dim; n++)
 			a[n] = Math.log10(a[n]);
-		return a;
-	}
-
-	/**
-	 * Element-wise square-root of float array <code>a</code>.
-	 * 
-	 * @param a the array to apply logarithm to
-	 * @return the modified array <code>a</code>
-	 */
-	public static float[] sqrt(float[] a) {
-		int dim = a.length;
-		for (int n = 0; n < dim; n++)
-			a[n] = (float) Math.sqrt(a[n]);
 		return a;
 	}
 

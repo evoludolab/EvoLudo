@@ -646,16 +646,6 @@ public class Distributions {
 	}
 
 	/**
-	 * Mean of data points <code>x[i]</code> stored in float vector <code>x</code>.
-	 * 
-	 * @param x data vector
-	 * @return mean of <code>x</code>
-	 */
-	public static float mean(float[] x) {
-		return ArrayMath.norm(x) / x.length;
-	}
-
-	/**
 	 * Mean of data points <code>x[i]</code> stored in double vector <code>x</code>.
 	 * 
 	 * @param x data vector

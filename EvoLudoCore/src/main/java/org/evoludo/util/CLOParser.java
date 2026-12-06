@@ -664,21 +664,6 @@ public class CLOParser {
 	}
 
 	/**
-	 * Parse string <code>aFloat</code> as a <code>float</code>.
-	 * 
-	 * @param aFloat string to convert to an <code>float</code>
-	 * @return <code>float</code> representation of <code>aFloat</code> or
-	 *         <code>0</code> if <code>aFloat</code> is <code>null</code> or an
-	 *         empty string.
-	 * @see Float#parseFloat(String)
-	 */
-	public static float parseFloat(String aFloat) {
-		if (aFloat == null || aFloat.isEmpty())
-			return 0f;
-		return Float.parseFloat(aFloat);
-	}
-
-	/**
 	 * Parse string <code>aDouble</code> as a <code>double</code>.
 	 * 
 	 * @param aDouble string to convert to an <code>double</code>

@@ -264,52 +264,6 @@ public class Formatter {
 	}
 
 	/**
-	 * Format array/vector of floats <code>aVector</code> as String. Elements are
-	 * separated by '{@value #VECTOR_DELIMITER}' and formatted with at most
-	 * <code>digits</code> decimal places (trailing zeroes are suppressed).
-	 * 
-	 * @param aVector array to format
-	 * @param digits  number of decimal places
-	 * @return formatted <code>float[]</code> as String
-	 */
-	public static String format(float[] aVector, int digits) {
-		if (aVector == null)
-			return "";
-		int len = aVector.length;
-		if (len == 0)
-			return "";
-		digits = Math.max(Math.min(digits, MAX_DIGITS), 0);
-		StringBuilder sb = new StringBuilder();
-		sb.append(formatDecimal(aVector[0], digits, false));
-		for (int i = 1; i < len; i++)
-			sb.append(VECTOR_DELIMITER).append(formatDecimal(aVector[i], digits, false));
-		return sb.toString();
-	}
-
-	/**
-	 * Format array/matrix of floats <code>aMatrix</code> as String. Column elements
-	 * are separated by '{@value #VECTOR_DELIMITER}' and rows of elements by
-	 * '{@value #MATRIX_DELIMITER}'. Each element is formatted with at most
-	 * <code>digits</code> decimal places (trailing zeroes are suppressed).
-	 * 
-	 * @param aMatrix array to format
-	 * @param digits  number of decimal places
-	 * @return formatted <code>float[][]</code> as String
-	 */
-	public static String format(float[][] aMatrix, int digits) {
-		if (aMatrix == null)
-			return "";
-		int len = aMatrix.length;
-		if (len == 0)
-			return "";
-		StringBuilder sb = new StringBuilder();
-		sb.append(format(aMatrix[0], digits));
-		for (int i = 1; i < len; i++)
-			sb.append(MATRIX_DELIMITER).append(format(aMatrix[i], digits));
-		return sb.toString();
-	}
-
-	/**
 	 * Format double <code>aDouble</code> as String with <code>digits</code> decimal
 	 * places (trailing zeroes are included).
 	 * 

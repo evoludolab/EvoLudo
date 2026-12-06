@@ -285,11 +285,6 @@ public class MersenneTwister {
 	private static final double TWO_TO_27 = 134217728.0;
 
 	/**
-	 * Constant: {@code 2^31}.
-	 */
-	private static final float TWO_TO_31_FLOAT = 2147483648f;
-
-	/**
 	 * Constant: {@code 2^31 - 1}.
 	 */
 	private static final double TWO_TO_31M1 = 2147483647.0;
@@ -318,11 +313,6 @@ public class MersenneTwister {
 	 * Constant: {@code 2^-27}.
 	 */
 	private static final double TWO_TO_NEG27 = 1.0 / TWO_TO_27;
-
-	/**
-	 * Constant: {@code 2^-31}.
-	 */
-	private static final float TWO_TO_NEG31_FLOAT = 1f / TWO_TO_31_FLOAT;
 
 	/**
 	 * Constant: {@code 1/2^-31}.
@@ -877,37 +867,10 @@ public class MersenneTwister {
 	/**
 	 * This generates a coin flip with a probability <code>probability</code> of
 	 * returning <code>true</code>, else returning <code>false</code>.
-	 * <code>probability</code> must be in <code>[0, 1]</code>. Not as precise as
-	 * {@link #nextBoolean(double)}, but twice as fast. To explicitly use this,
-	 * remember you may need to cast to <code>float</code> first.
-	 * <p>
-	 * <strong>Note:</strong> Do <em>not</em> use in GWT applications
-	 * (<code>float</code>'s create overhead).
-	 * </p>
-	 * 
-	 * @param probability for returning <code>true</code>
-	 * @return <code>true</code> with <code>probability</code>
-	 * 
-	 * @throws IllegalArgumentException if <code>probability&lt;0</code> or
-	 *                                  <code>probability&gt;1</code>
-	 */
-	public synchronized boolean nextBoolean(float probability) {
-		if (probability < 0f || probability > 1f)
-			throw new IllegalArgumentException("probability must be between 0.0 and 1.0 inclusive.");
-		if (probability == 0f)
-			return false; // fix half-open issues
-		else if (probability == 1f)
-			return true; // fix half-open issues
-		return (nextUInt() >>> 8) * TWO_TO_NEG24 < probability;
-	}
-
-	/**
-	 * This generates a coin flip with a probability <code>probability</code> of
-	 * returning <code>true</code>, else returning <code>false</code>.
 	 * <code>probability</code> must be in <code>[0, 1]</code>.
 	 * <p>
-	 * <strong>Note:</strong> More accurate than {@link #nextBoolean(float)}, but
-	 * twice as expensive
+	 * <strong>Note:</strong> More accurate than {@link #nextBoolean()} with a
+	 * threshold on {@link #nextDouble()}, but twice as expensive
 	 * </p>
 	 *
 	 * @param probability for returning true
@@ -934,8 +897,7 @@ public class MersenneTwister {
 	 * <code>[0,1)</code> with 53-bit resolution corresponds to:
 	 * <code>double genrand_res53(void)</code>.
 	 * <p>
-	 * <strong>Note:</strong> Twice as expensive as {@link #nextDouble()} or the
-	 * equivalent {@link #nextFloat()}.
+	 * <strong>Note:</strong> Twice as expensive as {@link #nextDouble()}.
 	 * 
 	 * @return random high-precision <code>double</code> in <code>[0, 1)</code>
 	 */
@@ -956,7 +918,6 @@ public class MersenneTwister {
 	 * <strong>Note:</strong>
 	 * <ul>
 	 * <li>Twice as fast as {@link #nextDoubleHigh()}</li>
-	 * <li>Equivalent to {@link #nextFloat()}</li>
 	 * <li>One bit lost compared to original due to signed <code>int</code></li>
 	 * </ul>
 	 * 
@@ -996,23 +957,6 @@ public class MersenneTwister {
 	 */
 	public synchronized double nextDoubleOpen() {
 		return (nextInt() + 0.5) * TWO_TO_NEG31; // (rand+0.5)/(2^31)
-	}
-
-	/**
-	 * Generates a random <code>float</code> on half-open
-	 * <code>[0, 1)</code>-interval.
-	 * <p>
-	 * <strong>Note:</strong>
-	 * <ul>
-	 * <li>Twice as fast as {@link #nextDouble()}.
-	 * <li>Do <em>not</em> use in GWT applications (<code>float</code>'s create
-	 * overhead).
-	 * </ul>
-	 * 
-	 * @return random <code>float</code> in <code>[0, 1)</code>
-	 */
-	public synchronized float nextFloat() {
-		return nextInt() * TWO_TO_NEG31_FLOAT;
 	}
 
 	/**
@@ -1288,16 +1232,6 @@ public class MersenneTwister {
 		if (j % 8 != 7)
 			logProgress();
 
-		logProgress("\nGrab 1000 booleans of increasing probability using nextBoolean(float)");
-		r = new MersenneTwister(SEED);
-		for (j = 0; j < 1000; j++) {
-			appendProgress(r.nextBoolean(j / 999.0f) + " ");
-			if (j % 8 == 7)
-				logProgress();
-		}
-		if (j % 8 != 7)
-			logProgress();
-
 		byte[] bytes = new byte[1000];
 		logProgress("\nGrab the first 1000 bytes using nextBytes");
 		r = new MersenneTwister(SEED);
@@ -1375,16 +1309,6 @@ public class MersenneTwister {
 			max2 *= 2;
 			if (max2 <= 0)
 				max2 = 1;
-			if (j % 4 == 3)
-				logProgress();
-		}
-		if (j % 4 != 3)
-			logProgress();
-
-		logProgress("\nGrab the first 1000 floats");
-		r = new MersenneTwister(SEED);
-		for (j = 0; j < 1000; j++) {
-			appendProgress(r.nextFloat() + " ");
 			if (j % 4 == 3)
 				logProgress();
 		}
