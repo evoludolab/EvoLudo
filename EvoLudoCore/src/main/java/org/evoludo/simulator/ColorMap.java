@@ -470,6 +470,60 @@ public abstract class ColorMap<T extends Object> {
 		}
 
 		/**
+		 * Mix the background color {@code bg} with weight {@code wbg} and the first
+		 * {@code n} colors in {@code colors} with weights {@code weights}. This is the
+		 * common rule of {@link Gradient2D} and {@link GradientND}:
+		 * <ul>
+		 * <li>The color components add up, capped at {@code 255}. With weights that
+		 * sum to one (a dependent trait, whose color serves as the background, makes up
+		 * the remainder) this is the weighted average of the colors, while with
+		 * {@code wbg = 1} the colors are added onto the background, typically black.
+		 * <li>Alpha is the weighted average of the alpha components, such that the
+		 * transparency of the colors is preserved: opaque colors yield an opaque mix.
+		 * </ul>
+		 *
+		 * @param bg      the background color packed as {@code 0xAARRGGBB}
+		 * @param wbg     the weight of the background color
+		 * @param colors  the colors to mix
+		 * @param weights the weights of the colors
+		 * @param n       the number of colors to mix
+		 * @return the mixed color packed as {@code 0xAARRGGBB}
+		 */
+		protected static int mixARGB(int bg, double wbg, Color[] colors, double[] weights, int n) {
+			double sum = wbg;
+			double alpha = wbg * (bg >>> 24);
+			double red = wbg * ((bg >> 16) & 0xff);
+			double green = wbg * ((bg >> 8) & 0xff);
+			double blue = wbg * (bg & 0xff);
+			for (int i = 0; i < n; i++) {
+				double w = weights[i];
+				int c = colors[i].getRGB();
+				sum += w;
+				alpha += w * (c >>> 24);
+				red += w * ((c >> 16) & 0xff);
+				green += w * ((c >> 8) & 0xff);
+				blue += w * (c & 0xff);
+			}
+			return component(sum > 0.0 ? alpha / sum : 0.0) << 24 | component(red) << 16 | component(green) << 8
+					| component(blue);
+		}
+
+		/**
+		 * Round the color component {@code value} to the nearest integer and cap it
+		 * to {@code 0}&ndash;{@code 255}.
+		 *
+		 * @param value the color component
+		 * @return the rounded and capped component
+		 */
+		private static int component(double value) {
+			if (value >= 254.5)
+				return 255;
+			if (value <= 0.0)
+				return 0;
+			return (int) (value + 0.5);
+		}
+
+		/**
 		 * Translate the <code>double</code> value <code>data</code> to a color
 		 * gradient. The type of object returned depends on the implementation.
 		 * 
@@ -995,8 +1049,11 @@ public abstract class ColorMap<T extends Object> {
 		/**
 		 * Construct a 2D color gradient with {@code nIncr} shades in each dimension.
 		 * With a dependent trait ({@code dep >= 0}) the gradient is created on a
-		 * simplex. While without a dependent trait ({@code dep < 0}) the gradient is
-		 * created with black in the corner where both traits are zero.
+		 * simplex: the colors of the two traits are averaged, weighted by their values
+		 * {@code x1, x2}, with the color of the dependent trait making up the
+		 * remainder {@code 1-x1-x2}. Without a dependent trait ({@code dep < 0}) the
+		 * colors of the two traits, weighted by their values, are added on black. In
+		 * both cases see {@link #mixARGB(int, double, Color[], double[], int)}.
 		 * 
 		 * @param platform the platform that converts colors into type {@code T}
 		 * @param colors   the array of trait colors
@@ -1020,17 +1077,18 @@ public abstract class ColorMap<T extends Object> {
 					break;
 			}
 			gradient = platform.newArray(nIncr, nIncr);
-			Color color1 = colors[trait1];
-			Color color2 = colors[trait2];
-			// color scheme depends on the presence of a dependent trait
+			Color[] pair = { colors[trait1], colors[trait2] };
+			double[] w = new double[2];
+			double inc = 1.0 / nGradient;
 			if (dep < 0) {
-				// no dependent trait
+				// no dependent trait: add the trait colors on black
+				int black = Color.BLACK.getRGB();
 				for (int i = 0; i <= nGradient; i++) {
-					// divide rather than accumulate increments to hit the end points exactly
-					double w1 = (double) i / nGradient;
-					Color start = color1.blend(Color.BLACK, w1);
-					Color end = start.add(color2);
-					interpolateColors(gradient[i], start, 0, end, nGradient);
+					w[0] = i * inc;
+					for (int j = 0; j <= nGradient; j++) {
+						w[1] = j * inc;
+						gradient[i][j] = platform.convert(mixARGB(black, 1.0, pair, w, 2));
+					}
 				}
 				return;
 			}
@@ -1043,12 +1101,15 @@ public abstract class ColorMap<T extends Object> {
 			// additional memory, just replaces its default null entries
 			for (T[] row : gradient)
 				Arrays.fill(row, getFailedColor());
-			Color colordep = colors[dep];
+			int colordep = colors[dep].getRGB();
 			for (int i = 0; i <= nGradient; i++) {
-				double w1 = (double) i / nGradient;
-				Color start = color1.blend(colordep, w1);
-				Color end = start.blend(color2, w1);
-				interpolateColors(gradient[i], start, 0, end, nGradient - i);
+				w[0] = i * inc;
+				for (int j = 0; j <= nGradient - i; j++) {
+					w[1] = j * inc;
+					// remainder computed from the bins to stay exactly non-negative
+					double wdep = (nGradient - i - j) * inc;
+					gradient[i][j] = platform.convert(mixARGB(colordep, wdep, pair, w, 2));
+				}
 			}
 		}
 

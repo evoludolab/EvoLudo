@@ -104,6 +104,20 @@ class ColorMapTest {
 	}
 
 	/**
+	 * A 2D gradient with a dependent trait mixes the trait colors weighted by
+	 * their densities, with the dependent trait's color filling the remainder.
+	 */
+	@Test
+	void gradient2DDependent() {
+		ColorMap.Gradient2D<java.awt.Color> map = new ColorMap.Gradient2D<>(AWT,
+				new Color[] { Color.RED, Color.GREEN, Color.BLUE }, 2, 11);
+		assertEquals(Color.BLUE.getRGB(), map.translate(new double[] { 0.0, 0.0, 1.0 }).getRGB());
+		assertEquals(Color.GREEN.getRGB(), map.translate(new double[] { 0.0, 1.0, 0.0 }).getRGB());
+		assertEquals(new Color(128, 0, 128).getRGB(), map.translate(new double[] { 0.5, 0.0, 0.5 }).getRGB());
+		assertEquals(new Color(128, 128, 0).getRGB(), map.translate(new double[] { 0.5, 0.5, 0.0 }).getRGB());
+	}
+
+	/**
 	 * An N-dimensional gradient blends the trait colors by the data values and
 	 * converts to a 1D gradient through its trait colors.
 	 */
