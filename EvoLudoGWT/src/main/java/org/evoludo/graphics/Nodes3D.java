@@ -127,6 +127,20 @@ public class Nodes3D extends Object3D {
 	private static final Vector3 LIGHT_POSITION = new Vector3(-1000, 1000, 1000);
 
 	/**
+	 * The strength of the specular highlight of spheres, such that dark spheres
+	 * do not look like flat disks. Boxes have no highlight: on their flat faces
+	 * it shows as a sheen across the whole lattice, which lightens the colors of
+	 * nodes, e.g. turns black into gray.
+	 */
+	private static final double SPECULAR = 0.35;
+
+	/**
+	 * The shininess of the nodes, i.e. the exponent of the specular highlight.
+	 * Larger values give smaller, sharper highlights.
+	 */
+	private static final String SHININESS = "30.0";
+
+	/**
 	 * The shape of the nodes.
 	 */
 	private Shape shape;
@@ -817,6 +831,7 @@ public class Nodes3D extends Object3D {
 			uniforms.get("translucent").setValue(isTranslucent ? 1.0 : 0.0);
 			uniforms.get("texHeight").setValue((double) colors.getHeight());
 			uniforms.get("lightPosition").setValue(LIGHT_POSITION);
+			uniforms.get("specular").setValue(shape == Shape.SPHERE ? SPECULAR : 0.0);
 		}
 	}
 
@@ -840,11 +855,17 @@ public class Nodes3D extends Object3D {
 				"uniform vec3 lightPosition;",
 				"varying vec2 vUv;",
 				"varying float vLight;",
+				"varying vec3 vNormal;",
+				"varying vec3 vLightDir;",
+				"varying vec3 vViewDir;",
 				"void main() {",
 				"  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);",
 				"  vec3 n = normalize(normalMatrix * normal);",
 				"  vec3 l = normalize(lightPosition - mvPosition.xyz);",
 				"  vLight = max(dot(n, l), 0.0) + 0.28;",
+				"  vNormal = n;",
+				"  vLightDir = l;",
+				"  vViewDir = -mvPosition.xyz;",
 				"  float row = floor((node + 0.5) / texWidth);",
 				"  float col = node - row * texWidth;",
 				"  vUv = vec2((col + 0.5) / texWidth, (row + 0.5) / texHeight);",
@@ -852,19 +873,29 @@ public class Nodes3D extends Object3D {
 				"}");
 
 		/**
-		 * Fragment shader source.
+		 * Fragment shader source. A white specular highlight (Blinn-Phong) is added
+		 * per fragment, such that the shape of dark nodes remains visible. The
+		 * highlight is computed per fragment because per vertex it looks blotchy on
+		 * the coarse spheres.
 		 */
 		private static final String FRAGMENT_SHADER = String.join("\n",
 				"uniform sampler2D colors;",
 				"uniform float translucent;",
+				"uniform float specular;",
+				"const float shininess = " + SHININESS + ";",
 				"varying vec2 vUv;",
 				"varying float vLight;",
+				"varying vec3 vNormal;",
+				"varying vec3 vLightDir;",
+				"varying vec3 vViewDir;",
 				"void main() {",
 				"  vec4 color = texture2D(colors, vUv);",
 				"  float isTranslucent = color.a < 0.998 ? 1.0 : 0.0;",
 				"  if (color.a < 0.002 || isTranslucent != translucent)",
 				"    discard;",
-				"  gl_FragColor = vec4(color.rgb * vLight, color.a);",
+				"  vec3 h = normalize(normalize(vLightDir) + normalize(vViewDir));",
+				"  float spec = specular * pow(max(dot(normalize(vNormal), h), 0.0), shininess);",
+				"  gl_FragColor = vec4(color.rgb * vLight + spec, color.a);",
 				"}");
 
 		/**
@@ -885,6 +916,7 @@ public class Nodes3D extends Object3D {
 			// note: avoid Uniform.TYPE.V2, parallax uploads (x, x) instead of (x, y)
 			addUniform("texHeight", new Uniform(Uniform.TYPE.F, 1.0));
 			addUniform("lightPosition", new Uniform(Uniform.TYPE.V3, LIGHT_POSITION));
+			addUniform("specular", new Uniform(Uniform.TYPE.F, 0.0));
 		}
 	}
 }
