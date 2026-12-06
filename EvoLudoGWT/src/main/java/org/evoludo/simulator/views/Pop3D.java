@@ -287,19 +287,19 @@ public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGrap
 		if (module instanceof Continuous)
 			cmt = ((Continuous) module).getColorModelType();
 		if (cmt == ColorModelType.DISTANCE) {
-			return new ColorMap3D.Gradient1D(new Color[] { Color.BLACK, Color.GRAY, Color.YELLOW, Color.RED }, 500);
+			return new ColorMap.Gradient1D<>(ColorMap3D.PLATFORM, new Color[] { Color.BLACK, Color.GRAY, Color.YELLOW, Color.RED }, 500);
 		}
 		int nTraits = module.getNTraits();
 		switch (nTraits) {
 			case 1:
 				// set hue range: min = red, max = blue
-				return new ColorMap3D.Hue(0.0, 2.0 / 3.0, 500);
+				return new ColorMap.Hue<>(ColorMap3D.PLATFORM, 0.0, 2.0 / 3.0, 500);
 			case 2:
-				return new ColorMap3D.Gradient2D(module.getTraitColors(), 50);
+				return new ColorMap.Gradient2D<>(ColorMap3D.PLATFORM, module.getTraitColors(), 50);
 			default:
 				Color[] primaries = new Color[nTraits];
 				System.arraycopy(module.getTraitColors(), 0, primaries, 0, nTraits);
-				return new ColorMap3D.GradientND(primaries);
+				return new ColorMap.GradientND<>(ColorMap3D.PLATFORM, primaries);
 		}
 	}
 
@@ -315,12 +315,12 @@ public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGrap
 			Color[] colors = module.getTraitColors();
 			int dep = ((HasDE) module).getDependent();
 			if (nTraits == 2 && dep >= 0)
-				return new ColorMap3D.Gradient1D(colors[dep], colors[(dep + 1) % nTraits], 100);
+				return new ColorMap.Gradient1D<>(ColorMap3D.PLATFORM, colors[dep], colors[(dep + 1) % nTraits], 100);
 			int nIndep = (dep >= 0) ? nTraits - 1 : nTraits;
 			if (nIndep <= 2) {
 				// vacant space does not count as dependent trait for coloring
 				int colorDep = (module.getVacantIdx() == dep) ? -1 : dep;
-				return new ColorMap3D.Gradient2D(colors, colorDep, 100);
+				return new ColorMap.Gradient2D<>(ColorMap3D.PLATFORM, colors, colorDep, 100);
 			}
 			// 3 or more independent traits: Gradient2D only supports two, so blend
 			// them additively instead, fading to black as the dependent trait's
@@ -330,9 +330,9 @@ public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGrap
 			// return 2*nTraits entries (regular colors followed by "new"/highlight
 			// variants, see Module#setTraitColors)
 			Color[] baseColors = Arrays.copyOf(colors, nTraits);
-			return (dep >= 0) ? new ColorMap3D.GradientND(baseColors, dep) : new ColorMap3D.GradientND(baseColors);
+			return (dep >= 0) ? new ColorMap.GradientND<>(ColorMap3D.PLATFORM, baseColors, dep) : new ColorMap.GradientND<>(ColorMap3D.PLATFORM, baseColors);
 		} else {
-			return new ColorMap3D.Index(module.getTraitColors(), (int) (0.75 * 255));
+			return new ColorMap.Index<>(ColorMap3D.PLATFORM, module.getTraitColors(), (int) (0.75 * 255));
 		}
 	}
 
@@ -344,7 +344,7 @@ public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGrap
 	 * @return configured color map
 	 */
 	private ColorMap<MeshLambertMaterial> createFitnessColorMap(Module<?> module) {
-		ColorMap.Gradient1D<MeshLambertMaterial> cMap1D = new ColorMap3D.Gradient1D(
+		ColorMap.Gradient1D<MeshLambertMaterial> cMap1D = new ColorMap.Gradient1D<>(ColorMap3D.PLATFORM,
 				new Color[] { Color.BLACK.withAlpha(Color.TRANSLUCENT), Color.GRAY.withAlpha(Color.TRANSLUCENT),
 						Color.YELLOW.withAlpha(Color.TRANSLUCENT), Color.RED.withAlpha(Color.TRANSLUCENT) },
 				500);

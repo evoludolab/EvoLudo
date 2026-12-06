@@ -260,7 +260,8 @@ public class MVCDistr extends MVAbstract implements PopListener {
 
 	@Override
 	public void initColor(int tag) {
-		colorMap = new ColorMapJRE.Gradient1D(new Color[] { Color.WHITE, Color.BLACK, Color.RED }, 100);
+		colorMap = new ColorMap.Gradient1D<>(ColorMapJRE.PLATFORM, new org.evoludo.util.Color[] { org.evoludo.util.Color.WHITE,
+				org.evoludo.util.Color.BLACK, org.evoludo.util.Color.RED }, 100);
 	}
 
 	@Override

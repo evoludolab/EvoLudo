@@ -266,7 +266,7 @@ public class Distribution extends AbstractView<PopGraph2D> implements TooltipPro
 		Continuous module = (Continuous) graph.getModule();
 		int nTraits = module.getNTraits();
 		GraphStyle style = graph.getStyle();
-		graph.setColorMap(new ColorMapCSS.Gradient1D(
+		graph.setColorMap(new ColorMap.Gradient1D<>(ColorMapCSS.PLATFORM,
 				new Color[] { Color.WHITE, Color.BLACK, Color.YELLOW, Color.RED }, 500));
 		graph.setLegendSpecs(Legend2D.Specs.densityGradient(legendMax[graph.getModule().getId()]));
 		double min = module.getTraitMin()[traitXIdx];

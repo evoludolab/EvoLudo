@@ -492,20 +492,20 @@ public class Pop2D extends GenericPop<String, Network2D, PopGraph2D> implements 
 			cmt = ((Continuous) module).getColorModelType();
 		int nTraits = module.getNTraits();
 		if (cmt == ColorModelType.DISTANCE) {
-			return new ColorMapCSS.Gradient1D(
+			return new ColorMap.Gradient1D<>(ColorMapCSS.PLATFORM,
 					new Color[] { Color.BLACK, Color.GRAY, Color.YELLOW, Color.RED }, 500);
 		}
 		switch (nTraits) {
 			case 1:
 				// set hue range: min = red, max = blue
-				return new ColorMapCSS.Hue(0.0, 2.0 / 3.0, 500);
+				return new ColorMap.Hue<>(ColorMapCSS.PLATFORM, 0.0, 2.0 / 3.0, 500);
 			case 2:
 				Color[] traitcolors = module.getTraitColors();
-				return new ColorMapCSS.Gradient2D(traitcolors, 50);
+				return new ColorMap.Gradient2D<>(ColorMapCSS.PLATFORM, traitcolors, 50);
 			default:
 				Color[] primaries = new Color[nTraits];
 				System.arraycopy(module.getTraitColors(), 0, primaries, 0, nTraits);
-				return new ColorMapCSS.GradientND(primaries);
+				return new ColorMap.GradientND<>(ColorMapCSS.PLATFORM, primaries);
 		}
 	}
 
@@ -522,13 +522,13 @@ public class Pop2D extends GenericPop<String, Network2D, PopGraph2D> implements 
 			int dep = ((HasDE) module).getDependent();
 			if (nTraits == 2 && dep >= 0) {
 				int trait = (dep + 1) % nTraits;
-				return new ColorMapCSS.Gradient1D(colors[dep], colors[trait], trait, 100);
+				return new ColorMap.Gradient1D<>(ColorMapCSS.PLATFORM, colors[dep], colors[trait], trait, 100);
 			}
 			int nIndep = (dep >= 0) ? nTraits - 1 : nTraits;
 			if (nIndep <= 2) {
 				// vacant space does not count as dependent trait for coloring
 				int colorDep = (module.getVacantIdx() == dep) ? -1 : dep;
-				return new ColorMapCSS.Gradient2D(colors, colorDep, 100);
+				return new ColorMap.Gradient2D<>(ColorMapCSS.PLATFORM, colors, colorDep, 100);
 			}
 			// 3 or more independent traits: Gradient2D only supports two, so blend
 			// them additively instead, fading to black as the dependent trait's
@@ -538,9 +538,9 @@ public class Pop2D extends GenericPop<String, Network2D, PopGraph2D> implements 
 			// return 2*nTraits entries (regular colors followed by "new"/highlight
 			// variants, see Module#setTraitColors)
 			Color[] baseColors = Arrays.copyOf(colors, nTraits);
-			return (dep >= 0) ? new ColorMapCSS.GradientND(baseColors, dep) : new ColorMapCSS.GradientND(baseColors);
+			return (dep >= 0) ? new ColorMap.GradientND<>(ColorMapCSS.PLATFORM, baseColors, dep) : new ColorMap.GradientND<>(ColorMapCSS.PLATFORM, baseColors);
 		} else {
-			return new ColorMapCSS.Index(module.getTraitColors(), Color.TRANSLUCENT);
+			return new ColorMap.Index<>(ColorMapCSS.PLATFORM, module.getTraitColors(), Color.TRANSLUCENT);
 		}
 	}
 
@@ -552,7 +552,7 @@ public class Pop2D extends GenericPop<String, Network2D, PopGraph2D> implements 
 	 * @return configured color map
 	 */
 	private ColorMap<String> createFitnessColorMap(Module<?> module) {
-		ColorMap.Gradient1D<String> cMap1D = new ColorMapCSS.Gradient1D(
+		ColorMap.Gradient1D<String> cMap1D = new ColorMap.Gradient1D<>(ColorMapCSS.PLATFORM,
 				new Color[] { Color.BLACK.withAlpha(Color.TRANSLUCENT), Color.GRAY.withAlpha(Color.TRANSLUCENT),
 						Color.YELLOW.withAlpha(Color.TRANSLUCENT), Color.RED.withAlpha(Color.TRANSLUCENT) },
 				500);

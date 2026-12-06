@@ -173,19 +173,19 @@ public class MVPop2D extends MVAbstract implements PopListener {
 					int dep = ((HasDE) module).getDependent();
 					switch (module.getNTraits()) {
 						case 1:
-							colorMap = new ColorMapJRE.Gradient1D(tColors, 500);
+							colorMap = new ColorMap.Gradient1D<>(ColorMapJRE.PLATFORM, tColors, 500);
 							break;
 						case 2:
 							if (dep >= 0) {
 								int trait = (dep + 1) % 2;
-								colorMap = new ColorMapJRE.Gradient1D(tColors[dep], tColors[trait], trait, 500);
+								colorMap = new ColorMap.Gradient1D<>(ColorMapJRE.PLATFORM, tColors[dep], tColors[trait], trait, 500);
 								break;
 							}
-							colorMap = new ColorMapJRE.Gradient2D(tColors, 100);
+							colorMap = new ColorMap.Gradient2D<>(ColorMapJRE.PLATFORM, tColors, 100);
 							break;
 						case 3:
 							if (dep >= 0) {
-								colorMap = new ColorMapJRE.Gradient2D(tColors, dep, 100);
+								colorMap = new ColorMap.Gradient2D<>(ColorMapJRE.PLATFORM, tColors, dep, 100);
 								break;
 							}
 							//$FALL-THROUGH$
@@ -194,32 +194,32 @@ public class MVPop2D extends MVAbstract implements PopListener {
 							// entire colors array, so it must be trimmed first - getTraitColors()
 							// may return 2*nTraits entries (regular colors followed by
 							// "new"/highlight variants, see Module#setTraitColors)
-							colorMap = new ColorMapJRE.GradientND(Arrays.copyOf(tColors, module.getNTraits()), dep);
+							colorMap = new ColorMap.GradientND<>(ColorMapJRE.PLATFORM, Arrays.copyOf(tColors, module.getNTraits()), dep);
 							break;
 					}
 				} else
-					colorMap = new ColorMapJRE.Index(tColors);
+					colorMap = new ColorMap.Index<>(ColorMapJRE.PLATFORM, tColors);
 				break;
 
 			case CSTRAT:
 				switch (module.getNTraits()) {
 					case 1:
 						// set hue range: min = red, max = blue
-						colorMap = new ColorMapJRE.Hue(0.0, 2.0 / 3.0, 500);
+						colorMap = new ColorMap.Hue<>(ColorMapJRE.PLATFORM, 0.0, 2.0 / 3.0, 500);
 						break;
 					case 2:
-						colorMap = new ColorMapJRE.Gradient2D(tColors, 100);
+						colorMap = new ColorMap.Gradient2D<>(ColorMapJRE.PLATFORM, tColors, 100);
 						break;
 					case 3: // three traits red, green, blue - calculate on the fly? fewer colors?
 					default:
-						colorMap = new ColorMapJRE.GradientND(Arrays.copyOf(tColors, module.getNTraits()));
+						colorMap = new ColorMap.GradientND<>(ColorMapJRE.PLATFORM, Arrays.copyOf(tColors, module.getNTraits()));
 						engine.logWarning("MVPop: display of >2 continuous traits is experimental...");
 						break;
 				}
 				break;
 
 			case FITNESS:
-				ColorMap.Gradient1D<java.awt.Color> cMap1D = new ColorMapJRE.Gradient1D(
+				ColorMap.Gradient1D<java.awt.Color> cMap1D = new ColorMap.Gradient1D<>(ColorMapJRE.PLATFORM,
 						new Color[] { Color.BLACK, Color.GRAY, Color.YELLOW, Color.RED }, 500);
 				colorMap = cMap1D;
 				// cMap1D.setRange(module.getMinFitness(), module.getMaxFitness());
@@ -248,7 +248,7 @@ public class MVPop2D extends MVAbstract implements PopListener {
 				break;
 
 			case TAG:
-				colorMap = new ColorMapJRE.Hue(500);
+				colorMap = new ColorMap.Hue<>(ColorMapJRE.PLATFORM, 500);
 				break;
 
 			default:

@@ -30,33 +30,29 @@
 
 package org.evoludo.simulator;
 
-import java.util.Arrays;
-import java.util.function.Function;
-
 import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
 import thothbot.parallax.core.shared.math.Color;
 
 /**
- * Coloring3D is a wrapper class for different schemes to map data onto colors
- * for 3D visualization using WebGL. Each inner class implements the
- * {@link ColorMap} interface to provide an implementation agnostic manner to
- * translate data into colors.
- * <p>
- * The following color mappings are currently available:
+ * The platform for mapping data onto WebGL materials for 3D visualizations,
+ * together with utility methods for WebGL colors. The color maps themselves are
+ * platform agnostic:
  * <dl>
- * <dt>Index</dt>
+ * <dt>{@link ColorMap.Index}</dt>
  * <dd>Associates integer indices with colors.</dd>
- * <dt>Gradient1D</dt>
+ * <dt>{@link ColorMap.Gradient1D}</dt>
  * <dd>One dimensional color gradient spanning two or more colors.</dd>
- * <dt>Hue</dt>
+ * <dt>{@link ColorMap.Hue}</dt>
  * <dd>Special case of <code>Gradient1D</code> where the gradient follows the
  * color hue.</dd>
- * <dt>Gradient2D</dt>
+ * <dt>{@link ColorMap.Gradient2D}</dt>
  * <dd>Two dimensional gradient with each dimension represented by one
  * color.</dd>
- * <dt>GradientND</dt>
+ * <dt>{@link ColorMap.GradientND}</dt>
  * <dd>Multi-dimensional gradient spanned by an identical number of colors</dd>
  * </dl>
+ * For example, {@code new ColorMap.Index<>(ColorMap3D.PLATFORM, colors)}
+ * creates an index color map for WebGL materials.
  * <p>
  * <strong>Important:</strong> the Parallax library provides access to WebGL
  * technology directly from GWT. The following code is compliant with Parallax
@@ -71,18 +67,33 @@ import thothbot.parallax.core.shared.math.Color;
  * @see <a href="https://github.com/thothbot/parallax">Github: Parallax, Java 3D
  *      SDK</a>
  */
-public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
+public final class ColorMap3D {
 
 	/**
-	 * The conversion of colors into WebGL materials.
+	 * The platform for WebGL materials.
 	 */
-	static final Function<org.evoludo.util.Color, MeshLambertMaterial> TO_MATERIAL = ColorMap3D::Color2Material;
+	public static final ColorMap.Platform<MeshLambertMaterial> PLATFORM = new ColorMap.Platform<MeshLambertMaterial>() {
+
+		@Override
+		public MeshLambertMaterial convert(int argb) {
+			return ARGB2Material(argb);
+		}
+
+		@Override
+		public MeshLambertMaterial[] newArray(int size) {
+			return new MeshLambertMaterial[size];
+		}
+
+		@Override
+		public MeshLambertMaterial[][] newArray(int rows, int cols) {
+			return new MeshLambertMaterial[rows][cols];
+		}
+	};
 
 	/**
-	 * Protected constructor to restrict instantiation to subclasses.
+	 * Private constructor: utility class with static members only.
 	 */
-	protected ColorMap3D() {
-		super(TO_MATERIAL);
+	private ColorMap3D() {
 	}
 
 	/**
@@ -189,282 +200,20 @@ public abstract class ColorMap3D extends ColorMap<MeshLambertMaterial> {
 	 *         and transparency (if applicable)
 	 */
 	public static MeshLambertMaterial Color2Material(org.evoludo.util.Color color) {
+		return ARGB2Material(color.getRGB());
+	}
+
+	/**
+	 * Convert the packed color {@code argb} to a WebGL Material object, see
+	 * {@link #Color2Material(org.evoludo.util.Color)}.
+	 *
+	 * @param argb the color packed as {@code 0xAARRGGBB}
+	 * @return the Material object for non-shiny surfaces with the color
+	 *         {@code argb} and transparency (if applicable)
+	 */
+	public static MeshLambertMaterial ARGB2Material(int argb) {
 		final double scale = 0.00390625; // 1/256
-		return Color2Material(color.getRed() * scale, color.getGreen() * scale, color.getBlue() * scale,
-				color.getAlpha() * scale);
-	}
-
-	/**
-	 * Associates integer indices with colors.
-	 */
-	public static class Index extends ColorMap.Index<MeshLambertMaterial> {
-
-		/**
-		 * Construct a new Index color map.
-		 * 
-		 * @param colors the array of colors to assign to indices
-		 */
-		public Index(org.evoludo.util.Color[] colors) {
-			this(colors, org.evoludo.util.Color.OPAQUE);
-		}
-
-		/**
-		 * Construct a new Index color map with transparency where \(\alpha\in[0,255]\)
-		 * with \(0\) fully transparent and \(255\) fully opaque.
-		 * <p>
-		 * <strong>Note:</strong> this is a convenient way to generate maps with a
-		 * different transparency. The transparency of the supplied colors is always
-		 * honoured but overruled if {@code alpha != 255}.
-		 * 
-		 * @param colors the array of colors to assign to indices
-		 * @param alpha  the alpha value for opaque colors
-		 */
-		public Index(org.evoludo.util.Color[] colors, int alpha) {
-			super(TO_MATERIAL, colors, alpha, new MeshLambertMaterial[colors.length]);
-		}
-
-		@Override
-		public Gradient1D<MeshLambertMaterial> toGradient1D(int nIncr) {
-			return new ColorMap3D.Gradient1D(srccolors, nIncr);
-		}
-	}
-
-	/**
-	 * Color gradient following the hue.
-	 * <p>
-	 * The actual data-to-color translation is performed in the super class.
-	 * 
-	 * @see ColorMap3D.Gradient1D
-	 */
-	public static class Hue extends ColorMap.Hue<MeshLambertMaterial> {
-
-		/**
-		 * Construct a new Hue color map, starting at a hue of <code>0.0</code> (red) up
-		 * to hue <code>1.0</code> (red, again) and interpolate with
-		 * <code>steps-1</code> intermediate colors. The resulting gradient spans
-		 * <code>steps+1</code> colors. The default range for mapping data values onto
-		 * the color gradient is <code>[0.0, 1.0]</code>.
-		 * 
-		 * @param nIncr the number of intermediate colors
-		 * 
-		 * @see #setRange(double, double)
-		 */
-		public Hue(int nIncr) {
-			this(0.0, 1.0, nIncr);
-		}
-
-		/**
-		 * Construct a new Hue color map, starting at hue <code>start</code> up to hue
-		 * <code>end</code> (both in <code>[0.0, 1.0]</code>) and interpolate with
-		 * <code>steps-1</code> intermediate colors. The resulting gradient spans
-		 * <code>steps+1</code> colors. The default range for mapping data values onto
-		 * the color gradient is <code>[0.0, 1.0]</code>.
-		 * <p>
-		 * <strong>Notes:</strong>
-		 * <ol>
-		 * <li>If <code>end&le;start</code> the colors warp around through red.
-		 * <li>If <code>steps&lt;0</code> the hue is interpolated in reverse.
-		 * <li>The saturation and brightness of the gradient are both maximal.
-		 * </ol>
-		 * 
-		 * @param start the starting hue
-		 * @param end   the ending hue
-		 * @param nIncr the number of intermediate colors
-		 * 
-		 * @see #setRange(double, double)
-		 */
-		public Hue(double start, double end, int nIncr) {
-			super(TO_MATERIAL, start, end, nIncr > 0, new MeshLambertMaterial[Math.abs(nIncr)]);
-		}
-	}
-
-	/**
-	 * One dimensional color gradient spanning two or more colors
-	 */
-	public static class Gradient1D extends ColorMap.Gradient1D<MeshLambertMaterial> {
-
-		/**
-		 * Construct color gradient ranging from color <code>start</code> to color
-		 * <code>end</code> and interpolate with <code>steps-1</code> intermediate
-		 * colors. The resulting gradient spans <code>steps+1</code> colors. The default
-		 * range for mapping data values onto the color gradient is
-		 * <code>[0.0, 1.0]</code>.
-		 * 
-		 * @param start the starting color
-		 * @param end   the ending color
-		 * @param nIncr the number of intermediate colors
-		 * 
-		 * @see #setRange(double, double)
-		 */
-		public Gradient1D(org.evoludo.util.Color start, org.evoludo.util.Color end, int nIncr) {
-			this(new org.evoludo.util.Color[] { start, end }, nIncr);
-		}
-
-		/**
-		 * Construct color gradient running through all the colors in the array
-		 * <code>colors</code>. The number of interpolated intermediate colors between
-		 * two subsequent entries in <code>colors</code> is
-		 * <code>(steps-1)/(N-1)</code>, where <code>N</code> is the number of colors in
-		 * <code>colors</code>. The resulting gradient spans <code>steps+1</code>
-		 * colors. The default range for mapping data values onto the color gradient is
-		 * <code>[0.0, 1.0]</code>.
-		 * 
-		 * @param colors the equally spaced reference colors of the gradient
-		 * @param nIncr  the number of intermediate colors
-		 * 
-		 * @see #setRange(double, double)
-		 */
-		public Gradient1D(org.evoludo.util.Color[] colors, int nIncr) {
-			super(TO_MATERIAL, colors, 0, new MeshLambertMaterial[nIncr]);
-		}
-	}
-
-	/**
-	 * Two dimensional color gradient with one color for each dimension.
-	 */
-	public static class Gradient2D extends ColorMap.Gradient2D<MeshLambertMaterial> {
-
-		/**
-		 * Construct two dimensional color gradient to represent two dimensional data
-		 * values. The first dimension spans colors ranging from black to
-		 * <code>colors[0]</code> and the second dimension from black to
-		 * <code>colors[1]</code>. Each dimension is interpolated with
-		 * <code>steps-1</code> intermediate colors. The resulting gradient spans
-		 * <code>(steps+1)<sup>2</sup></code> colors.
-		 * <p>
-		 * The default range for mapping data values onto the color gradient is
-		 * <code>[0.0, 1.0]</code> in both dimensions.
-		 * 
-		 * @param colors the two colors for each dimension
-		 * @param nIncr  the number of intermediate colors per dimension
-		 * 
-		 * @see #setRange(double, double)
-		 * @see #setRange(double[], double[])
-		 */
-		public Gradient2D(org.evoludo.util.Color[] colors, int nIncr) {
-			this(colors, -1, nIncr);
-		}
-
-		/**
-		 * Construct two dimensional color gradient to represent <em>three</em>
-		 * dimensional data values where one data value is dependent on the other two.
-		 * This applies, for example, to data based on the replicator equation and
-		 * dynamics that unfold on the simplex <code>S<sub>N</sub></code>.
-		 * <p>
-		 * The index of the dependent trait is <code>idx</code>. It is at its maximum if
-		 * both other traits are at their minimum. Thus, the color gradient in the first
-		 * dimension ranges from <code>colors[idx]</code> to <code>colors[0]</code> and
-		 * from <code>colors[idx]</code> to <code>colors[1]</code> in the second
-		 * dimension, assuming that <code>idx=2</code> for the above illustration.
-		 * <p>
-		 * Each dimension is interpolated with <code>steps-1</code> intermediate colors.
-		 * The resulting gradient spans <code>(steps+1)<sup>2</sup></code> colors.
-		 * <p>
-		 * The default range for mapping data values onto the color gradient is
-		 * <code>[0.0, 1.0]</code> in all dimensions.
-		 *
-		 * @param colors the colors for the three dimensions
-		 * @param dep    the index of the dependent trait
-		 * @param nIncr  the number of intermediate colors per dimension
-		 * 
-		 * @see #setRange(double, double)
-		 * @see #setRange(double[], double[])
-		 */
-		public Gradient2D(org.evoludo.util.Color[] colors, int dep, int nIncr) {
-			super(TO_MATERIAL, colors, dep, new MeshLambertMaterial[nIncr][nIncr]);
-		}
-
-		@Override
-		public void setColor(double[] value, org.evoludo.util.Color color) {
-			gradient[(int) ((value[0] - min[0]) * map[0] + 0.5)][(int) ((value[1] - min[1]) * map[1]
-					+ 0.5)] = Color2Material(color);
-		}
-
-		@Override
-		public void setRange(double min, double max) {
-			this.min = new double[nTraits];
-			Arrays.fill(this.min, min);
-			Arrays.fill(this.map, max <= min ? 0.0 : nGradient / (max - min));
-		}
-
-		@Override
-		public void setRange(double[] min, double[] max) {
-			setRange(min, max, -1);
-		}
-	}
-
-	/**
-	 * <code>N</code> dimensional color gradient with one color for each dimension.
-	 */
-	public static class GradientND extends ColorMap.GradientND<MeshLambertMaterial> {
-
-		/**
-		 * Construct <code>N</code> dimensional color gradient to represent
-		 * <code>N</code> dimensional data values. Each dimension <code>i</code> spans
-		 * colors ranging from black to <code>colors[i]</code>.
-		 * <p>
-		 * The default range for mapping data values onto the color gradient is
-		 * <code>[0.0, 1.0]</code> in all dimensions.
-		 * 
-		 * @param colors the colors for each dimension
-		 * 
-		 * @see #setRange(double, double)
-		 * @see #setRange(double[], double[])
-		 */
-		public GradientND(org.evoludo.util.Color[] colors) {
-			super(TO_MATERIAL, colors);
-		}
-
-		/**
-		 * Construct <code>N</code> dimensional color gradient to represent
-		 * <code>N</code> dimensional data with a background color other than black, or,
-		 * to represent <code>N+1</code> dimensional data values where one data value is
-		 * dependent on the other <code>N</code>.
-		 * <p>
-		 * The color gradient in each dimension <code>i</code> ranges from
-		 * <code>bg</code> to <code>colors[i]</code>.
-		 * <p>
-		 * The default range for mapping data values onto the color gradient is
-		 * <code>[0.0, 1.0]</code> in all dimensions.
-		 *
-		 * @param colors the colors for the <code>N</code> dimensions
-		 * @param bg     the color representing the background (or an <code>N+1</code>,
-		 *               dependent trait)
-		 * 
-		 * @see #setRange(double, double)
-		 * @see #setRange(double[], double[])
-		 */
-		public GradientND(org.evoludo.util.Color[] colors, org.evoludo.util.Color bg) {
-			super(TO_MATERIAL, colors, bg);
-		}
-
-		/**
-		 * Construct <code>N</code> dimensional color gradient to represent
-		 * <code>N+1</code> dimensional data values where one data value is dependent on
-		 * the other two. This applies, for example, to data based on the replicator
-		 * equation and dynamics that unfold on the simplex <code>S<sub>N</sub></code>.
-		 * <p>
-		 * The index of the dependent trait is <code>idx</code>. It is at its maximum if
-		 * all other traits are at their minimum. The color gradient in each dimension
-		 * <code>i</code> ranges from <code>colors[idx]</code> to <code>colors[i]</code>
-		 * for <code>idx&ne;i</code>.
-		 * <p>
-		 * The default range for mapping data values onto the color gradient is
-		 * <code>[0.0, 1.0]</code> in all dimensions.
-		 *
-		 * @param colors the colors for the <code>N</code> dimensions
-		 * @param idx    the index of the dependent trait
-		 * 
-		 * @see #setRange(double, double)
-		 * @see #setRange(double[], double[])
-		 */
-		public GradientND(org.evoludo.util.Color[] colors, int idx) {
-			super(TO_MATERIAL, colors, idx);
-		}
-
-		@Override
-		public Gradient1D<MeshLambertMaterial> toGradient1D(int nIncr) {
-			return new ColorMap3D.Gradient1D(traits, nIncr);
-		}
+		return Color2Material(((argb >> 16) & 0xff) * scale, ((argb >> 8) & 0xff) * scale, (argb & 0xff) * scale,
+				(argb >>> 24) * scale);
 	}
 }

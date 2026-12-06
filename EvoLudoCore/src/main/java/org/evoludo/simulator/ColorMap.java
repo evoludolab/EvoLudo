@@ -31,7 +31,6 @@
 package org.evoludo.simulator;
 
 import java.util.Arrays;
-import java.util.function.Function;
 
 import org.evoludo.math.ArrayMath;
 import org.evoludo.simulator.models.IBSMCPopulation;
@@ -54,9 +53,11 @@ import org.evoludo.util.Color;
  * <code>Object[]</code> or return <code>Object</code>'s, respectively. This
  * ambiguity is required to render the interface agnostic to the different
  * implementations.
- * <li>Color is emulated in GWT and can be used to set and manipulate colors but
- * needs to be converted to to CSS (for <code>canvas</code>) or to Material (for
- * WebGL), respectively, before applying to graphics or the GUI.
+ * <li>colors are set and manipulated as {@link Color}s, which the
+ * {@link Platform} of the color map converts into the color objects of type
+ * {@code T} required by the graphics, e.g. CSS strings (for
+ * <code>canvas</code>), materials (for WebGL) or {@code java.awt.Color} (for
+ * JRE).
  * </ol>
  * 
  * @author Christoph Hauert
@@ -73,18 +74,61 @@ import org.evoludo.util.Color;
 public abstract class ColorMap<T extends Object> {
 
 	/**
-	 * The conversion of colors into the color type {@code T} of the platform.
+	 * The platform specific representation of colors. A platform converts packed
+	 * {@code 0xAARRGGBB} colors into color objects of type {@code T} and allocates
+	 * arrays of them. This is all a color map needs to know about the platform:
+	 * the color maps themselves are platform agnostic.
+	 *
+	 * @param <T> type of color object: String or
+	 *            {@link thothbot.parallax.core.shared.materials.MeshLambertMaterial
+	 *            MeshLambertMaterial} for GWT and {@code java.awt.Color} for JRE
+	 *
+	 * @see org.evoludo.simulator.ColorMapCSS#PLATFORM
+	 * @see org.evoludo.simulator.ColorMap3D#PLATFORM
 	 */
-	private final Function<Color, T> converter;
+	public interface Platform<T> {
+
+		/**
+		 * Convert the packed color {@code argb} into a color object of type
+		 * {@code T}.
+		 *
+		 * @param argb the color packed as {@code 0xAARRGGBB}
+		 * @return the color object
+		 */
+		T convert(int argb);
+
+		/**
+		 * Allocate an array for {@code size} color objects of type {@code T}.
+		 *
+		 * @param size the number of colors
+		 * @return the new array
+		 */
+		T[] newArray(int size);
+
+		/**
+		 * Allocate a two dimensional array for {@code rows}&times;{@code cols} color
+		 * objects of type {@code T}.
+		 *
+		 * @param rows the number of rows
+		 * @param cols the number of columns
+		 * @return the new array
+		 */
+		T[][] newArray(int rows, int cols);
+	}
+
+	/**
+	 * The platform that converts colors into color objects of type {@code T}.
+	 */
+	protected final Platform<T> platform;
 
 	/**
 	 * Protected constructor to restrict instantiation to subclasses.
 	 *
-	 * @param converter the conversion of colors into the color type {@code T} of
-	 *                  the platform
+	 * @param platform the platform that converts colors into color objects of type
+	 *                 {@code T}
 	 */
-	protected ColorMap(Function<Color, T> converter) {
-		this.converter = converter;
+	protected ColorMap(Platform<T> platform) {
+		this.platform = platform;
 	}
 
 	/**
@@ -192,7 +236,7 @@ public abstract class ColorMap<T extends Object> {
 	 * @return the color represented as an object of type {@code T}
 	 */
 	public T color2Color(Color color) {
-		return converter.apply(color);
+		return platform.convert(color.getRGB());
 	}
 
 	/**
@@ -207,7 +251,7 @@ public abstract class ColorMap<T extends Object> {
 	 * @see org.evoludo.simulator.ColorMap3D ColorMap3D
 	 * @see Color
 	 */
-	public abstract static class Index<T> extends ColorMap<T> {
+	public static class Index<T> extends ColorMap<T> {
 
 		/**
 		 * Array of generic colors <code>T</code>.
@@ -215,8 +259,7 @@ public abstract class ColorMap<T extends Object> {
 		protected T[] colors;
 
 		/**
-		 * This is currently only needed to pass something to
-		 * {@link #toGradient1D(int)}.
+		 * The source colors, needed by {@link #toGradient1D(int)}.
 		 */
 		protected Color[] srccolors;
 
@@ -233,29 +276,27 @@ public abstract class ColorMap<T extends Object> {
 		protected boolean markChanged = true;
 
 		/**
-		 * Constructs a new index color map.
+		 * Constructs a new, opaque index color map.
 		 *
-		 * @param converter the conversion of colors into the color type {@code T}
-		 * @param size the number of colors
+		 * @param platform  the platform that converts colors into type {@code T}
+		 * @param srccolors the indexed colors
 		 */
-		protected Index(Function<Color, T> converter, int size) {
-			super(converter);
-			nColors = size;
+		public Index(Platform<T> platform, Color[] srccolors) {
+			this(platform, srccolors, Color.OPAQUE);
 		}
 
 		/**
 		 * Constructs a new index color map with transparency <code>alpha</code>.
 		 * 
-		 * @param converter the conversion of colors into the color type {@code T}
+		 * @param platform  the platform that converts colors into type {@code T}
 		 * @param srccolors the indexed colors
 		 * @param alpha     the transparency of the colors
-		 * @param colors    the array to store the colors
 		 */
-		protected Index(Function<Color, T> converter, Color[] srccolors, int alpha, T[] colors) {
-			super(converter);
+		public Index(Platform<T> platform, Color[] srccolors, int alpha) {
+			super(platform);
 			this.srccolors = srccolors;
-			this.colors = colors;
-			nColors = colors.length;
+			nColors = srccolors.length;
+			colors = platform.newArray(nColors);
 			for (int n = 0; n < nColors; n++)
 				setColor(n, srccolors[n], alpha);
 		}
@@ -342,7 +383,9 @@ public abstract class ColorMap<T extends Object> {
 		 * @param nIncr the total number of color increments
 		 * @return the 1D color gradient
 		 */
-		public abstract ColorMap.Gradient1D<T> toGradient1D(int nIncr);
+		public Gradient1D<T> toGradient1D(int nIncr) {
+			return new Gradient1D<>(platform, srccolors, nIncr);
+		}
 	}
 
 	/**
@@ -360,11 +403,11 @@ public abstract class ColorMap<T extends Object> {
 
 		/**
 		 * Protected constructor to restrict instantiation to subclasses.
- * 
-		 * @param converter the conversion of colors into the color type {@code T}
+		 * 
+		 * @param platform the platform that converts colors into type {@code T}
 		 */
-		protected Gradient(Function<Color, T> converter) {
-			super(converter);
+		protected Gradient(Platform<T> platform) {
+			super(platform);
 		}
 
 		/**
@@ -452,30 +495,42 @@ public abstract class ColorMap<T extends Object> {
 	 * @see org.evoludo.simulator.ColorMap3D
 	 * @see Color
 	 */
-	public abstract static class Hue<T> extends Gradient1D<T> {
+	public static class Hue<T> extends Gradient1D<T> {
 
 		/**
 		 * Construct a new Hue color map, starting at a hue of <code>0.0</code> (red) up
-		 * to hue <code>1.0</code> (red, again) and interpolate with
-		 * <code>steps-1</code> intermediate colors. The resulting gradient spans
-		 * <code>steps+1</code> colors. The default range for mapping data values onto
-		 * the color gradient is <code>[0.0, 1.0]</code>.
-		 * <p>
-		 * <strong>Important:</strong> Cannot allocate the array for the gradient. Must
-		 * be handled by subclasses.
+		 * to hue <code>1.0</code> (red, again) with a total of {@code nIncr} colors.
+		 * The default range for mapping data values onto the color gradient is
+		 * <code>[0.0, 1.0]</code>.
 		 * 
-		 * @param converter the conversion of colors into the color type {@code T}
-		 * @param start     the starting hue
-		 * @param end       the ending hue
-		 * @param ascending the flag to indicate if hue is increasing
-		 * @param colors    the array to store the hue colors
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param nIncr    the number of colors; negative values reverse the
+		 *                 direction of the hue
 		 * 
 		 * @see #setRange(double, double)
-		 * @see #setHueRange(double, double)
 		 */
-		protected Hue(Function<Color, T> converter, double start, double end, boolean ascending, T[] colors) {
-			super(converter, colors);
-			setHueRange(start, end, ascending);
+		public Hue(Platform<T> platform, int nIncr) {
+			this(platform, 0.0, 1.0, nIncr);
+		}
+
+		/**
+		 * Construct a new Hue color map, starting at a hue of {@code start} up to hue
+		 * {@code end} with a total of {@code |nIncr|} colors. For negative
+		 * {@code nIncr} the hue decreases. The default range for mapping data values
+		 * onto the color gradient is <code>[0.0, 1.0]</code>.
+		 * 
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param start    the starting hue
+		 * @param end      the ending hue
+		 * @param nIncr    the number of colors; negative values reverse the
+		 *                 direction of the hue
+		 * 
+		 * @see #setRange(double, double)
+		 * @see #setHueRange(double, double, boolean)
+		 */
+		public Hue(Platform<T> platform, double start, double end, int nIncr) {
+			super(platform, Math.abs(nIncr), -1);
+			setHueRange(start, end, nIncr > 0);
 		}
 
 		/**
@@ -515,7 +570,7 @@ public abstract class ColorMap<T extends Object> {
 			double hueincr = (ascending ? 1.0 : -1.0) * ((end > start) ? (end - start) : (end + 1.0 - start))
 					/ nGradient;
 			for (int c = 0; c <= nGradient; c++) {
-				gradient[c] = color2Color(new Color(Color.hsb2rgb(huevalue, 1.0, 1.0)));
+				gradient[c] = platform.convert(0xff000000 | Color.hsb2rgb(huevalue, 1.0, 1.0));
 				huevalue += hueincr;
 			}
 		}
@@ -532,7 +587,7 @@ public abstract class ColorMap<T extends Object> {
 	 * @see org.evoludo.simulator.ColorMap3D ColorMap3D
 	 * @see Color
 	 */
-	public abstract static class Gradient1D<T> extends Gradient<T> {
+	public static class Gradient1D<T> extends Gradient<T> {
 
 		/**
 		 * Reference to pre-allocated gradient colors.
@@ -563,56 +618,92 @@ public abstract class ColorMap<T extends Object> {
 		protected final int trait;
 
 		/**
-		 * For internal use only. Construct color gradient running through all the
-		 * colors in the array <code>colors</code> for the trait with index
-		 * {@code trait} (or {@code -1} if not applicable). The gradient colors of type
-		 * {@code T} are stored in {@code gradient}. The number of interpolated
-		 * intermediate colors between two subsequent entries in <code>colors</code> is
-		 * <code>(gradient.length-1)/(N-1)</code>, where <code>N</code> is the number of
-		 * colors in <code>colors</code>. The default range for mapping data values onto
-		 * the color gradient is <code>[0.0, 1.0]</code>.
+		 * Construct color gradient ranging from color {@code start} to color
+		 * {@code end} with a total of {@code nIncr} colors. The default range for
+		 * mapping data values onto the color gradient is <code>[0.0, 1.0]</code>.
 		 * 
-		 * @param converter the conversion of colors into the color type {@code T}
-		 * @param colors   the equally spaced reference colors of the gradient
-		 * @param trait    the trait index for the color gradient
-		 * @param gradient the array to store the gradient colors
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param start    the starting color
+		 * @param end      the ending color
+		 * @param nIncr    the number of colors in the gradient
 		 * 
 		 * @see #setRange(double, double)
 		 */
-		protected Gradient1D(Function<Color, T> converter, Color[] colors, int trait, T[] gradient) {
-			this(converter, gradient, trait);
+		public Gradient1D(Platform<T> platform, Color start, Color end, int nIncr) {
+			this(platform, new Color[] { start, end }, 0, nIncr);
+		}
+
+		/**
+		 * Construct color gradient ranging from color {@code start} to color
+		 * {@code end} for the trait with index {@code trait} with a total of
+		 * {@code nIncr} colors. The default range for mapping data values onto the
+		 * color gradient is <code>[0.0, 1.0]</code>.
+		 * 
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param start    the starting color
+		 * @param end      the ending color
+		 * @param trait    the trait index for the color gradient
+		 * @param nIncr    the number of colors in the gradient
+		 * 
+		 * @see #setRange(double, double)
+		 */
+		public Gradient1D(Platform<T> platform, Color start, Color end, int trait, int nIncr) {
+			this(platform, new Color[] { start, end }, trait, nIncr);
+		}
+
+		/**
+		 * Construct color gradient running through all the colors in the array
+		 * <code>colors</code> with a total of {@code nIncr} colors. The default range
+		 * for mapping data values onto the color gradient is <code>[0.0, 1.0]</code>.
+		 * 
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param colors   the equally spaced reference colors of the gradient
+		 * @param nIncr    the number of colors in the gradient
+		 * 
+		 * @see #setRange(double, double)
+		 */
+		public Gradient1D(Platform<T> platform, Color[] colors, int nIncr) {
+			this(platform, colors, 0, nIncr);
+		}
+
+		/**
+		 * Construct color gradient running through all the colors in the array
+		 * <code>colors</code> for the trait with index {@code trait} (or {@code -1} if
+		 * not applicable) with a total of {@code nIncr} colors. The number of
+		 * interpolated intermediate colors between two subsequent entries in
+		 * <code>colors</code> is <code>(nIncr-1)/(N-1)</code>, where <code>N</code> is
+		 * the number of colors in <code>colors</code>. The default range for mapping
+		 * data values onto the color gradient is <code>[0.0, 1.0]</code>.
+		 * 
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param colors   the equally spaced reference colors of the gradient
+		 * @param trait    the trait index for the color gradient
+		 * @param nIncr    the number of colors in the gradient
+		 * 
+		 * @see #setRange(double, double)
+		 */
+		public Gradient1D(Platform<T> platform, Color[] colors, int trait, int nIncr) {
+			this(platform, nIncr, trait);
 			setGradient(colors, trait);
 		}
 
 		/**
-		 * For internal use only. Initializes gradient based on the supplied array
-		 * {@code gradient}
-		 * of type {@code T}.
+		 * For internal use only. Allocates the gradient with a total of {@code nIncr}
+		 * colors for the trait with index {@code trait} but leaves it empty. The
+		 * default range for mapping data values onto the color gradient is
+		 * <code>[0.0, 1.0]</code>.
 		 * 
-		 * @param converter the conversion of colors into the color type {@code T}
-		 * @param gradient the array to store the gradient colors
-		 */
-		protected Gradient1D(Function<Color, T> converter, T[] gradient) {
-			this(converter, gradient, -1);
-		}
-
-		/**
-		 * For internal use only. Initializes gradient based on the supplied array
-		 * {@code gradient}
-		 * of type {@code T} for trait with index {@code trait}. The default range for
-		 * mapping data values onto the color gradient is <code>[0.0, 1.0]</code>.
-		 * 
-		 * @param converter the conversion of colors into the color type {@code T}
-		 * @param gradient the array to store the gradient colors
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param nIncr    the number of colors in the gradient
 		 * @param trait    the trait index for the color gradient
 		 * 
 		 * @see #setRange(double, double)
 		 */
-		protected Gradient1D(Function<Color, T> converter, T[] gradient, int trait) {
-			super(converter);
-			this.gradient = gradient;
+		protected Gradient1D(Platform<T> platform, int nIncr, int trait) {
+			super(platform);
+			gradient = platform.newArray(nIncr);
 			this.trait = trait;
-			nGradient = gradient.length - 1;
+			nGradient = nIncr - 1;
 			setRange(0.0, 1.0);
 		}
 
@@ -848,7 +939,7 @@ public abstract class ColorMap<T extends Object> {
 	 * @see org.evoludo.simulator.ColorMap3D ColorMap3D
 	 * @see Color
 	 */
-	public abstract static class Gradient2D<T> extends Gradient<T> {
+	public static class Gradient2D<T> extends Gradient<T> {
 
 		/**
 		 * Reference to pre-allocated gradient colors.
@@ -889,22 +980,31 @@ public abstract class ColorMap<T extends Object> {
 		int trait2 = 1;
 
 		/**
-		 * Construct a 2D color gradient. With a dependent trait ({@code dep >= 0}) the
-		 * gradient is created on a simplex. While without a dependent trait
-		 * ({@code dep < 0}) the gradient
-		 * is created with black in the corner where both traits are zero. The number of
-		 * shades in the gradient are determined by the dimensions of {@code gradient}.
-		 * <p>
-		 * <strong>Important:</strong> The {@code gradient} array is assumed to be
-		 * square.
+		 * Construct a 2D color gradient without a dependent trait and with
+		 * {@code nIncr} shades in each dimension, see
+		 * {@link #Gradient2D(Platform, Color[], int, int)}.
 		 * 
-		 * @param converter the conversion of colors into the color type {@code T}
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param colors   the array of trait colors
+		 * @param nIncr    the number of shades in each dimension
+		 */
+		public Gradient2D(Platform<T> platform, Color[] colors, int nIncr) {
+			this(platform, colors, -1, nIncr);
+		}
+
+		/**
+		 * Construct a 2D color gradient with {@code nIncr} shades in each dimension.
+		 * With a dependent trait ({@code dep >= 0}) the gradient is created on a
+		 * simplex. While without a dependent trait ({@code dep < 0}) the gradient is
+		 * created with black in the corner where both traits are zero.
+		 * 
+		 * @param platform the platform that converts colors into type {@code T}
 		 * @param colors   the array of trait colors
 		 * @param dep      the index of the dependent trait
-		 * @param gradient the array to store the gradient colors
+		 * @param nIncr    the number of shades in each dimension
 		 */
-		protected Gradient2D(Function<Color, T> converter, Color[] colors, int dep, T[][] gradient) {
-			this(converter, dep < 0 ? 2 : 3, gradient.length - 1);
+		public Gradient2D(Platform<T> platform, Color[] colors, int dep, int nIncr) {
+			this(platform, dep < 0 ? 2 : 3, nIncr - 1);
 			switch (dep) {
 				case 0:
 					trait1 = 1;
@@ -919,20 +1019,18 @@ public abstract class ColorMap<T extends Object> {
 					trait2 = 1;
 					break;
 			}
-			this.gradient = gradient;
-			setRange(0.0, 1.0);
-			double w1 = 0.0;
-			double wincr = 1.0 / nGradient;
+			gradient = platform.newArray(nIncr, nIncr);
 			Color color1 = colors[trait1];
 			Color color2 = colors[trait2];
 			// color scheme depends on the presence of a dependent trait
 			if (dep < 0) {
 				// no dependent trait
 				for (int i = 0; i <= nGradient; i++) {
+					// divide rather than accumulate increments to hit the end points exactly
+					double w1 = (double) i / nGradient;
 					Color start = color1.blend(Color.BLACK, w1);
 					Color end = start.add(color2);
 					interpolateColors(gradient[i], start, 0, end, nGradient);
-					w1 += wincr;
 				}
 				return;
 			}
@@ -947,10 +1045,10 @@ public abstract class ColorMap<T extends Object> {
 				Arrays.fill(row, getFailedColor());
 			Color colordep = colors[dep];
 			for (int i = 0; i <= nGradient; i++) {
+				double w1 = (double) i / nGradient;
 				Color start = color1.blend(colordep, w1);
 				Color end = start.blend(color2, w1);
 				interpolateColors(gradient[i], start, 0, end, nGradient - i);
-				w1 += wincr;
 			}
 		}
 
@@ -959,14 +1057,14 @@ public abstract class ColorMap<T extends Object> {
 		 * {@code nGradient} increments. The default range for mapping data values onto
 		 * the color gradient is <code>[0.0, 1.0]<sup>nTraits</sup></code>.
 		 * 
-		 * @param converter the conversion of colors into the color type {@code T}
+		 * @param platform  the platform that converts colors into type {@code T}
 		 * @param nTraits   the number of traits
 		 * @param nGradient the number of color interpolations
 		 * 
 		 * @see #setRange(double, double)
 		 */
-		protected Gradient2D(Function<Color, T> converter, int nTraits, int nGradient) {
-			super(converter);
+		protected Gradient2D(Platform<T> platform, int nTraits, int nGradient) {
+			super(platform);
 			this.nTraits = nTraits;
 			this.nGradient = nGradient;
 			min = new double[nTraits];
@@ -1181,7 +1279,7 @@ public abstract class ColorMap<T extends Object> {
 	 * @see org.evoludo.simulator.ColorMap3D ColorMap3D
 	 * @see Color
 	 */
-	public abstract static class GradientND<T> extends ColorMap.Gradient2D<T> {
+	public static class GradientND<T> extends Gradient2D<T> {
 
 		/**
 		 * Reference to trait colors that provide the basis to generate gradient colors.
@@ -1206,14 +1304,14 @@ public abstract class ColorMap<T extends Object> {
 		 * The default range for mapping data values onto the color gradient is
 		 * <code>[0.0, 1.0]</code> in all dimensions.
 		 * 
-		 * @param converter the conversion of colors into the color type {@code T}
-		 * @param colors the colors for each dimension
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param colors   the colors for each dimension
 		 * 
 		 * @see #setRange(double, double)
 		 * @see #setRange(double[], double[])
 		 */
-		protected GradientND(Function<Color, T> converter, Color[] colors) {
-			this(converter, colors.length);
+		public GradientND(Platform<T> platform, Color[] colors) {
+			this(platform, colors.length);
 			traits = Arrays.copyOf(colors, nTraits);
 		}
 
@@ -1229,16 +1327,16 @@ public abstract class ColorMap<T extends Object> {
 		 * The default range for mapping data values onto the color gradient is
 		 * <code>[0.0, 1.0]</code> in all dimensions.
 		 *
-		 * @param converter the conversion of colors into the color type {@code T}
-		 * @param colors the colors for the <code>N</code> dimensions
-		 * @param bg     the color representing the background (or an <code>N+1</code>,
-		 *               dependent trait)
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param colors   the colors for the <code>N</code> dimensions
+		 * @param bg       the color representing the background (or an
+		 *                 <code>N+1</code>, dependent trait)
 		 * 
 		 * @see #setRange(double, double)
 		 * @see #setRange(double[], double[])
 		 */
-		protected GradientND(Function<Color, T> converter, Color[] colors, Color bg) {
-			this(converter, colors);
+		public GradientND(Platform<T> platform, Color[] colors, Color bg) {
+			this(platform, colors);
 			if (bg != null)
 				this.bg = bg;
 		}
@@ -1257,15 +1355,15 @@ public abstract class ColorMap<T extends Object> {
 		 * The default range for mapping data values onto the color gradient is
 		 * <code>[0.0, 1.0]</code> in all dimensions.
 		 *
-		 * @param converter the conversion of colors into the color type {@code T}
-		 * @param colors the colors for the <code>N</code> dimensions
-		 * @param idx    the index of the dependent trait
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param colors   the colors for the <code>N</code> dimensions
+		 * @param idx      the index of the dependent trait
 		 * 
 		 * @see #setRange(double, double)
 		 * @see #setRange(double[], double[])
 		 */
-		protected GradientND(Function<Color, T> converter, Color[] colors, int idx) {
-			this(converter, idx < 0 || idx >= colors.length ? colors.length : colors.length - 1);
+		public GradientND(Platform<T> platform, Color[] colors, int idx) {
+			this(platform, idx < 0 || idx >= colors.length ? colors.length : colors.length - 1);
 			traits = new Color[nTraits];
 			int trait = 0;
 			for (int n = 0; n < colors.length; n++) {
@@ -1286,13 +1384,13 @@ public abstract class ColorMap<T extends Object> {
 		 * mapping data values onto the color gradient to <code>[0.0, 1.0]</code> in
 		 * every dimension.
 		 * 
-		 * @param converter the conversion of colors into the color type {@code T}
-		 * @param dim the dimension of the gradient colors
+		 * @param platform the platform that converts colors into type {@code T}
+		 * @param dim      the dimension of the gradient colors
 		 * 
 		 * @see #setRange(double, double)
 		 */
-		protected GradientND(Function<Color, T> converter, int dim) {
-			super(converter, dim, 0);
+		protected GradientND(Platform<T> platform, int dim) {
+			super(platform, dim, 0);
 			weights = new double[nTraits];
 			// map is zero because nGradient is zero
 			Arrays.fill(map, 1.0 / nTraits);
@@ -1378,13 +1476,13 @@ public abstract class ColorMap<T extends Object> {
 		 * {@inheritDoc}
 		 * <p>
 		 * <strong>GradientND:</strong> colors are blended on the fly, weighted by
-		 * {@code data}.
+		 * {@code data}, without creating intermediate {@link Color} objects.
 		 */
 		@Override
 		public T translate(double[] data) {
 			if (!weightsOf(data))
 				return getFailedColor();
-			return color2Color(Color.blend(traits, weights));
+			return platform.convert(Color.blendARGB(traits, weights));
 		}
 
 		/**
@@ -1396,6 +1494,8 @@ public abstract class ColorMap<T extends Object> {
 		 * @param nIncr the total number of color increments
 		 * @return the 1D color gradient
 		 */
-		public abstract ColorMap.Gradient1D<T> toGradient1D(int nIncr);
+		public Gradient1D<T> toGradient1D(int nIncr) {
+			return new Gradient1D<>(platform, traits, nIncr);
+		}
 	}
 }
