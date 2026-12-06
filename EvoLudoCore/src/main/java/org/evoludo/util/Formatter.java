@@ -427,7 +427,8 @@ public class Formatter {
 			int expPos = sci.indexOf('E');
 			if (expPos > -1 && expPos + 1 < sci.length()) {
 				int exp = Integer.parseInt(sci.substring(expPos + 1));
-				if (exp == 1 || exp == -1)
+				// no exponents of -1, 0 or 1 - e.g. 0.9999999999999999 rounds to 1E0
+				if (Math.abs(exp) <= 1)
 					return formatDecimal(aDouble, digits, false);
 			}
 			return sci.replace("E", pre) + post;

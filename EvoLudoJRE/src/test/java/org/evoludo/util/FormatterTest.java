@@ -135,6 +135,27 @@ class FormatterTest {
 	}
 
 	/**
+	 * Check pretty formatting: plain decimals within the thresholds, HTML
+	 * exponents outside, and no exponents of 0 or &pm;1 - e.g. for numbers that
+	 * round to 1 from below.
+	 *
+	 * @param x        the number to format
+	 * @param digits   the number of decimal places
+	 * @param expected the expected HTML string
+	 */
+	@ParameterizedTest
+	@CsvSource(delimiter = ';', value = {
+			"0.9999999999999999; 2; 1",
+			"-0.9999999999999999; 2; -1",
+			"0.5; 2; 0.5",
+			"12.5; 2; 12.5",
+			"0.05; 2; 5⋅10<sup>-2</sup>",
+			"1234.5; 2; 1.23⋅10<sup>3</sup>" })
+	void pretty(double x, int digits, String expected) {
+		assertEquals(expected, Formatter.pretty(x, digits));
+	}
+
+	/**
 	 * Check non-finite numbers.
 	 */
 	@Test
