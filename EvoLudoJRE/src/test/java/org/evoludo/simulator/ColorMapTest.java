@@ -112,10 +112,15 @@ class ColorMapTest {
 		Color[] colors = { Color.RED, Color.GREEN, Color.BLUE };
 		ColorMap.GradientND<java.awt.Color> map = new ColorMap.GradientND<>(AWT, colors, 2);
 		double[] data = { 0.25, 0.5, 0.25 };
-		assertEquals(Color.blend(new Color[] { Color.RED, Color.GREEN }, new double[] { 0.25, 0.5 }).getRGB(),
-				map.translate(data).getRGB());
+		// blended colors are quantized to 64 levels per component
+		int argb = Color.blend(new Color[] { Color.RED, Color.GREEN }, new double[] { 0.25, 0.5 }).getRGB() & 0xfcfcfcfc;
+		argb |= (argb >>> 6) & 0x03030303;
+		assertEquals(argb, map.translate(data).getRGB());
+		// full intensity and opacity are preserved
 		assertEquals(Color.GREEN.getRGB(), map.translate(new double[] { 0.0, 1.0 }).getRGB());
 		assertEquals(ColorMap.FAILED_COLOR.getRGB(), map.translate(new double[] { Double.NaN, 0.0 }).getRGB());
+		// cached: same object for the same color
+		assertSame(map.translate(data), map.translate(new double[] { 0.25, 0.5, 0.25 }));
 		ColorMap.Gradient1D<java.awt.Color> map1D = map.toGradient1D(5);
 		assertEquals(Color.RED.getRGB(), map1D.translate(0.0).getRGB());
 		assertEquals(Color.GREEN.getRGB(), map1D.translate(1.0).getRGB());

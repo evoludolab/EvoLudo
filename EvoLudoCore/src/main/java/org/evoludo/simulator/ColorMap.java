@@ -1297,6 +1297,37 @@ public abstract class ColorMap<T extends Object> {
 		protected double[] weights;
 
 		/**
+		 * The number of entries in the cache of converted colors, see
+		 * {@link #translate(double[])}. Must be a power of two.
+		 */
+		private static final int CACHE_SIZE = 4096;
+
+		/**
+		 * The mask to quantize the color components of blended colors to
+		 * <code>64</code> levels (six bits). Otherwise the small changes of
+		 * continuous traits between updates produce a new color, and hence a costly
+		 * conversion, for almost every node in every frame. Gradients with
+		 * precomputed colors are similarly quantized, e.g. {@link Gradient2D}.
+		 */
+		private static final int QUANTIZE = 0xfcfcfcfc;
+
+		/**
+		 * The packed {@code 0xAARRGGBB} colors of the entries in
+		 * {@link #cacheColors}.
+		 */
+		private final int[] cacheKeys = new int[CACHE_SIZE];
+
+		/**
+		 * Direct-mapped cache of converted colors. Blended colors are converted on
+		 * the fly, which, depending on the platform, can be expensive (e.g. a new
+		 * WebGL material for every node in every frame). Since neighbouring nodes
+		 * and subsequent frames tend to share colors, most conversions are saved. A
+		 * collision simply replaces the previous entry, which keeps the memory
+		 * bounded.
+		 */
+		private final T[] cacheColors;
+
+		/**
 		 * Construct <code>N</code> dimensional color gradient to represent
 		 * <code>N</code> dimensional data values. Each dimension <code>i</code> spans
 		 * colors ranging from black to <code>colors[i]</code>.
@@ -1392,6 +1423,7 @@ public abstract class ColorMap<T extends Object> {
 		protected GradientND(Platform<T> platform, int dim) {
 			super(platform, dim, 0);
 			weights = new double[nTraits];
+			cacheColors = platform.newArray(CACHE_SIZE);
 			// map is zero because nGradient is zero
 			Arrays.fill(map, 1.0 / nTraits);
 		}
@@ -1476,13 +1508,25 @@ public abstract class ColorMap<T extends Object> {
 		 * {@inheritDoc}
 		 * <p>
 		 * <strong>GradientND:</strong> colors are blended on the fly, weighted by
-		 * {@code data}, without creating intermediate {@link Color} objects.
+		 * {@code data}, without creating intermediate {@link Color} objects. The
+		 * converted colors are cached.
 		 */
 		@Override
 		public T translate(double[] data) {
 			if (!weightsOf(data))
 				return getFailedColor();
-			return platform.convert(Color.blendARGB(traits, weights));
+			int argb = Color.blendARGB(traits, weights) & QUANTIZE;
+			// restore full intensity and opacity for the top level
+			argb |= (argb >>> 6) & 0x03030303;
+			// mix high and low bits; shifts and xor avoid int overflow issues in GWT
+			int idx = (argb ^ (argb >>> 10) ^ (argb >>> 20)) & (CACHE_SIZE - 1);
+			T color = cacheColors[idx];
+			if (color != null && cacheKeys[idx] == argb)
+				return color;
+			color = platform.convert(argb);
+			cacheKeys[idx] = argb;
+			cacheColors[idx] = color;
+			return color;
 		}
 
 		/**
