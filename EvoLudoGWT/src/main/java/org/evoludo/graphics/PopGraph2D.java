@@ -441,6 +441,11 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 	 * @param neumann2nd {@code true} for second-order von Neumann neighbourhoods
 	 */
 	private void drawSquareLattice(boolean neumann2nd) {
+		if (!neumann2nd && isOnScreen()) {
+			drawSquarePixels();
+			drawFrame(0, 0);
+			return;
+		}
 		double yshift = bounds.getHeight() - dh;
 		int row = 0;
 		for (int h = 0; h < side; h++) {
@@ -461,6 +466,63 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 			row += side;
 		}
 		drawFrame(0, 0);
+	}
+
+	/**
+	 * The bitmap with one pixel per node of square lattices, see
+	 * {@link #drawSquarePixels()}, or {@code null} if not yet needed.
+	 */
+	private PixelBuffer pixels;
+
+	/**
+	 * Draw square (hierarchical) lattices as a bitmap with one pixel per node,
+	 * scaled up to the size of the nodes. This replaces one {@code fillStyle}
+	 * change and one {@code fillRect} per node by a single {@code drawImage} call
+	 * for the entire lattice or, for hierarchical structures, one call per unit
+	 * of the lowest level, which are separated by gaps.
+	 */
+	private void drawSquarePixels() {
+		if (pixels == null)
+			pixels = new PixelBuffer();
+		pixels.update(data, side, side);
+		double height = bounds.getHeight();
+		if (hLevels == 0) {
+			drawImageSnapped(pixels, 0, 0, side, side, 0.0, height - side * dh, side * (double) dw,
+					side * (double) dh);
+			return;
+		}
+		// units of the lowest level are p x p nodes without gaps between them
+		int p = hPeriods[0];
+		double bw = p * (double) dw;
+		double bh = p * (double) dh;
+		// gaps accumulated up to the current unit along rows and columns
+		int gapy = 0;
+		for (int h = 0; h < side; h += p) {
+			if (h > 0)
+				gapy += unitGap(h - p + 1, h);
+			int gapx = 0;
+			double y = height - (h + p) * (double) dh - gapy;
+			for (int w = 0; w < side; w += p) {
+				if (w > 0)
+					gapx += unitGap(w - p + 1, w);
+				drawImageSnapped(pixels, w, side - h - p, p, p, w * (double) dw + gapx, y, bw, bh);
+			}
+		}
+	}
+
+	/**
+	 * Sum the gaps before the rows or columns {@code from} through {@code to}
+	 * (inclusive) of hierarchical structures, see {@link #hierarchyGapAt(int)}.
+	 *
+	 * @param from the first row or column index
+	 * @param to   the last row or column index
+	 * @return the total gap in pixels
+	 */
+	private int unitGap(int from, int to) {
+		int gap = 0;
+		for (int i = from; i <= to; i++)
+			gap += hierarchyGapAt(i);
+		return gap;
 	}
 
 	/**

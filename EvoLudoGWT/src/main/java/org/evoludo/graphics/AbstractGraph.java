@@ -1348,6 +1348,18 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	}
 
 	/**
+	 * Check whether the graph is painted onto its own canvas on screen rather
+	 * than onto another graphics context, e.g. for export, see
+	 * {@link #export(MyContext2d)}. Exports, in particular to SVG, should be drawn
+	 * with vector graphics rather than bitmaps.
+	 *
+	 * @return {@code true} if painting onto the canvas on screen
+	 */
+	protected boolean isOnScreen() {
+		return canvas != null && g == canvas.getContext2d();
+	}
+
+	/**
 	 * Calculate bounds of drawing area, i.e. of the canvas, which excludes the
 	 * (CSS) padding of the graph. If element has never been visible its size is
 	 * not yet known.
@@ -2135,6 +2147,34 @@ public abstract class AbstractGraph<B> extends FocusPanel
 		double x0 = snap(x, ox);
 		double y0 = snap(y, oy);
 		g.fillRect(x0, y0, snap(x + w, ox) - x0, snap(y + h, oy) - y0);
+	}
+
+	/**
+	 * Draw the region {@code (sx,sy)} of width {@code sw} and height {@code sh}
+	 * of the bitmap {@code pixels} into the rectangle with origin at {@code (x,y)},
+	 * width {@code w} and height {@code h} in coordinates of the zoomed and
+	 * shifted content, see {@link #applyView(boolean)}. The bitmap is scaled up
+	 * without smoothing, such that each of its pixels becomes a sharp rectangle,
+	 * and the edges of the rectangle are snapped to whole device pixels, as for
+	 * {@link #fillRectSnapped(double, double, double, double)}.
+	 *
+	 * @param pixels the bitmap to draw
+	 * @param sx     the {@code x}-coordinate of the region in the bitmap
+	 * @param sy     the {@code y}-coordinate of the region in the bitmap
+	 * @param sw     the width of the region in the bitmap
+	 * @param sh     the height of the region in the bitmap
+	 * @param x      the {@code x}-coordinate of the origin
+	 * @param y      the {@code y}-coordinate of the origin
+	 * @param w      the width of the rectangle
+	 * @param h      the height of the rectangle
+	 */
+	protected void drawImageSnapped(PixelBuffer pixels, int sx, int sy, int sw, int sh, double x, double y,
+			double w, double h) {
+		double ox = bounds.getX() - viewCorner.getX();
+		double oy = bounds.getY() - viewCorner.getY();
+		double x0 = snap(x, ox);
+		double y0 = snap(y, oy);
+		pixels.draw(g, sx, sy, sw, sh, x0, y0, snap(x + w, ox) - x0, snap(y + h, oy) - y0);
 	}
 
 	/**
