@@ -458,9 +458,10 @@ public class Legend2D {
 			value = specs.labels[idx];
 		} else {
 			double gradient = getGradientAt(x, y);
-			if (!Double.isFinite(gradient))
+			ColorMap<String> colorMap = owner.getColorMap();
+			if (!Double.isFinite(gradient) || !(colorMap instanceof ColorMap.Gradient1D))
 				return null;
-			color = ((ColorMap.Gradient1D<String>) owner.getColorMap()).translate(gradient);
+			color = ((ColorMap.Gradient1D<String>) colorMap).translate(gradient);
 			value = formatGradientTooltip(gradient);
 		}
 		String label;

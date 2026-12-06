@@ -818,10 +818,9 @@ public class PDE extends ODE {
 		// boolean[] autoScale = pmodel.getAutoScale();
 		// double[] min = pmodel.getMinScale();
 		// double[] max = pmodel.getMaxScale();
-		if (dependent >= 0 && nDim == 2) {
+		if (dependent >= 0 && nDim == 2 && colorMap instanceof ColorMap.Gradient1D) {
+			// two traits with a dependent one: 1D gradient of the independent trait
 			int n = (dependent + 1) % nDim;
-			// cast should be ok because Gradient1D color map (nDim == 2 with dependent
-			// trait)
 			ColorMap.Gradient1D<T> cMap = (ColorMap.Gradient1D<T>) colorMap;
 			// if( autoScale[idx] )
 			cMap.setRange(minDensity[n], maxDensity[n]);
@@ -830,11 +829,12 @@ public class PDE extends ODE {
 			colorMap.translate(density, colors);
 			return;
 		}
-		if (colorMap instanceof ColorMap.GradientND) {
-			// GradientND blends colors on the fly rather than through a discretized
-			// gradient[][] lookup table, so it needs no dynamic min/max autoscaling
-			// - its constructor already fixes the scale to match the natural
-			// [0,1] range of trait densities/frequencies (see ColorMap.GradientND)
+		if (colorMap instanceof ColorMap.GradientND || !(colorMap instanceof ColorMap.Gradient2D)) {
+			// e.g. GradientND, which blends colors on the fly rather than through a
+			// discretized gradient[][] lookup table, so it needs no dynamic min/max
+			// autoscaling - its constructor already fixes the scale to match the
+			// natural [0,1] range of trait densities/frequencies (see
+			// ColorMap.GradientND)
 			colorMap.translate(density, colors);
 			return;
 		}

@@ -117,7 +117,8 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	private static final String TIP_NODE = "Node";
 
 	/**
-	 * The label in tooltips for the time of a node in the history of linear geometries.
+	 * The label in tooltips for the time of a node in the history of linear
+	 * geometries.
 	 */
 	private static final String TIP_TIME = "Time";
 
@@ -157,12 +158,14 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	private static final String TIP_INTERACTIONS = "Interactions";
 
 	/**
-	 * The label in tooltips for the neighbours in undirected interaction geometries.
+	 * The label in tooltips for the neighbours in undirected interaction
+	 * geometries.
 	 */
 	private static final String TIP_NEIGHBOURS = "Neighbours";
 
 	/**
-	 * The label in tooltips for the outgoing links in directed interaction geometries.
+	 * The label in tooltips for the outgoing links in directed interaction
+	 * geometries.
 	 */
 	private static final String TIP_LINKS_TO = "Links to";
 
@@ -172,27 +175,32 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	private static final String TIP_LINK_HERE = "Link here";
 
 	/**
-	 * The label in tooltips for the competitors in undirected competition geometries.
+	 * The label in tooltips for the competitors in undirected competition
+	 * geometries.
 	 */
 	private static final String TIP_COMPETITORS = "Competitors";
 
 	/**
-	 * The label in tooltips for the outgoing links in directed competition geometries.
+	 * The label in tooltips for the outgoing links in directed competition
+	 * geometries.
 	 */
 	private static final String TIP_COMPETES_FOR = "Competes for";
 
 	/**
-	 * The label in tooltips for the incoming links in directed competition geometries.
+	 * The label in tooltips for the incoming links in directed competition
+	 * geometries.
 	 */
 	private static final String TIP_COMPETE_HERE = "Compete here";
 
 	/**
-	 * The label in tooltips for the neighbours in undirected geometries of PDE models.
+	 * The label in tooltips for the neighbours in undirected geometries of PDE
+	 * models.
 	 */
 	private static final String TIP_CONNECTIONS = "Connections";
 
 	/**
-	 * The label in tooltips for the outgoing links in directed geometries of PDE models.
+	 * The label in tooltips for the outgoing links in directed geometries of PDE
+	 * models.
 	 */
 	private static final String TIP_LINKS_FOR = "Links for";
 
@@ -378,14 +386,17 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 			if (!doUpdate)
 				continue;
 			Object[] graphData = graph.getData();
-			if (graphData == null || graph.getColorMap() == null)
+			ColorMap<T> colorMap = graph.getColorMap();
+			if (graphData == null || colorMap == null)
 				continue;
-			if (isFitness)
-				// cast should be safe for fitness data
+			if (isFitness) {
+				// fitness maps are 1D gradients, unless a module replaced it
+				if (!(colorMap instanceof ColorMap.Gradient1D))
+					continue;
 				model.getFitnessData(graph.getModule().getId(), graph.getData(),
-						(ColorMap.Gradient1D<T>) graph.getColorMap());
-			else
-				model.getTraitData(graph.getModule().getId(), graph.getData(), graph.getColorMap());
+						(ColorMap.Gradient1D<T>) colorMap);
+			} else
+				model.getTraitData(graph.getModule().getId(), graph.getData(), colorMap);
 			graph.update(newtime);
 		}
 	}
@@ -541,7 +552,8 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	private void appendLinearTip(int node, int nNodes, Module<?> module, G graph, StringBuilder tip) {
 		int idx = node / nNodes;
 		node %= nNodes;
-		tip.append(tableRow(TIP_NODE, node)).append(tableRow(TIP_TIME, Formatter.format(-idx * model.getTimeStep(), 2)));
+		tip.append(tableRow(TIP_NODE, node))
+				.append(tableRow(TIP_TIME, Formatter.format(-idx * model.getTimeStep(), 2)));
 		if (!(graph instanceof PopGraph1D))
 			return;
 		PopGraph1D graph1d = (PopGraph1D) graph;
@@ -561,7 +573,8 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 		int trait = graph1d.decodeColorIndex(color);
 		double value = graph1d.decodeColorValue(color);
 		if (trait >= 0 || Double.isFinite(value))
-			appendCell(tip, TIP_TRAIT, color).append(trait >= 0 ? module.getTraitName(trait) : Formatter.pretty(value, 2))
+			appendCell(tip, TIP_TRAIT, color)
+					.append(trait >= 0 ? module.getTraitName(trait) : Formatter.pretty(value, 2))
 					.append(TABLE_ROW_END);
 	}
 

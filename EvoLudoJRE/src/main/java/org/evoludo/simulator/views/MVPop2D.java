@@ -180,7 +180,8 @@ public class MVPop2D extends MVAbstract implements PopListener {
 						case 2:
 							if (dep >= 0) {
 								int trait = (dep + 1) % 2;
-								colorMap = new ColorMap.Gradient1D<>(ColorMapJRE.PLATFORM, dColors[dep], dColors[trait], trait, 500);
+								colorMap = new ColorMap.Gradient1D<>(ColorMapJRE.PLATFORM, dColors[dep], dColors[trait],
+										trait, 500);
 								break;
 							}
 							colorMap = new ColorMap.Gradient2D<>(ColorMapJRE.PLATFORM, dColors, 100);
@@ -210,7 +211,8 @@ public class MVPop2D extends MVAbstract implements PopListener {
 						break;
 					case 3: // three traits red, green, blue - calculate on the fly? fewer colors?
 					default:
-						colorMap = new ColorMap.GradientND<>(ColorMapJRE.PLATFORM, Arrays.copyOf(tColors, module.getNTraits()));
+						colorMap = new ColorMap.GradientND<>(ColorMapJRE.PLATFORM,
+								Arrays.copyOf(tColors, module.getNTraits()));
 						engine.logWarning("MVPop: display of >2 continuous traits is experimental...");
 						break;
 				}
@@ -296,41 +298,6 @@ public class MVPop2D extends MVAbstract implements PopListener {
 		debugUpdateAtItem.setVisible(toggleDebugCheckBox.getState());
 	}
 
-	// NOTE: JRE is getting in disrepair... review/reimplement?
-	// @Override
-	// public void showCustomMenu(JPopupMenu menu, Point loc, AbstractGraph owner) {
-	// CMNode = owner.findNodeAt(loc);
-	// if (CMNode>=0){
-	// debugUpdateAtItem.setText("Update node @ "+CMNode);
-	// debugUpdateAtItem.setEnabled(true);
-	// }
-	// else{
-	// debugUpdateAtItem.setText("Update node @ -");
-	// debugUpdateAtItem.setEnabled(false);
-	// }
-	// super.showCustomMenu(menu,loc,owner);
-	// }
-
-	// @Override
-	// public void actionPerformed(ActionEvent e) {
-	// String cmd = e.getActionCommand();
-	// if( cmd.equals(CUSTOM_MENU_TOGGLE_DEBUG) ) {
-	// debugUpdateAtItem.setVisible(toggleDebugCheckBox.getState());
-	// return;
-	// }
-	// if( cmd.equals(CUSTOM_MENU_DEBUG_UPDATE_AT) ) {
-	// if (CMNode >= 0) debugUpdatePopulationAt(CMNode);
-	// return;
-	// }
-	// super.actionPerformed(e);
-	// }
-
-	// private void debugUpdatePopulationAt(int node) {
-	// population.debugUpdatePopulationAt(node);
-	// module.debugUpdatePopulationAt(node);
-	// }
-	// jf>
-
 	@Override
 	public double getData(java.awt.Color[] data, int tag) {
 		Model model = engine.getModel();
@@ -340,8 +307,9 @@ public class MVPop2D extends MVAbstract implements PopListener {
 				model.getTraitData(tag, data, colorMap);
 				break;
 			case FITNESS:
-				// cast should be safe for fitness data
-				model.getFitnessData(tag, data, (ColorMap.Gradient1D<java.awt.Color>) colorMap);
+				// fitness maps are 1D gradients, unless a module replaced it
+				if (colorMap instanceof ColorMap.Gradient1D)
+					model.getFitnessData(tag, data, (ColorMap.Gradient1D<java.awt.Color>) colorMap);
 				break;
 			// case TAG:
 			// population.getTagData(data, colorMap);

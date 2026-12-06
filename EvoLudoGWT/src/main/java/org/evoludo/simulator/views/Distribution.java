@@ -326,7 +326,10 @@ public class Distribution extends AbstractView<PopGraph2D> implements TooltipPro
 			// casts ok because trait histograms make sense only for continuous models
 			((CModel) model).get2DTraitHistogramData(graph.getModule().getId(),
 					bins, traitXIdx, traitYIdx);
-			ColorMap.Gradient1D<String> cMap = (ColorMap.Gradient1D<String>) graph.getColorMap();
+			ColorMap<String> colorMap = graph.getColorMap();
+			if (!(colorMap instanceof ColorMap.Gradient1D))
+				continue;
+			ColorMap.Gradient1D<String> cMap = (ColorMap.Gradient1D<String>) colorMap;
 			double max = Math.max(ArrayMath.max(bins), 0.0);
 			legendMax[graph.getModule().getId()] = max;
 			cMap.setRange(0.0, max);
