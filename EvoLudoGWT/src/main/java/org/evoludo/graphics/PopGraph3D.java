@@ -62,6 +62,7 @@ import thothbot.parallax.core.client.RenderingPanel;
 import thothbot.parallax.core.client.context.Canvas3d;
 import thothbot.parallax.core.client.events.Context3dErrorEvent;
 import thothbot.parallax.core.client.events.Context3dErrorHandler;
+import thothbot.parallax.core.client.gl2.arrays.Float32Array;
 import thothbot.parallax.core.client.renderers.WebGLRenderer;
 import thothbot.parallax.core.shared.cameras.Camera;
 import thothbot.parallax.core.shared.cameras.OrthographicCamera;
@@ -73,6 +74,7 @@ import thothbot.parallax.core.shared.geometries.SphereGeometry;
 import thothbot.parallax.core.shared.lights.AmbientLight;
 import thothbot.parallax.core.shared.lights.PointLight;
 import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
+import thothbot.parallax.core.shared.math.Quaternion;
 import thothbot.parallax.core.shared.math.Vector3;
 import thothbot.parallax.core.shared.objects.Mesh;
 import thothbot.parallax.core.shared.scenes.Scene;
@@ -140,6 +142,23 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	 * The ambient light source illuminating the scene.
 	 */
 	AmbientLight ambient;
+
+	/**
+	 * The flag to indicate that the scene changed and needs to be rendered again.
+	 * Rendering thousands of nodes is expensive, so the scene is rendered only
+	 * when its contents or the camera changed, see {@link #requestRender()} and
+	 * {@code Pop3DScene#onUpdate(double)}.
+	 */
+	private boolean needsRender = true;
+
+	/**
+	 * Request rendering of the scene in the next animation frame. Must be called
+	 * whenever the contents of the scene change. Changes of the camera are
+	 * detected automatically.
+	 */
+	void requestRender() {
+		needsRender = true;
+	}
 
 	/**
 	 * Create a graph for graphically visualizing the structure of a network (or
@@ -332,6 +351,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 
 	@Override
 	public boolean paint(boolean force) {
+		requestRender();
 		if (super.paint(force))
 			return true;
 		if (hasStaticLayout()) {
@@ -408,6 +428,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		Scene scene = graph3DScene.getScene();
 		if (scene == null)
 			return;
+		requestRender();
 		scene.getChildren().clear();
 		scene.add(new Object3D().add(spheres));
 		if (!ensureCamera())
@@ -749,6 +770,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	private void applyMode() {
 		if (!hasRenderer())
 			return;
+		requestRender();
 		// note: the projection needs to be set first - the effects require a
 		// perspective projection
 		if ((graph3DCamera instanceof OrthographicCamera) != (mode == Mode.PARALLEL)) {
@@ -803,6 +825,9 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		element3D.getStyle().setHeight(height, Unit.PX);
 		int sw = (int) (scale * width);
 		int sh = (int) (scale * height);
+		// resizing the canvas clears it, here or in parallax's own deferred resize
+		// just before (see onLoad()), so the scene must be rendered again
+		requestRender();
 		if (canvas.getWidth() == sw && canvas.getHeight() == sh)
 			return;
 		canvas.setSize(sw, sh);
@@ -1071,21 +1096,68 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		}
 
 		/**
+		 * The state of the camera when the scene was last rendered: position (3
+		 * entries), orientation (4 entries, quaternion) and projection matrix (16
+		 * entries).
+		 */
+		private final double[] lastView = new double[23];
+
+		/**
 		 * {@inheritDoc}
 		 * <p>
 		 * Update the view of the scene (perform rotations, zooming and panning, as
-		 * requested) and render the scene.
+		 * requested) and render the scene, but only if the camera moved or the
+		 * contents of the scene changed. Rendering is expensive and this is called
+		 * for every animation frame.
+		 * 
+		 * @see PopGraph3D#requestRender()
 		 */
 		@Override
 		protected void onUpdate(double duration) {
 			if (view.isActive()) {
 				if (control != null) {
 					control.update();
-					getRenderer().render(getScene(), graph3DCamera);
+					// note: non-short-circuit or to always record the camera state
+					if (viewChanged() | needsRender) {
+						needsRender = false;
+						getRenderer().render(getScene(), graph3DCamera);
+					}
 				}
 				return;
 			}
 			stop();
+		}
+
+		/**
+		 * Check whether the camera moved, turned or changed its projection since the
+		 * last call and record its current state.
+		 * 
+		 * @return {@code true} if the camera changed
+		 */
+		private boolean viewChanged() {
+			Vector3 position = graph3DCamera.getPosition();
+			Quaternion orientation = graph3DCamera.getQuaternion();
+			Float32Array projection = graph3DCamera.getProjectionMatrix().getArray();
+			boolean changed = record(0, position.getX()) | record(1, position.getY())
+					| record(2, position.getZ()) | record(3, orientation.getX()) | record(4, orientation.getY())
+					| record(5, orientation.getZ()) | record(6, orientation.getW());
+			for (int n = 0; n < 16; n++)
+				changed |= record(7 + n, projection.get(n));
+			return changed;
+		}
+
+		/**
+		 * Record {@code value} as entry {@code idx} of the camera state.
+		 * 
+		 * @param idx   the index of the entry in {@link #lastView}
+		 * @param value the current value
+		 * @return {@code true} if the value changed
+		 */
+		private boolean record(int idx, double value) {
+			if (lastView[idx] == value)
+				return false;
+			lastView[idx] = value;
+			return true;
 		}
 
 		/**
@@ -1119,6 +1191,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		super.onResize();
 		if (!hasRenderer() || graph3DScene.getCanvas() == null)
 			return;
+		requestRender();
 		graph3DScene.onResize();
 		graph3DPanel.forceLayout();
 	}
@@ -1140,6 +1213,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 
 	@Override
 	protected void onMessageCleared() {
+		requestRender();
 		if (graph3DScene != null)
 			graph3DScene.run();
 	}
