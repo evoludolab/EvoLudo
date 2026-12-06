@@ -73,12 +73,39 @@ public abstract class Network2D extends Network<Node2D> {
 	}
 
 	/**
+	 * The version of the links, incremented whenever the links are reset, see
+	 * {@link #resetLinks()}.
+	 */
+	private int linksVersion = 0;
+
+	/**
 	 * Get the links in this network for the GUI to draw.
 	 * 
 	 * @return the links in this network
 	 */
 	public Path2D getLinks() {
 		return links;
+	}
+
+	/**
+	 * Get the version of the links. The version changes whenever the links are
+	 * reset, e.g. to be redrawn after nodes moved. This allows the GUI to cache
+	 * drawings of the links as long as the version remains the same.
+	 * 
+	 * @return the version of the links
+	 */
+	public int getLinksVersion() {
+		return linksVersion;
+	}
+
+	/**
+	 * Remove all links and increment the version of the links, see
+	 * {@link #getLinksVersion()}. All changes to the links must start with a call
+	 * to this method.
+	 */
+	protected void resetLinks() {
+		links.reset();
+		linksVersion++;
 	}
 
 	@Override
@@ -345,7 +372,7 @@ public abstract class Network2D extends Network<Node2D> {
 
 	@Override
 	public void linkNodes() {
-		links.reset();
+		resetLinks();
 		if (nLinks <= 0 || fLinks <= 0.0)
 			return; // nothing to do
 		if (nLinks > MAX_LINK_COUNT) {

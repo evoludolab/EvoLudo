@@ -559,8 +559,12 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 		g.setStrokeStyle(style.linkColor);
 		Path2D links = network.getLinks();
 		if (!links.isEmpty()) {
-			g.setLineWidth(style.linkWidth);
-			stroke(links);
+			if (isOnScreen())
+				drawLinkLayer(links, su, r);
+			else {
+				g.setLineWidth(style.linkWidth);
+				stroke(links);
+			}
 		}
 		String current = data[0];
 		if (current == null)
@@ -583,6 +587,45 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 		g.restore();
 		g.restore();
 		legend.draw();
+	}
+
+	/**
+	 * The cached drawing of the links of the network, see
+	 * {@link #drawLinkLayer(Path2D, double, double)}, or {@code null} if not yet
+	 * needed.
+	 */
+	private CanvasLayer linkLayer;
+
+	/**
+	 * Draw the links of the network from the cached layer. Stroking all links
+	 * takes much longer than drawing the nodes but the links rarely change. The
+	 * layer is redrawn only if the links changed (see
+	 * {@link Network2D#getLinksVersion()}), or the size, position, zoom or style
+	 * of the graph. The graphics context must be transformed for drawing the
+	 * network, i.e. scaled by {@code su} and translated by {@code r}.
+	 *
+	 * @param links the links of the network
+	 * @param su    the scaling of the network
+	 * @param r     the radius of the network
+	 */
+	private void drawLinkLayer(Path2D links, double su, double r) {
+		if (linkLayer == null)
+			linkLayer = new CanvasLayer();
+		double[] key = { g.getCanvas().getWidth(), g.getCanvas().getHeight(), scale,
+				bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight(), viewCorner.getX(),
+				viewCorner.getY(), zoomFactor, su, r, network.getLinksVersion(), style.linkWidth };
+		if (!linkLayer.isValid(key, style.linkColor)) {
+			MyContext2d bak = g;
+			g = linkLayer.prepare(bak);
+			try {
+				g.setStrokeStyle(style.linkColor);
+				g.setLineWidth(style.linkWidth);
+				stroke(links);
+			} finally {
+				g = bak;
+			}
+		}
+		linkLayer.draw(g);
 	}
 
 	@Override

@@ -65,7 +65,7 @@ public class Network2DGWT extends Network2D {
 		nextLayoutNode = 0;
 		layout = null;
 		prevLayout = Integer.MIN_VALUE;
-		links.reset();
+		resetLinks();
 		super.reset();
 	}
 
