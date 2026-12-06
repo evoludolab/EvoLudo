@@ -30,7 +30,6 @@
 
 package org.evoludo.simulator.views;
 
-import java.util.Arrays;
 import java.util.List;
 
 import org.evoludo.graphics.GenericPopGraph.HasDebugMenu;
@@ -149,6 +148,11 @@ import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
  */
 public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGraph3D>
 		implements HasDebugMenu {
+
+	/**
+	 * The opacity of the nodes colored by trait, which keeps them translucent.
+	 */
+	private static final int ALPHA = (int) (0.75 * 255);
 
 	/**
 	 * Construct a new view to display the configuration of the current state of the
@@ -312,27 +316,26 @@ public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGrap
 	private ColorMap<MeshLambertMaterial> createTraitColorMapDiscreteOrPDE(Module<?> module) {
 		if (model.isPDE()) {
 			int nTraits = module.getNTraits();
-			Color[] colors = module.getTraitColors();
+			// trait colors for densities: vacant space is faint by default
+			Color[] colors = module.getDensityColors();
 			int dep = ((HasDE) module).getDependent();
 			if (nTraits == 2 && dep >= 0)
 				return new ColorMap.Gradient1D<>(ColorMap3D.PLATFORM, colors[dep], colors[(dep + 1) % nTraits], 100);
 			int nIndep = (dep >= 0) ? nTraits - 1 : nTraits;
-			if (nIndep <= 2) {
-				// vacant space does not count as dependent trait for coloring
-				int colorDep = (module.getVacantIdx() == dep) ? -1 : dep;
-				return new ColorMap.Gradient2D<>(ColorMap3D.PLATFORM, colors, colorDep, 100);
-			}
-			// 3 or more independent traits: Gradient2D only supports two, so blend
-			// them additively instead, fading to black as the dependent trait's
-			// (e.g. vacant sites') density grows. unlike Gradient1D/Gradient2D above,
-			// which only ever touch a few fixed indices, GradientND iterates over the
-			// entire colors array, so it must be trimmed first - getTraitColors() may
-			// return 2*nTraits entries (regular colors followed by "new"/highlight
-			// variants, see Module#setTraitColors)
-			Color[] baseColors = Arrays.copyOf(colors, nTraits);
-			return (dep >= 0) ? new ColorMap.GradientND<>(ColorMap3D.PLATFORM, baseColors, dep) : new ColorMap.GradientND<>(ColorMap3D.PLATFORM, baseColors);
+			if (nIndep <= 2)
+				return new ColorMap.Gradient2D<>(ColorMap3D.PLATFORM, colors, dep, 100);
+			// 3 or more independent traits: same as Gradient2D but in N dimensions.
+			// the trait colors are added, weighted by their densities, and the
+			// dependent trait's color fills the remainder
+			// keep nodes translucent, as for the index color map below, but leave
+			// more transparent colors (e.g. of vacant space) as they are
+			for (int n = 0; n < nTraits; n++)
+				if (colors[n].getAlpha() > ALPHA)
+					colors[n] = colors[n].withAlpha(ALPHA);
+			return (dep >= 0) ? new ColorMap.GradientND<>(ColorMap3D.PLATFORM, colors, dep)
+					: new ColorMap.GradientND<>(ColorMap3D.PLATFORM, colors, Color.BLACK.withAlpha(ALPHA));
 		} else {
-			return new ColorMap.Index<>(ColorMap3D.PLATFORM, module.getTraitColors(), (int) (0.75 * 255));
+			return new ColorMap.Index<>(ColorMap3D.PLATFORM, module.getTraitColors(), ALPHA);
 		}
 	}
 

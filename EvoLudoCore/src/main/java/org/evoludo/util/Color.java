@@ -143,6 +143,11 @@ public final class Color {
 	public static final Color PINK = new Color(255, 175, 175);
 
 	/**
+	 * The fully transparent color, {@code (0, 0, 0, 0)}.
+	 */
+	public static final Color TRANSPARENT = new Color(0, 0, 0, 0);
+
+	/**
 	 * The fraction of black or white mixed in by {@link #darker()} and
 	 * {@link #brighter()}, respectively. For {@link #darker()} this is the same
 	 * as for {@code java.awt.Color}.

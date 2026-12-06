@@ -170,6 +170,8 @@ public class MVPop2D extends MVAbstract implements PopListener {
 		switch (type) {
 			case DSTRAT:
 				if (model.isPDE()) {
+					// trait colors for densities: vacant space is faint by default
+					Color[] dColors = module.getDensityColors();
 					int dep = ((HasDE) module).getDependent();
 					switch (module.getNTraits()) {
 						case 1:
@@ -178,23 +180,19 @@ public class MVPop2D extends MVAbstract implements PopListener {
 						case 2:
 							if (dep >= 0) {
 								int trait = (dep + 1) % 2;
-								colorMap = new ColorMap.Gradient1D<>(ColorMapJRE.PLATFORM, tColors[dep], tColors[trait], trait, 500);
+								colorMap = new ColorMap.Gradient1D<>(ColorMapJRE.PLATFORM, dColors[dep], dColors[trait], trait, 500);
 								break;
 							}
-							colorMap = new ColorMap.Gradient2D<>(ColorMapJRE.PLATFORM, tColors, 100);
+							colorMap = new ColorMap.Gradient2D<>(ColorMapJRE.PLATFORM, dColors, 100);
 							break;
 						case 3:
 							if (dep >= 0) {
-								colorMap = new ColorMap.Gradient2D<>(ColorMapJRE.PLATFORM, tColors, dep, 100);
+								colorMap = new ColorMap.Gradient2D<>(ColorMapJRE.PLATFORM, dColors, dep, 100);
 								break;
 							}
 							//$FALL-THROUGH$
 						default:
-							// unlike Gradient1D/Gradient2D above, GradientND iterates over the
-							// entire colors array, so it must be trimmed first - getTraitColors()
-							// may return 2*nTraits entries (regular colors followed by
-							// "new"/highlight variants, see Module#setTraitColors)
-							colorMap = new ColorMap.GradientND<>(ColorMapJRE.PLATFORM, Arrays.copyOf(tColors, module.getNTraits()), dep);
+							colorMap = new ColorMap.GradientND<>(ColorMapJRE.PLATFORM, dColors, dep);
 							break;
 					}
 				} else

@@ -434,7 +434,9 @@ public abstract class ColorMap<T extends Object> {
 		 * Utility method for creating a smooth gradient ranging from color
 		 * <code>start</code> to color <code>end</code> in <code>last-first</code>
 		 * steps. The color gradient is stored in the array <code>gradient</code> from
-		 * elements <code>first</code> to <code>last</code> (inclusive).
+		 * elements <code>first</code> to <code>last</code> (inclusive). The colors are
+		 * mixed as in {@link #mixARGB(int, double, Color[], double[], int)}, such that
+		 * a gradient from a transparent color fades in rather than darkens.
 		 * 
 		 * @param gradient the array for storing the color gradient
 		 * @param start    the starting color
@@ -445,9 +447,12 @@ public abstract class ColorMap<T extends Object> {
 		 *                 color
 		 */
 		public void interpolateColors(T[] gradient, Color start, int first, Color end, int last) {
+			int bg = start.getRGB();
+			Color[] to = { end };
+			double[] w = new double[1];
 			for (int n = first; n < last; n++) {
-				double x = (double) (n - first) / (double) (last - first);
-				gradient[n] = color2Color(end.blend(start, x));
+				w[0] = (double) (n - first) / (double) (last - first);
+				gradient[n] = platform.convert(mixARGB(bg, 1.0 - w[0], to, w, 1));
 			}
 			gradient[last] = color2Color(end);
 		}
@@ -474,12 +479,14 @@ public abstract class ColorMap<T extends Object> {
 		 * {@code n} colors in {@code colors} with weights {@code weights}. This is the
 		 * common rule of {@link Gradient2D} and {@link GradientND}:
 		 * <ul>
-		 * <li>The color components add up, capped at {@code 255}. With weights that
-		 * sum to one (a dependent trait, whose color serves as the background, makes up
-		 * the remainder) this is the weighted average of the colors, while with
-		 * {@code wbg = 1} the colors are added onto the background, typically black.
 		 * <li>Alpha is the weighted average of the alpha components, such that the
 		 * transparency of the colors is preserved: opaque colors yield an opaque mix.
+		 * <li>The color components add up, each weighted by its share of the alpha
+		 * (premultiplied alpha), capped at {@code 255}. With weights that sum to one
+		 * (a dependent trait, whose color serves as the background, makes up the
+		 * remainder) this is the weighted average of the colors, while with
+		 * {@code wbg = 1} the colors are added onto the background, typically black.
+		 * A transparent background thus makes the colors fade out rather than darken.
 		 * </ul>
 		 *
 		 * @param bg      the background color packed as {@code 0xAARRGGBB}
@@ -491,21 +498,27 @@ public abstract class ColorMap<T extends Object> {
 		 */
 		protected static int mixARGB(int bg, double wbg, Color[] colors, double[] weights, int n) {
 			double sum = wbg;
-			double alpha = wbg * (bg >>> 24);
-			double red = wbg * ((bg >> 16) & 0xff);
-			double green = wbg * ((bg >> 8) & 0xff);
-			double blue = wbg * (bg & 0xff);
+			double wa = wbg * (bg >>> 24);
+			double alpha = wa;
+			double red = wa * ((bg >> 16) & 0xff);
+			double green = wa * ((bg >> 8) & 0xff);
+			double blue = wa * (bg & 0xff);
 			for (int i = 0; i < n; i++) {
 				double w = weights[i];
 				int c = colors[i].getRGB();
 				sum += w;
-				alpha += w * (c >>> 24);
-				red += w * ((c >> 16) & 0xff);
-				green += w * ((c >> 8) & 0xff);
-				blue += w * (c & 0xff);
+				wa = w * (c >>> 24);
+				alpha += wa;
+				red += wa * ((c >> 16) & 0xff);
+				green += wa * ((c >> 8) & 0xff);
+				blue += wa * (c & 0xff);
 			}
-			return component(sum > 0.0 ? alpha / sum : 0.0) << 24 | component(red) << 16 | component(green) << 8
-					| component(blue);
+			if (alpha <= 0.0 || sum <= 0.0)
+				return 0;
+			// un-premultiply: divide by the average alpha, alpha / sum
+			double scale = sum / alpha;
+			return component(alpha / sum) << 24 | component(red * scale) << 16 | component(green * scale) << 8
+					| component(blue * scale);
 		}
 
 		/**
@@ -1329,7 +1342,12 @@ public abstract class ColorMap<T extends Object> {
 
 	/**
 	 * Color gradient for <code>N</code> dimensional data with one color for each
-	 * dimension.
+	 * dimension. The colors are mixed on the fly with the same rule as the
+	 * precomputed colors of {@link Gradient2D}, see
+	 * {@link #mixARGB(int, double, Color[], double[], int)}: without a dependent
+	 * trait the colors, weighted by the trait values, are added onto the
+	 * background, and with a dependent trait its color makes up the remainder of
+	 * the weighted average.
 	 * 
 	 * @param <T> type of color object: String or
 	 *            {@link thothbot.parallax.core.shared.materials.MeshLambertMaterial
@@ -1348,9 +1366,22 @@ public abstract class ColorMap<T extends Object> {
 		protected Color[] traits;
 
 		/**
-		 * The background color. The default is black.
+		 * The background color, or the color of the dependent trait. The default is
+		 * black.
 		 */
 		Color bg = Color.BLACK;
+
+		/**
+		 * The flag to indicate whether the data include a dependent trait, whose
+		 * color, {@link #bg}, makes up the remainder of the weights.
+		 */
+		private boolean hasDependent = false;
+
+		/**
+		 * The indices of the traits in the data, i.e. skipping the dependent trait (if
+		 * any).
+		 */
+		private int[] index;
 
 		/**
 		 * Temporary variable to store the weights of each color component.
@@ -1390,8 +1421,8 @@ public abstract class ColorMap<T extends Object> {
 
 		/**
 		 * Construct <code>N</code> dimensional color gradient to represent
-		 * <code>N</code> dimensional data values. Each dimension <code>i</code> spans
-		 * colors ranging from black to <code>colors[i]</code>.
+		 * <code>N</code> dimensional data values. The colors of each dimension,
+		 * <code>colors[i]</code>, weighted by the data values are added on black.
 		 * <p>
 		 * The default range for mapping data values onto the color gradient is
 		 * <code>[0.0, 1.0]</code> in all dimensions.
@@ -1405,24 +1436,23 @@ public abstract class ColorMap<T extends Object> {
 		public GradientND(Platform<T> platform, Color[] colors) {
 			this(platform, colors.length);
 			traits = Arrays.copyOf(colors, nTraits);
+			for (int n = 0; n < nTraits; n++)
+				index[n] = n;
 		}
 
 		/**
 		 * Construct <code>N</code> dimensional color gradient to represent
-		 * <code>N</code> dimensional data with a background color other than black, or,
-		 * to represent <code>N+1</code> dimensional data values where one data value is
-		 * dependent on the other <code>N</code>.
-		 * <p>
-		 * The color gradient in each dimension <code>i</code> ranges from
-		 * <code>bg</code> to <code>colors[i]</code>.
+		 * <code>N</code> dimensional data with a background color other than black.
+		 * The colors of each dimension, <code>colors[i]</code>, weighted by the data
+		 * values are added on <code>bg</code>. For example, a translucent background
+		 * together with equally translucent colors yields translucent mixes.
 		 * <p>
 		 * The default range for mapping data values onto the color gradient is
 		 * <code>[0.0, 1.0]</code> in all dimensions.
 		 *
 		 * @param platform the platform that converts colors into type {@code T}
 		 * @param colors   the colors for the <code>N</code> dimensions
-		 * @param bg       the color representing the background (or an
-		 *                 <code>N+1</code>, dependent trait)
+		 * @param bg       the color representing the background
 		 * 
 		 * @see #setRange(double, double)
 		 * @see #setRange(double[], double[])
@@ -1440,9 +1470,11 @@ public abstract class ColorMap<T extends Object> {
 		 * equation and dynamics that unfold on the simplex <code>S<sub>N</sub></code>.
 		 * <p>
 		 * The index of the dependent trait is <code>idx</code>. It is at its maximum if
-		 * all other traits are at their minimum. The color gradient in each dimension
-		 * <code>i</code> ranges from <code>colors[idx]</code> to <code>colors[i]</code>
-		 * for <code>idx&ne;i</code>.
+		 * all other traits are at their minimum. The colors <code>colors[i]</code> are
+		 * averaged, weighted by the data values, with the color of the dependent trait,
+		 * <code>colors[idx]</code>, making up the remainder. Data with values that sum
+		 * to more than one lie outside the simplex and are rendered in
+		 * {@link #getFailedColor()}.
 		 * <p>
 		 * The default range for mapping data values onto the color gradient is
 		 * <code>[0.0, 1.0]</code> in all dimensions.
@@ -1461,14 +1493,13 @@ public abstract class ColorMap<T extends Object> {
 			for (int n = 0; n < colors.length; n++) {
 				if (n == idx)
 					continue;
+				index[trait] = n;
 				traits[trait++] = colors[n];
 			}
-			if (idx >= 0 && idx < colors.length)
+			if (idx >= 0 && idx < colors.length) {
 				bg = colors[idx];
-			// on the simplex, each data value already is the weight of its trait's
-			// color (they add up to at most one, with the dependent trait making up
-			// the remainder) - no further 1/nTraits averaging as in GradientND(int)
-			Arrays.fill(map, 1.0);
+				hasDependent = true;
+			}
 		}
 
 		/**
@@ -1484,25 +1515,27 @@ public abstract class ColorMap<T extends Object> {
 		protected GradientND(Platform<T> platform, int dim) {
 			super(platform, dim, 0);
 			weights = new double[nTraits];
+			index = new int[nTraits];
 			cacheColors = platform.newArray(CACHE_SIZE);
-			// map is zero because nGradient is zero
-			Arrays.fill(map, 1.0 / nTraits);
+			// map is zero because nGradient is zero; each data value is the weight of
+			// its trait's color
+			Arrays.fill(map, 1.0);
 		}
 
 		/**
-		 * Compute the blend weights in {@link #weights} for the {@code nTraits}
-		 * dimensional trait value {@code data}. Returns {@code false} if any trait
-		 * value is invalid (<code>NaN</code>) or maps onto a weight outside
+		 * Compute the blend weights in {@link #weights} for the trait value
+		 * {@code data}, skipping the dependent trait (if any). Returns {@code false} if
+		 * any trait value is invalid (<code>NaN</code>) or maps onto a weight outside
 		 * <code>[0,1]</code> - e.g. because the value lies outside the calibrated
 		 * range - in which case {@link #weights} may be left in an inconsistent,
 		 * partially updated state and must not be used.
 		 *
-		 * @param data the <code>nTraits</code> dimensional trait value
+		 * @param data the trait value, including the dependent trait (if any)
 		 * @return <code>true</code> if all weights are valid
 		 */
 		protected boolean weightsOf(double[] data) {
 			for (int n = 0; n < nTraits; n++) {
-				double value = data[n];
+				double value = data[index[n]];
 				if (!Double.isFinite(value))
 					return false;
 				double w = (value - min[n]) * map[n];
@@ -1518,8 +1551,9 @@ public abstract class ColorMap<T extends Object> {
 		 * <p>
 		 * <strong>Implementation:</strong>
 		 * <ol>
-		 * <li><code>N</code> subsequent entries, <code>data[n]</code> through
-		 * <code>data[n+N]</code>, are converted to gradient colors on the fly. This
+		 * <li><code>N</code> subsequent entries (<code>N+1</code> with a dependent
+		 * trait), <code>data[n]</code> through <code>data[n+N]</code>, are converted
+		 * to gradient colors on the fly. This
 		 * applies, for example, to data from continuous games with <code>N</code>
 		 * traits. The gradient colors are returned in the <code>color</code> array.
 		 * <li>Invalid or out-of-range entries are rendered in
@@ -1531,13 +1565,15 @@ public abstract class ColorMap<T extends Object> {
 		@Override
 		@SuppressWarnings("java:S2388") // must dispatch to the overriding subclass, not Gradient2D's lookup table
 		public boolean translate(double[] data, T[] color) {
-			double[] datan = new double[nTraits];
+			// the data of each node include the dependent trait (if any)
+			int stride = hasDependent ? nTraits + 1 : nTraits;
+			double[] datan = new double[stride];
 			int len = color.length;
 			int idx = 0;
 			for (int n = 0; n < len; n++) {
-				System.arraycopy(data, idx, datan, 0, nTraits);
+				System.arraycopy(data, idx, datan, 0, stride);
 				color[n] = translate(datan);
-				idx += nTraits;
+				idx += stride;
 			}
 			return true;
 		}
@@ -1576,7 +1612,16 @@ public abstract class ColorMap<T extends Object> {
 		public T translate(double[] data) {
 			if (!weightsOf(data))
 				return getFailedColor();
-			int argb = Color.blendARGB(traits, weights) & QUANTIZE;
+			double wbg = 1.0;
+			if (hasDependent) {
+				for (int n = 0; n < nTraits; n++)
+					wbg -= weights[n];
+				// outside of simplex (allow for rounding errors)
+				if (wbg < -1e-8)
+					return getFailedColor();
+				wbg = Math.max(wbg, 0.0);
+			}
+			int argb = mixARGB(bg.getRGB(), wbg, traits, weights, nTraits) & QUANTIZE;
 			// restore full intensity and opacity for the top level
 			argb |= (argb >>> 6) & 0x03030303;
 			// mix high and low bits; shifts and xor avoid int overflow issues in GWT

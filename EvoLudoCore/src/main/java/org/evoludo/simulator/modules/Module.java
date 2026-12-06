@@ -611,6 +611,15 @@ public abstract class Module<T extends Module<T>>
 	public static final Color VACANT_COLOR = Color.GRAY;
 
 	/**
+	 * The default color of the vacant type (empty site) for displaying trait
+	 * densities, e.g. in PDE models: a faint version of {@link #VACANT_COLOR}.
+	 * Sparsely populated regions fade out but vacant space remains visible.
+	 * 
+	 * @see #getDensityColors()
+	 */
+	public static final Color VACANT_DENSITY_COLOR = VACANT_COLOR.withAlpha(Color.FAINT);
+
+	/**
 	 * The index for the vacant type (empty site) or {@code -1} if Module does not
 	 * admit empty sites.
 	 */
@@ -893,6 +902,29 @@ public abstract class Module<T extends Module<T>>
 	}
 
 	/**
+	 * {@code true} if the vacant type uses its default color {@link #VACANT_COLOR},
+	 * i.e. no color was specified for it, see {@link #setTraitColors(Color[])}.
+	 */
+	private boolean defaultVacantColor = true;
+
+	/**
+	 * Gets the colors for displaying trait densities, e.g. in PDE models, where
+	 * the colors of all traits are mixed according to their densities. These are
+	 * the {@code nTraits} trait colors except that vacant space is
+	 * {@link #VACANT_DENSITY_COLOR} by default, such that sparsely populated regions
+	 * fade out while vacant space remains visible. An explicitly specified vacant
+	 * color, e.g. {@code black}, takes precedence.
+	 * 
+	 * @return the array of {@code nTraits} colors for trait densities
+	 */
+	public Color[] getDensityColors() {
+		Color[] colors = Arrays.copyOf(getTraitColors(), nTraits);
+		if (defaultVacantColor && hasVacant() && vacantIdx < nTraits)
+			colors[vacantIdx] = VACANT_DENSITY_COLOR;
+		return colors;
+	}
+
+	/**
 	 * Gets the colors for the mean values of traits. By default this is the same as
 	 * the trait colors. Opportunity for subclasses to return different sets of
 	 * colors for plotting mean values.
@@ -964,7 +996,8 @@ public abstract class Module<T extends Module<T>>
 				|| (hasVacant() && (colors.length == nTraits - 1
 						|| colors.length == 2 * (nTraits - 1)))))
 			return false;
-		if (hasVacant() && (colors.length == nTraits - 1 || colors.length == 2 * (nTraits - 1))) {
+		defaultVacantColor = hasVacant() && (colors.length == nTraits - 1 || colors.length == 2 * (nTraits - 1));
+		if (defaultVacantColor) {
 			// caller omitted the vacant color - insert default(s)
 			if (colors.length == 2 * (nTraits - 1))
 				colors = ArrayMath.insert(colors, VACANT_COLOR.brighter(0.667),

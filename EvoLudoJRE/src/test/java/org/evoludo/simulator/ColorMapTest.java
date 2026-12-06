@@ -73,10 +73,21 @@ class ColorMapTest {
 		ColorMap.Gradient1D<java.awt.Color> map = new ColorMap.Gradient1D<>(AWT, Color.BLACK, Color.WHITE, 11);
 		assertEquals(Color.BLACK.getRGB(), map.translate(0.0).getRGB());
 		assertEquals(Color.WHITE.getRGB(), map.translate(1.0).getRGB());
-		assertEquals(Color.BLACK.blend(Color.WHITE, 0.5).getRGB(), map.translate(0.5).getRGB());
+		assertEquals(new Color(128, 128, 128).getRGB(), map.translate(0.5).getRGB());
 		assertEquals(ColorMap.FAILED_COLOR.getRGB(), map.translate(Double.NaN).getRGB());
 		assertEquals(ColorMap.FAILED_COLOR.getRGB(), map.translate(2.0).getRGB());
 		assertEquals(0.5, map.valueOf(map.translate(0.5)), 1e-12);
+	}
+
+	/**
+	 * A 1D gradient from a transparent color fades in rather than darkens.
+	 */
+	@Test
+	void gradient1DTransparent() {
+		ColorMap.Gradient1D<java.awt.Color> map = new ColorMap.Gradient1D<>(AWT, Color.TRANSPARENT, Color.RED, 11);
+		assertEquals(Color.TRANSPARENT.getRGB(), map.translate(0.0).getRGB());
+		assertEquals(Color.RED.getRGB(), map.translate(1.0).getRGB());
+		assertEquals(Color.RED.withAlpha(128).getRGB(), map.translate(0.5).getRGB());
 	}
 
 	/**
@@ -115,28 +126,80 @@ class ColorMapTest {
 		assertEquals(Color.GREEN.getRGB(), map.translate(new double[] { 0.0, 1.0, 0.0 }).getRGB());
 		assertEquals(new Color(128, 0, 128).getRGB(), map.translate(new double[] { 0.5, 0.0, 0.5 }).getRGB());
 		assertEquals(new Color(128, 128, 0).getRGB(), map.translate(new double[] { 0.5, 0.5, 0.0 }).getRGB());
+		// a transparent dependent (e.g. vacant space) fades the trait colors out
+		map = new ColorMap.Gradient2D<>(AWT, new Color[] { Color.RED, Color.GREEN, Color.TRANSPARENT }, 2, 11);
+		assertEquals(Color.RED.withAlpha(128).getRGB(), map.translate(new double[] { 0.5, 0.0, 0.5 }).getRGB());
+		assertEquals(new Color(128, 128, 0).getRGB(), map.translate(new double[] { 0.5, 0.5, 0.0 }).getRGB());
 	}
 
 	/**
-	 * An N-dimensional gradient blends the trait colors by the data values and
-	 * converts to a 1D gradient through its trait colors.
+	 * Expected color of {@link ColorMap.GradientND} for the given components,
+	 * quantized to 64 levels per component with the top level restored to full
+	 * intensity.
+	 * 
+	 * @param red   the red component
+	 * @param green the green component
+	 * @param blue  the blue component
+	 * @return the quantized ARGB value
+	 */
+	private static int quantized(int red, int green, int blue) {
+		int argb = new Color(red, green, blue).getRGB() & 0xfcfcfcfc;
+		return argb | ((argb >>> 6) & 0x03030303);
+	}
+
+	/**
+	 * An N-dimensional gradient with a dependent trait mixes the trait colors
+	 * weighted by their densities, with the dependent trait's color filling the
+	 * remainder, and converts to a 1D gradient through its trait colors.
 	 */
 	@Test
 	void gradientND() {
 		Color[] colors = { Color.RED, Color.GREEN, Color.BLUE };
 		ColorMap.GradientND<java.awt.Color> map = new ColorMap.GradientND<>(AWT, colors, 2);
 		double[] data = { 0.25, 0.5, 0.25 };
-		// blended colors are quantized to 64 levels per component
-		int argb = Color.blend(new Color[] { Color.RED, Color.GREEN }, new double[] { 0.25, 0.5 }).getRGB() & 0xfcfcfcfc;
-		argb |= (argb >>> 6) & 0x03030303;
-		assertEquals(argb, map.translate(data).getRGB());
+		assertEquals(quantized(64, 128, 64), map.translate(data).getRGB());
 		// full intensity and opacity are preserved
-		assertEquals(Color.GREEN.getRGB(), map.translate(new double[] { 0.0, 1.0 }).getRGB());
-		assertEquals(ColorMap.FAILED_COLOR.getRGB(), map.translate(new double[] { Double.NaN, 0.0 }).getRGB());
+		assertEquals(Color.GREEN.getRGB(), map.translate(new double[] { 0.0, 1.0, 0.0 }).getRGB());
+		assertEquals(Color.BLUE.getRGB(), map.translate(new double[] { 0.0, 0.0, 1.0 }).getRGB());
+		assertEquals(ColorMap.FAILED_COLOR.getRGB(), map.translate(new double[] { Double.NaN, 0.0, 0.0 }).getRGB());
+		// outside of the simplex
+		assertEquals(ColorMap.FAILED_COLOR.getRGB(), map.translate(new double[] { 0.75, 0.75, 0.0 }).getRGB());
 		// cached: same object for the same color
 		assertSame(map.translate(data), map.translate(new double[] { 0.25, 0.5, 0.25 }));
 		ColorMap.Gradient1D<java.awt.Color> map1D = map.toGradient1D(5);
 		assertEquals(Color.RED.getRGB(), map1D.translate(0.0).getRGB());
 		assertEquals(Color.GREEN.getRGB(), map1D.translate(1.0).getRGB());
+	}
+
+	/**
+	 * The dependent trait of an N-dimensional gradient need not be the last one.
+	 */
+	@Test
+	void gradientNDDependentFirst() {
+		ColorMap.GradientND<java.awt.Color> map = new ColorMap.GradientND<>(AWT,
+				new Color[] { Color.RED, Color.GREEN, Color.BLUE }, 0);
+		assertEquals(quantized(128, 64, 64), map.translate(new double[] { 0.5, 0.25, 0.25 }).getRGB());
+		assertEquals(Color.RED.getRGB(), map.translate(new double[] { 1.0, 0.0, 0.0 }).getRGB());
+		assertEquals(Color.BLUE.getRGB(), map.translate(new double[] { 0.0, 0.0, 1.0 }).getRGB());
+	}
+
+	/**
+	 * Without a dependent trait an N-dimensional gradient adds the trait colors
+	 * onto black, weighted by the data values, like {@link ColorMap.Gradient2D}.
+	 */
+	@Test
+	void gradientNDAdditive() {
+		ColorMap.GradientND<java.awt.Color> map = new ColorMap.GradientND<>(AWT,
+				new Color[] { Color.RED, Color.GREEN, Color.BLUE });
+		assertEquals(Color.BLACK.getRGB(), map.translate(new double[] { 0.0, 0.0, 0.0 }).getRGB());
+		assertEquals(Color.YELLOW.getRGB(), map.translate(new double[] { 1.0, 1.0, 0.0 }).getRGB());
+		assertEquals(Color.WHITE.getRGB(), map.translate(new double[] { 1.0, 1.0, 1.0 }).getRGB());
+		assertEquals(quantized(128, 64, 0), map.translate(new double[] { 0.5, 0.25, 0.0 }).getRGB());
+		// translucent colors on a translucent background stay translucent (alpha
+		// is quantized like the color components)
+		ColorMap.GradientND<java.awt.Color> translucent = new ColorMap.GradientND<>(AWT,
+				Color.withAlpha(new Color[] { Color.RED, Color.GREEN, Color.BLUE }, 192),
+				Color.BLACK.withAlpha(192));
+		assertEquals(192 | (192 >>> 6), translucent.translate(new double[] { 0.5, 0.25, 0.0 }).getAlpha());
 	}
 }
