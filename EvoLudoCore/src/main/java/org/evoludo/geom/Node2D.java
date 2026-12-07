@@ -35,7 +35,7 @@ package org.evoludo.geom;
  * 
  * @author Christoph Hauert
  */
-public class Node2D extends Point2D implements Node {
+public class Node2D extends Point2D implements Node<Point2D> {
 
 	/**
 	 * The radius {@code r} of the 2D node.

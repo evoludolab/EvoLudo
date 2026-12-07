@@ -54,7 +54,7 @@ import org.evoludo.simulator.models.Model;
  * @see Network2D
  * @see Network3D
  */
-public abstract class Network<N extends Node> extends AbstractList<N> implements Iterator<N> {
+public abstract class Network<N extends Node<? super N>> extends AbstractList<N> implements Iterator<N> {
 
 	/**
 	 * Interface for GUI elements that are interested in receiving updates regarding

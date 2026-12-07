@@ -35,7 +35,7 @@ package org.evoludo.geom;
  * 
  * @author Christoph Hauert
  */
-public class Point3D implements Point {
+public class Point3D implements Point<Point3D> {
 
 	/**
 	 * The {@code x}-coordinate of the point.
@@ -287,6 +287,7 @@ public class Point3D implements Point {
 	 * 
 	 * @see #distance2(Point3D)
 	 */
+	@Override
 	public double distance(Point3D q) {
 		return Math.sqrt(distance2(q));
 	}
@@ -298,6 +299,7 @@ public class Point3D implements Point {
 	 * @param q the point to calculate distance to
 	 * @return the distance squared between the two points
 	 */
+	@Override
 	public double distance2(Point3D q) {
 		double dx = q.x - x;
 		double dy = q.y - y;

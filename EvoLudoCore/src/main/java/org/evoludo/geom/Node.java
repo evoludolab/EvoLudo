@@ -38,11 +38,14 @@ package org.evoludo.geom;
  * Rudimentary implementation, taylored to the current needs. Could be made more
  * useful/powerful.
  * 
+ * @param <P> the type of points, of the same dimension, that this node can be
+ *            compared with, see {@link Point}
+ * 
  * @author Christoph Hauert
  * 
  * @see Point
  */
-public interface Node extends Point {
+public interface Node<P extends Point<P>> extends Point<P> {
 
 	/**
 	 * Gets the radius of this node.
@@ -57,7 +60,7 @@ public interface Node extends Point {
 	 * @param r the new radius
 	 * @return this node
 	 */
-	public Node setR(double r);
+	public Node<P> setR(double r);
 
 	/**
 	 * Scales the radius of this node by {@code scale}.
@@ -65,5 +68,5 @@ public interface Node extends Point {
 	 * @param scale the scaling factor
 	 * @return this node
 	 */
-	public Node scaleR(double scale);
+	public Node<P> scaleR(double scale);
 }

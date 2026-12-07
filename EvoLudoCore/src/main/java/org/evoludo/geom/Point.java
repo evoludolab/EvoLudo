@@ -38,9 +38,12 @@ package org.evoludo.geom;
  * Rudimentary implementation, taylored to the current needs. Could be made more
  * useful/powerful.
  * 
+ * @param <P> the type of points, of the same dimension, that this point can be
+ *            compared with
+ * 
  * @author Christoph Hauert
  */
-public interface Point {
+public interface Point<P extends Point<P>> {
 
 	/**
 	 * Randomly shake the position of this point by an amount scaled by
@@ -49,6 +52,22 @@ public interface Point {
 	 * @param quake the amount to shake the point
 	 * @return this point to enable chains of manipulations
 	 */
-	public Point shake(double quake);
+	public P shake(double quake);
 
+	/**
+	 * Calculate the distance between this point and point {@code q}.
+	 * 
+	 * @param q the point to calculate the distance to
+	 * @return the distance between the two points
+	 */
+	public double distance(P q);
+
+	/**
+	 * Calculate the squared distance between this point and point {@code q}.
+	 * Avoids the square root of {@link #distance(Point)}.
+	 * 
+	 * @param q the point to calculate the distance to
+	 * @return the squared distance between the two points
+	 */
+	public double distance2(P q);
 }
