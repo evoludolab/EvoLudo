@@ -30,9 +30,7 @@
 
 package org.evoludo.simulator.models;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 import org.evoludo.math.ArrayMath;
@@ -2090,6 +2088,7 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 
 			case NUMBER:
 				initNumber();
+				break;
 		}
 		if (ArrayMath.norm(traitsCount) != nPopulation)
 			// fatal does not return control
@@ -2124,28 +2123,52 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 		}
 	}
 
+	/**
+	 * Randomly place the specified number of each trait. Invalid counts or a
+	 * count for a disabled trait trigger uniform initialization instead.
+	 *
+	 * @see IBSD.Init.Type#NUMBER
+	 */
 	protected void initNumber() {
+		boolean[] active = module.getActiveTraits();
+		double total = 0.0;
+		if (init.args.length != nTraits) {
+			engine.logWarning("number initialization requires one count per trait - using uniform.");
+			initUniform();
+			return;
+		}
+		for (int trait = 0; trait < nTraits; trait++) {
+			double count = init.args[trait];
+			if (!Double.isFinite(count) || count < 0.0 || count > nPopulation
+					|| count != Math.floor(count) || (!active[trait] && count > 0.0)) {
+				engine.logWarning("invalid or disabled trait count in number initialization - using uniform.");
+				initUniform();
+				return;
+			}
+			total += count;
+		}
+		if (total != nPopulation) {
+			engine.logWarning("trait counts do not sum to population size - using uniform.");
+			initUniform();
+			return;
+		}
 
 		Arrays.fill(traitsCount, 0);
-		// different traits active
-		List<Integer> strategyInds = new ArrayList<>();
-		for (int i = 0; i < nPopulation; i++) {
-			strategyInds.add(i);
-		}
-		Collections.shuffle(strategyInds);
-
-		for (int aStrat = 0; aStrat < init.args.length; aStrat++) {
-			int popNumber = (int) init.args[aStrat];
-			List<Integer> specStrategyInds = new ArrayList<>(strategyInds.subList(0,
-					popNumber));
-			strategyInds.subList(0, popNumber).clear();
-
-			for (int strategyInd : specStrategyInds) {
-				setTraitAt(strategyInd, aStrat);
-				traitsCount[aStrat]++;
+		int[] sites = new int[nPopulation];
+		for (int n = 0; n < nPopulation; n++)
+			sites[n] = n;
+		int placed = 0;
+		for (int trait = 0; trait < nTraits; trait++) {
+			int count = (int) init.args[trait];
+			for (int n = 0; n < count; n++) {
+				int selected = placed + random0n(nPopulation - placed);
+				int site = sites[selected];
+				sites[selected] = sites[placed];
+				sites[placed++] = site;
+				setTraitAt(site, trait);
 			}
+			traitsCount[trait] = count;
 		}
-
 	}
 
 	/**
@@ -2275,9 +2298,6 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 	 * @param monoFreq the frequency of the monomorphic trait
 	 */
 	public void initMono(int monoType, double monoFreq) {
-		if (monoFreq <= 0.0) {
-			monoFreq = 1.0;
-		}
 		monoType = monoType % nTraits;
 		if (!module.getActiveTraits()[monoType] || (monoType == vacantIdx && monoFreq < 1.0 - Model.EPS)) {
 			engine.logWarning("mono trait " + module.getTraitName(monoType)
@@ -2354,13 +2374,15 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 			fix.mutantNode = loc;
 			fix.mutantTrait = mutantType;
 			fix.residentTrait = residentType;
-			fix.popSize = getPopulationSize();
+			fix.initPopSize = -1;
 		}
 		if (loc < 0)
 			return;
 		setTraitAt(loc, mutantType);
 		traitsCount[residentType]--;
 		traitsCount[mutantType]++;
+		if (fix != null)
+			fix.initPopSize = getPopulationSize();
 	}
 
 	/**
@@ -2411,6 +2433,7 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 			fix.mutantNode = loc;
 			fix.mutantTrait = mutantType;
 			fix.residentTrait = residentType;
+			fix.initPopSize = -1;
 		}
 		if (loc < 0)
 			return;
@@ -2420,6 +2443,8 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 			traitsCount[residentType]--;
 		traitsCount[mutantType]++;
 		setTraitAt(loc, mutantType);
+		if (fix != null)
+			fix.initPopSize = getPopulationSize();
 	}
 
 	/**

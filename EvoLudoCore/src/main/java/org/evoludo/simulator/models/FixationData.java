@@ -87,7 +87,12 @@ public class FixationData {
 	 */
 	public boolean timeRead = true;
 
-	public int popSize = -1;
+	/**
+	 * Number of occupied sites immediately after the initial mutant is placed,
+	 * or {@code -1} if no valid mutant was placed.
+	 */
+	public int initPopSize = -1;
+
 	/**
 	 * Reset the fixation data to get ready for the next sample.
 	 */
@@ -95,6 +100,7 @@ public class FixationData {
 		mutantNode = -1;
 		mutantTrait = -1;
 		residentTrait = -1;
+		initPopSize = -1;
 		probRead = true;
 		timeRead = true;
 	}
@@ -104,6 +110,7 @@ public class FixationData {
 		return "{ mutantNode → " + mutantNode + //
 				", mutantTrait → " + mutantTrait + //
 				", residentTrait → " + residentTrait + //
+				", initPopSize → " + initPopSize + //
 				", typeFixed → " + typeFixed + //
 				", updatesFixed → " + Formatter.format(updatesFixed, 6) + //
 				", timeFixed → " + Formatter.format(timeFixed, 6) + //
