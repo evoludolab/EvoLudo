@@ -45,6 +45,21 @@ package org.evoludo.geom;
 public interface Node extends Point {
 
 	/**
+	 * Gets the radius of this node.
+	 * 
+	 * @return the radius
+	 */
+	public double getR();
+
+	/**
+	 * Sets the radius of this node to {@code r}.
+	 * 
+	 * @param r the new radius
+	 * @return this node
+	 */
+	public Node setR(double r);
+
+	/**
 	 * Scales the radius of this node by {@code scale}.
 	 * 
 	 * @param scale the scaling factor

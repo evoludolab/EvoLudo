@@ -102,6 +102,7 @@ public class Node3D extends Point3D implements Node {
 	 * 
 	 * @return the radius
 	 */
+	@Override
 	public double getR() {
 		return r;
 	}
@@ -112,6 +113,7 @@ public class Node3D extends Point3D implements Node {
 	 * @param r the new radius
 	 * @return this node
 	 */
+	@Override
 	public Node3D setR(double r) {
 		this.r = r;
 		return this;
@@ -143,35 +145,47 @@ public class Node3D extends Point3D implements Node {
 	}
 
 	/**
-	 * Calculate the distance squared between this 3D node {@code n} and node
-	 * {@code m}. The distance is <em>between</em> the nodes, i.e. takes their
-	 * respective radii into account {@code |n-m|<sup>2</sup>}.
+	 * Calculate a measure of the gap between the surfaces of this 3D node
+	 * {@code n} and node {@code m} that avoids square roots:
+	 * {@code d<sup>2</sup> - (r<sub>n</sub> + r<sub>m</sub>)<sup>2</sup>}, where
+	 * {@code d} denotes the distance between their centers. The returned value
+	 * has the same sign as {@link #gap(Node3D)}, i.e. is negative if the nodes
+	 * overlap, zero if they touch, and increases with the gap. However, it is
+	 * <em>not</em> the square of the gap.
+	 * <p>
+	 * <strong>Note:</strong> the distance between the centers of the nodes is
+	 * available through {@link #distance(Point3D)} and
+	 * {@link #distance2(Point3D)}.
 	 * 
-	 * @param m the node to calculate distance to
-	 * @return the distance to node {@code m}
+	 * @param m the node to calculate the gap to
+	 * @return the difference of the squared center distance and the squared sum
+	 *         of radii
+	 * 
+	 * @see #gap(Node3D)
 	 */
-	public double distance2(Node3D m) {
-		double dx = (m.x - m.r) - (x - r);
-		double dy = (m.y - m.r) - (y - r);
-		double dz = (m.z - m.r) - (z - r);
-		return dx * dx + dy * dy + dz * dz;
+	public double gap2(Node3D m) {
+		double dx = x - m.x;
+		double dy = y - m.y;
+		double dz = z - m.z;
+		double rsum = r + m.r;
+		return dx * dx + dy * dy + dz * dz - rsum * rsum;
 	}
 
 	/**
-	 * Calculate the distance between this 3D node {@code n} and node {@code m}. The
-	 * distance is <em>between</em> the nodes, i.e. takes their respective radii
-	 * into account {@code |n-m|<sup>2</sup>}.
-	 * <p>
-	 * For computational efficiency the fairly expensive square-roots calculations
-	 * should be avoided whenever possible.
+	 * Calculate the gap between the surfaces of this 3D node {@code n} and node
+	 * {@code m}, i.e. the distance between their centers less the sum of their
+	 * radii. The returned value is negative if the nodes overlap.
 	 * 
-	 * @param m the node to calculate distance to
-	 * @return the distance to node {@code m}
+	 * @param m the node to calculate the gap to
+	 * @return the gap to node {@code m}
 	 * 
-	 * @see #distance2(Node3D)
+	 * @see #gap2(Node3D)
 	 */
-	public double distance(Node3D m) {
-		return Math.sqrt(distance2(m));
+	public double gap(Node3D m) {
+		double dx = x - m.x;
+		double dy = y - m.y;
+		double dz = z - m.z;
+		return Math.sqrt(dx * dx + dy * dy + dz * dz) - (r + m.r);
 	}
 
 	@Override
