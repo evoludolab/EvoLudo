@@ -61,6 +61,7 @@ import org.evoludo.simulator.modules.CLabour;
 import org.evoludo.simulator.modules.CSD;
 import org.evoludo.simulator.modules.Centipede;
 import org.evoludo.simulator.modules.DemesTBT;
+import org.evoludo.simulator.modules.EcoMoran;
 import org.evoludo.simulator.modules.EcoPGG;
 import org.evoludo.simulator.modules.LV;
 import org.evoludo.simulator.modules.Module;
@@ -1375,6 +1376,7 @@ public abstract class EvoLudo
 		addModule(new CDLPQ(this));
 		addModule(new Centipede(this));
 		addModule(new EcoPGG(this));
+		addModule(new EcoMoran(this));
 		addModule(new CSD(this));
 		addModule(new CLabour(this));
 		addModule(new NetGames(this));
