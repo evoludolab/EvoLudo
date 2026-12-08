@@ -192,6 +192,14 @@ public class EcoMoran extends Moran implements HasPhase2D, HasS3 {
 	 */
 	public class EcoMoranMap implements Data2Phase {
 
+		/**
+		 * Create a new map of the population state onto the phase plane.
+		 */
+		public EcoMoranMap() {
+			// javadoc flags implicit default constructors, while sonar requires
+			// a comment in empty methods/constructors
+		}
+
 		@Override
 		public boolean data2Phase(double[] data, Point2D point) {
 			// NOTE: data[0] is time!

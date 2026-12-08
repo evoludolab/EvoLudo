@@ -1,0 +1,35 @@
+# testing ecological Moran process (variable population sizes, constant death rate)
+
+# ODE
+# base scenario
+--module eMoran --model ODE --timestep 1 --fitness 1,1.2 --deathrate 0.5 --init frequency 98,1,1
+# mutations
+--module eMoran --model ODE --timestep 1 --mutation 0.05 other --fitness 1,1.2 --deathrate 0.5 --init frequency 98,1,1
+
+# SDE
+# base scenario
+--module eMoran --model SDE --timestep 1 --popsize 500 --fitness 1,1.5 --deathrate 0.5 --init frequency 95,4,1 --timestop 100
+# mutations
+--module eMoran --model SDE --timestep 1 --popsize 500 --mutation 0.05 other --fitness 1,1.5 --deathrate 0.5 --init frequency 95,4,1 --timestop 100
+
+# PDE
+# base scenario
+--module eMoran --model PDE --timestep 1 --geometry n --fitness 1,1.5 --deathrate 0.5 --init random 95,4,1
+# mutations
+--module eMoran --model PDE --timestep 1 --geometry n --mutation 0.05 other --fitness 1,1.5 --deathrate 0.5 --init random 95,4,1
+
+# IBS
+# base scenario
+--module eMoran --model IBS --timestep 1 --popsize 500 --geometry M --fitness 1,1.2 --deathrate 0.5 --init frequency 1,1,1 --monostop
+# mutations
+--module eMoran --model IBS --timestep 1 --popsize 500 --geometry M --mutation 0.05 other --fitness 1,1.2 --deathrate 0.5 --init frequency 1,1,1 --timestop 100
+# geometries with and without mutations
+--module eMoran --model IBS --timestep 1 --popsize 50x --geometry n --fitness 1,1.2 --deathrate 0.5 --init frequency 1,1,1 --monostop
+--module eMoran --model IBS --timestep 1 --popsize 50x --geometry n --mutation 0.05 other --fitness 1,1.2 --deathrate 0.5 --init frequency 1,1,1 --timestop 100
+--module eMoran --model IBS --timestep 1 --popsize 500 --geometry r4 --fitness 1,1.2 --deathrate 0.5 --init frequency 1,1,1 --monostop
+--module eMoran --model IBS --timestep 1 --popsize 500 --geometry r4 --mutation 0.05 other --fitness 1,1.2 --deathrate 0.5 --init frequency 1,1,1 --timestop 100
+# fitness map and selection
+--module eMoran --model IBS --timestep 1 --geometry M --popsize 500 --deathrate 0.5 --init frequency 1,1,1 --fitnessmap exp 1.0,0.1 --timestop 100
+--module eMoran --model IBS --timestep 1 --geometry M --popsize 500 --deathrate 1e8 --init frequency 1,1,1 --fitnessmap exp 1.0,10.0 --timestop 100
+--module eMoran --model IBS --timestep 1 --geometry n --popsize 50x --deathrate 0.5 --init frequency 1,1,1 --fitnessmap exp 1.0,0.1 --timestop 100
+--module eMoran --model IBS --timestep 1 --geometry n --popsize 50x --deathrate 1e8 --init frequency 1,1,1 --fitnessmap exp 1.0,10.0 --timestop 100
