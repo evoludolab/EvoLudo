@@ -84,7 +84,7 @@ public class Link3D extends Mesh {
 	/**
 	 * Smallest admissible link width in world coordinates.
 	 */
-	private static final double MIN_LINK_WIDTH = 0.05;
+	private static final double MIN_LINK_WIDTH = 0.0375;
 
 	/**
 	 * Smallest admissible squared link length.
@@ -212,6 +212,19 @@ public class Link3D extends Mesh {
 		linkGeometry = lineGeometry;
 		linkFallbackColor = fallbackColor;
 		rebuildLinks();
+	}
+
+	/**
+	 * Update link geometry and width together, rebuilding the mesh only once.
+	 *
+	 * @param lineGeometry  the geometry containing link endpoints and optional
+	 *                      colors
+	 * @param fallbackColor the color to use when vertex colors are absent
+	 * @param lineWidth     the desired link width in world coordinates
+	 */
+	public void setLinks(thothbot.parallax.core.shared.core.Geometry lineGeometry, Color fallbackColor, double lineWidth) {
+		this.lineWidth = Math.max(MIN_LINK_WIDTH, lineWidth);
+		setLinks(lineGeometry, fallbackColor);
 	}
 
 	/**

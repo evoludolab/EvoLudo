@@ -2,6 +2,11 @@
 
 All notable project revisions are listed here in reverse chronological order.
 
+## Unreleased
+
+### GUI changes:
+- Scale 3D network link thickness with the average displayed node diameter, capped to prevent overly thick links.
+
 ## [`v2.2.5`](https://github.com/evoludolab/EvoLudo/releases/tag/v2.2.5) (2026-06-09) Public release: [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.14591549.svg)](https://zenodo.org/doi/10.5281/zenodo.14591549)
 
 ### Bugfixes:

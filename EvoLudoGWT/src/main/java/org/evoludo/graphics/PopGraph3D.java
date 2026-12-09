@@ -90,10 +90,21 @@ import thothbot.parallax.plugins.effects.Stereo;
 public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGWT> implements Context3dErrorHandler {
 
 	/**
-	 * Width of 3D links in world coordinates. Keeping the value fixed preserves the
-	 * visual ratio between node diameters and link thickness while zooming.
+	 * Base radius of the sphere mesh used for network nodes.
 	 */
-	private static final double LINK_WIDTH = 1.2;
+	private static final double NETWORK_NODE_SIZE = 50.0;
+
+	/**
+	 * Link width as a fraction of the mean rendered node diameter, subject to
+	 * {@link #MAX_LINK_WIDTH}.
+	 */
+	private static final double LINK_NODE_DIAMETER_RATIO = 0.135;
+
+	/**
+	 * Maximum link width in world coordinates, preventing oversized links in
+	 * networks with large nodes.
+	 */
+	private static final double MAX_LINK_WIDTH = 1.125;
 
 	/**
 	 * The gap between units of hierarchical structures in world coordinates.
@@ -404,7 +415,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	@Override
 	protected void drawNetwork() {
 		if (invalidated) {
-			initUniverse(Shape.SPHERE, 50.0);
+			initUniverse(Shape.SPHERE, NETWORK_NODE_SIZE);
 			if (network.isStatus(Status.HAS_LAYOUT))
 				network.finishLayout(); // add links
 		}
@@ -455,11 +466,16 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 			linkRenderer = null;
 			return;
 		}
-		if (linkRenderer == null) {
+		if (linkRenderer == null)
 			linkRenderer = new Link3D();
-			linkRenderer.setLineWidth(LINK_WIDTH);
-		}
-		linkRenderer.setLinks(lines, geometry.isUndirected() ? ColorMap3D.UNDIRECTED : ColorMap3D.DIRECTED);
+		Node3D[] graphNodes = network.toArray();
+		double meanRadius = 0.0;
+		for (Node3D node : graphNodes)
+			meanRadius += node.getR();
+		meanRadius /= graphNodes.length;
+		double meanDiameter = 4.0 * NETWORK_NODE_SIZE * meanRadius / Network3D.UNIVERSE_RADIUS;
+		linkRenderer.setLinks(lines, geometry.isUndirected() ? ColorMap3D.UNDIRECTED : ColorMap3D.DIRECTED,
+				Math.min(MAX_LINK_WIDTH, LINK_NODE_DIAMETER_RATIO * meanDiameter));
 		scene.add(linkRenderer);
 	}
 
