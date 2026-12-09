@@ -605,6 +605,8 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	@Override
 	public void onDoubleClick(DoubleClickEvent event) {
 		event.preventDefault();
+		if (overlay.isShowing())
+			return;
 		// ignore if busy or invalid node
 		int node = findNodeAt(event.getX(), event.getY());
 		if (node >= 0 && !view.isRunning()) {
@@ -653,6 +655,8 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	 */
 	@Override
 	protected boolean onDoubleTap(int x, int y, Touch touch) {
+		if (overlay.isShowing())
+			return false;
 		int node = findNodeAt(x, y);
 		if (node < 0)
 			return false;

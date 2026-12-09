@@ -504,6 +504,36 @@
 	pointer-events: none;
 }
 
+.gwt-Overlay {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	/* below tooltips and context menus */
+	z-index: 50;
+	/* interactions outside the box reach the graph */
+	pointer-events: none;
+}
+
+.gwt-Overlay-box {
+	max-width: 100%;
+	box-sizing: border-box;
+	background-color: rgba(248, 248, 250, 0.75);
+	border: 1px solid rgba(60, 60, 67, 0.16);
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.08);
+	border-radius: 7px;
+	padding: 8px 12px;
+	color: #1d1d1f;
+	text-align: center;
+	white-space: pre-line;
+	font-variant-numeric: tabular-nums;
+	font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+	font-size: 10pt;
+	line-height: 1.25;
+	pointer-events: auto;
+}
+
 .gwt-Slider {
 	margin: 2px 0;
 }

@@ -569,6 +569,8 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 
 	@Override
 	public void onDoubleClick(DoubleClickEvent event) {
+		if (overlay.isShowing())
+			return;
 		processInitXY(event.getX(), event.getY(), event.getClientX(), event.getClientY(), false);
 	}
 
@@ -579,6 +581,8 @@ public class S3Graph extends AbstractGraph<double[]> implements Zooming, Shiftin
 	 */
 	@Override
 	protected boolean onDoubleTap(int x, int y, Touch touch) {
+		if (overlay.isShowing())
+			return false;
 		processInitXY(x, y, touch.getClientX(), touch.getClientY(), true);
 		return true;
 	}

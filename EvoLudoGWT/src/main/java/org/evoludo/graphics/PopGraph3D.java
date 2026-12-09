@@ -30,6 +30,9 @@
 
 package org.evoludo.graphics;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.evoludo.geom.Node3D;
 import org.evoludo.graphics.Nodes3D.Shape;
 import org.evoludo.simulator.ColorMap3D;
@@ -203,7 +206,11 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 						() -> scaleCanvas(getOffsetWidth(), getOffsetHeight()));
 			}
 		};
-		for (Widget widget : wrapper) {
+		// transfer a copy: moving widgets modifies (and thus skips) the iteration
+		List<Widget> widgets = new ArrayList<>();
+		for (Widget widget : wrapper)
+			widgets.add(widget);
+		for (Widget widget : widgets) {
 			if (widget == canvas)
 				continue;
 			graph3DPanel.add(widget);
@@ -211,6 +218,8 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		wrapper.clear();
 		remove(wrapper);
 		wrapper = graph3DPanel;
+		// the layout constraints do not survive the transfer
+		layoutOverlay();
 		setStylePrimaryName("evoludo-PopGraph3D");
 		// background color - apparently cannot be simply set using CSS
 		graph3DPanel.setBackground(0x444444);

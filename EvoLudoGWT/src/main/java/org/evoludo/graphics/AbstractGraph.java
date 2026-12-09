@@ -48,6 +48,7 @@ import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.ContextMenuCheckBoxItem;
 import org.evoludo.ui.ContextMenuItem;
 import org.evoludo.ui.Gesture;
+import org.evoludo.ui.Overlay;
 import org.evoludo.ui.Tooltip;
 import org.evoludo.util.Formatter;
 import org.evoludo.util.NativeJS;
@@ -516,6 +517,13 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	protected Label msgLabel;
 
 	/**
+	 * Non-blocking overlay for transient feedback. In contrast to messages, see
+	 * {@link #displayMessage(String)}, the overlay leaves the graph and its
+	 * interactions untouched.
+	 */
+	protected Overlay overlay;
+
+	/**
 	 * Handle to the object's underlying DOM element.
 	 */
 	protected Element element;
@@ -696,6 +704,11 @@ public abstract class AbstractGraph<B> extends FocusPanel
 		g = canvas.getContext2d().cast();
 		wrapper.add(canvas);
 		canvas.getParent().getElement().getStyle().setHeight(100, Unit.PCT);
+		// added last to float on top of the canvas; the enclosing layer covers the
+		// graph but only the visible box intercepts pointer events
+		overlay = new Overlay();
+		wrapper.add(overlay);
+		layoutOverlay();
 		scale = NativeJS.getDevicePixelRatio();
 		contextMenu = ContextMenu.sharedContextMenu();
 		tooltip = Tooltip.sharedTooltip();
@@ -714,7 +727,8 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	protected void onLoad() {
 		super.onLoad();
 		contextMenu.addListenerWithProvider(this, this);
-		tooltip.add(this, this);
+		// no tooltips while the overlay is showing
+		tooltip.add(this, (x, y) -> overlay.isShowing() ? null : getTooltipAt(x, y));
 	}
 
 	/**
@@ -873,6 +887,7 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	 */
 	public void reset() {
 		clearMessage();
+		hideOverlay();
 		clearHistory();
 		updateCanvas();
 		// the room for tick labels adjusts to the new run
@@ -2416,6 +2431,56 @@ public abstract class AbstractGraph<B> extends FocusPanel
 		hasMessage = false;
 		msgLabel.setVisible(false);
 		onMessageCleared();
+	}
+
+	/**
+	 * Stretch the {@link #overlay} across the {@link #wrapper} and let pointer
+	 * events pass through the enclosing layer, such that only the visible box
+	 * intercepts them. Must be called again whenever the overlay is moved to a
+	 * different panel.
+	 */
+	protected void layoutOverlay() {
+		wrapper.setWidgetLeftRight(overlay, 0.0, Unit.PX, 0.0, Unit.PX);
+		wrapper.setWidgetTopBottom(overlay, 0.0, Unit.PX, 0.0, Unit.PX);
+		overlay.getElement().getParentElement().getStyle().setProperty("pointerEvents", "none");
+	}
+
+	/**
+	 * Show transient feedback in a box floating over the graph until it is hidden
+	 * again, see {@link #hideOverlay()}. The graph remains visible and responsive
+	 * outside the overlay box.
+	 *
+	 * @param text the text to show
+	 */
+	public void showOverlay(String text) {
+		overlay.show(text);
+	}
+
+	/**
+	 * Show transient feedback in a box floating over the graph and hide it again
+	 * after {@code duration} milliseconds.
+	 *
+	 * @param text     the text to show
+	 * @param duration the time in milliseconds after which to hide the box
+	 */
+	public void showOverlay(String text, int duration) {
+		overlay.show(text, duration);
+	}
+
+	/**
+	 * Update the text of the feedback box if it is showing.
+	 *
+	 * @param text the new text
+	 */
+	public void updateOverlay(String text) {
+		overlay.update(text);
+	}
+
+	/**
+	 * Hide the feedback box.
+	 */
+	public void hideOverlay() {
+		overlay.hide();
 	}
 
 	/**

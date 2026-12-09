@@ -478,6 +478,8 @@ public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shift
 
 	@Override
 	public void onDoubleClick(DoubleClickEvent event) {
+		if (overlay.isShowing())
+			return;
 		processInitXY(event.getX(), event.getY());
 	}
 
@@ -508,6 +510,8 @@ public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shift
 	 */
 	@Override
 	protected boolean onDoubleTap(int x, int y, Touch touch) {
+		if (overlay.isShowing())
+			return false;
 		processInitXY(x, y);
 		return true;
 	}

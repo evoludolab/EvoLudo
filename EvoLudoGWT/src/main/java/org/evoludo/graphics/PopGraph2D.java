@@ -1171,7 +1171,8 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 	 * @return {@code true} if node dragging is available
 	 */
 	protected boolean supportsNodeDragging() {
-		return network != null && !hasStaticLayout() && network.isStatus(Status.HAS_LAYOUT);
+		return network != null && !overlay.isShowing() && !hasStaticLayout()
+				&& network.isStatus(Status.HAS_LAYOUT);
 	}
 
 	/**
