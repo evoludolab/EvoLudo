@@ -34,6 +34,7 @@ import java.util.AbstractList;
 import java.util.Arrays;
 import java.util.Iterator;
 
+import org.evoludo.geom.BarnesHutTree;
 import org.evoludo.geom.Node;
 import org.evoludo.math.RNGDistribution;
 import org.evoludo.simulator.geometries.AbstractGeometry;
@@ -41,6 +42,7 @@ import org.evoludo.simulator.geometries.GeometryFeatures;
 import org.evoludo.simulator.geometries.GeometryType;
 import org.evoludo.simulator.geometries.HierarchicalGeometry;
 import org.evoludo.simulator.models.Model;
+import org.evoludo.util.Formatter;
 
 /**
  * Abstract graphical representation for generic population geometries. A
@@ -63,7 +65,8 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	public interface LayoutListener {
 
 		/**
-		 * Requests an incremental update of the current layout.
+		 * Requests an update of the current layout after a complete sweep, or
+		 * reports the initial progress before layout starts.
 		 * 
 		 * @param progress the current progress
 		 * 
@@ -72,11 +75,22 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 		public void layoutUpdate(double progress);
 
 		/**
+		 * Reports progress between scheduler slices without requiring a redraw of a
+		 * partially updated layout. Listeners that do not distinguish partial
+		 * updates receive the usual update.
+		 *
+		 * @param progress the current progress
+		 */
+		public default void layoutUpdatePartial(double progress) {
+			layoutUpdate(progress);
+		}
+
+		/**
 		 * Notification that the layouting process has completed. This get called if the
 		 * desired accuracy has been achieved or if the maximum computational time for
 		 * the layouting process has been reached.
 		 * 
-		 * @see Network#layoutTimeout
+		 * @see Network#getLayoutTimout()
 		 */
 		public void layoutComplete();
 	}
@@ -185,6 +199,57 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	protected static final double HARD_CORE_STIFFNESS = 400.0;
 
 	/**
+	 * Minimum network size for using the Barnes-Hut approximation.
+	 */
+	protected static final int BARNES_HUT_MIN_NODES = 512;
+
+	/**
+	 * Whether the current sweep uses a Barnes-Hut tree.
+	 */
+	protected boolean useBarnesHut;
+
+	/**
+	 * Whether presentation changed node positions after the tree was built.
+	 */
+	protected boolean treeNeedsRebuild;
+
+	/**
+	 * The Barnes-Hut tree to approximate the long-range repulsion in large
+	 * networks, created on first use.
+	 *
+	 * @see #prepareSweep()
+	 */
+	protected BarnesHutTree tree;
+
+	/**
+	 * The coordinates of the nodes when building the {@link #tree}, with
+	 * {@link #getDimension()} consecutive entries per node.
+	 */
+	private double[] treePos = new double[0];
+
+	/**
+	 * The minimum distance of a node from the center of mass of a cell, in
+	 * addition to the Barnes-Hut opening criterion, for approximating the cell.
+	 * Twice the largest node radius, combined with the cell extent and movement
+	 * bound, ensures that overlapping nodes are handled exactly.
+	 */
+	protected double treeMargin;
+
+	/**
+	 * Scalar coefficient of the distance vector in the force exerted by the cell
+	 * most recently passed to {@link #farField(double, double, double, double)}.
+	 */
+	protected double farForce;
+
+	/**
+	 * Scalar coefficient of the second moments applied to the distance vector,
+	 * {@code Q v}, in the force exerted by the cell most recently passed to
+	 * {@link #farField(double, double, double, double)}. The force is
+	 * {@code farForce v - farQuad Q v}.
+	 */
+	protected double farQuad;
+
+	/**
 	 * Golden-angle increment used by deterministic phyllotactic seed layouts.
 	 */
 	protected static final double GOLDEN_ANGLE = Math.PI * (3.0 - Math.sqrt(5.0));
@@ -225,12 +290,6 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	protected double timestamp = -1.0;
 
 	/**
-	 * The desired accuracy of the layouting process. The layouting process stops if
-	 * the change in potential energy falls below this threshold.
-	 */
-	protected double accuracy = -1.0;
-
-	/**
 	 * The fraction of links in the network to be drawn. If {@code fLinks < 1.0}
 	 * links are randomly selected and drawn.
 	 * 
@@ -249,39 +308,174 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	protected boolean isRunning = false;
 
 	/**
-	 * The potential energy of the previous network layout/configuration.
-	 */
-	protected double prevPotential = 0.0;
-
-	/**
-	 * The best (smallest) adjustment (lowering of the energy state) of previous
-	 * layouting steps.
-	 */
-	protected double prevAdjust;
-
-	/**
-	 * The first observed layout adjustment after the current layout started. This
-	 * provides the reference scale for estimating how close the current state is to
-	 * a fully relaxed configuration.
-	 */
-	protected double initialAdjust = -1.0;
-
-	/**
-	 * Estimate of how close the current state is to a relaxed layout. Values range
-	 * from 0 for the initial configuration to 1 once the desired accuracy is
-	 * reached.
+	 * Monotone estimate of how close the current state is to a relaxed layout.
+	 * Values range from 0 initially to 1 when layouting finishes.
 	 */
 	protected double layoutProgress = 0.0;
 
 	/**
-	 * The normalization factor for the network potential.
+	 * Previous force directions used to damp oscillating nodes.
 	 */
-	protected double norm;
+	private double[] previousForce;
 
 	/**
-	 * The potential energy of the current network layout/configuration.
+	 * Per-node multiplier for the maximum relaxation step.
 	 */
-	protected double potential;
+	private double[] stepScale;
+
+	/**
+	 * Squared, universe-normalized node displacement in the current sweep.
+	 */
+	private double[] movement2;
+
+	/**
+	 * Squared, universe-normalized node force in the current
+	 * sweep.
+	 */
+	private double[] force2;
+
+	/**
+	 * Distances from each node to a fixed sample of nodes in the previous sweep.
+	 */
+	private double[] shapeDistances;
+
+	/**
+	 * Whether the previous sweep supplied a valid reference for shape comparison.
+	 */
+	private boolean hasShapeReference;
+
+	/**
+	 * Number of reference nodes used for rotation-invariant shape comparison.
+	 */
+	private static final int SHAPE_REFERENCE_NODES = 16;
+
+	/**
+	 * Maximum per-node sampled distance change relative to the shape tolerance.
+	 */
+	private static final double SHAPE_OUTLIER_SCALE = 3.0;
+
+	/**
+	 * Minimum normalized individual-movement limit when testing shape stability.
+	 */
+	private static final double SHAPE_MOVEMENT_OUTLIER_LIMIT = 0.004;
+
+	/**
+	 * Maximum normalized individual force allowed when testing shape stability.
+	 */
+	private static final double SHAPE_FORCE_OUTLIER_LIMIT = 0.03;
+
+	/**
+	 * Number of sweeps between global structure comparisons.
+	 */
+	private static final int SUMMARY_INTERVAL = 8;
+
+	/**
+	 * Number of consecutive stable structure comparisons required to stop.
+	 */
+	private static final int STABLE_SUMMARY_INTERVALS = 2;
+
+	/**
+	 * Maximum relative change in each global structure summary per interval.
+	 */
+	private static final double SUMMARY_TOLERANCE = 0.01;
+
+	/**
+	 * Movement, in node diameters per sweep, used to identify active nodes.
+	 */
+	private static final double SUMMARY_ACTIVE_MOVEMENT = 0.5;
+
+	/**
+	 * Largest fraction of nodes allowed to move faster than the active threshold.
+	 */
+	private static final double SUMMARY_ACTIVE_FRACTION = 0.10;
+
+	/**
+	 * Maximum movement of any node, in its own diameters per sweep.
+	 */
+	private static final double SUMMARY_MAX_MOVEMENT = 1.0;
+
+	/**
+	 * Maximum normalized residual force allowed in a stable-summary interval.
+	 */
+	private static final double SUMMARY_MAX_FORCE = 0.15;
+
+	/**
+	 * Previous mean and RMS link lengths and sampled RMS pairwise extent.
+	 */
+	private double[] previousSummary;
+
+	/**
+	 * Completed sweeps for the summary check.
+	 */
+	private int summarySweeps;
+
+	/**
+	 * Consecutive stable comparisons for the summary check.
+	 */
+	private int stableSummaryIntervals;
+
+	/**
+	 * Whether motion and force bounds held throughout the current interval.
+	 */
+	private boolean summaryIntervalValid;
+
+	/**
+	 * Number of nodes moving more than half of their diameter in the last
+	 * completed sweep, or {@code -1} if unavailable.
+	 */
+	private int layoutFastNodes = -1;
+
+	/**
+	 * The number of fast nodes after the first completed sweep, or {@code -1}
+	 * before.
+	 *
+	 * @see #isLayoutProgressTracked()
+	 */
+	private int initialFastNodes = -1;
+
+	/**
+	 * The minimum fraction of fast nodes after the first sweep for the fast-node
+	 * count to be a useful progress indicator. Steps are capped at a fixed
+	 * fraction of the universe radius, so in small networks, whose nodes are
+	 * large, no node can ever be fast. Those layouts are quick anyway. In practice
+	 * the initial fraction is either zero or above 70%.
+	 */
+	private static final double TRACKED_FAST_FRACTION = 0.5;
+
+	/**
+	 * Root-mean-square normalized displacement in the last sweep.
+	 */
+	private double rmsMovement;
+
+	/**
+	 * Root-mean-square normalized force in the last sweep.
+	 */
+	protected double rmsForce;
+
+	/**
+	 * Largest normalized node displacement in the last sweep.
+	 */
+	private double maxMovement;
+
+	/**
+	 * Largest normalized force on nodes in the last sweep.
+	 */
+	private double maxForce;
+
+	/**
+	 * Number of consecutive sweeps satisfying the convergence criteria.
+	 */
+	private int settledSweeps;
+
+	/**
+	 * Maximum individual movement or force relative to its RMS tolerance.
+	 */
+	private static final double OUTLIER_TOLERANCE_SCALE = 5.0;
+
+	/**
+	 * Number of consecutive quiet sweeps required for convergence.
+	 */
+	private static final int SETTLED_SWEEPS = 8;
 
 	/**
 	 * The link to the GUI elements interested in updates about the layouting
@@ -337,7 +531,7 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 		setRadius(1.0);
 		int snapTimeout = engine.getSnapLayoutTimeout();
 		if (snapTimeout > 0)
-			layoutTimeout = snapTimeout;
+			setLayoutTimout(snapTimeout);
 
 		nNodes = geometry.getSize();
 		GeometryType type = geometry.getType();
@@ -387,6 +581,132 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 * @see org.evoludo.graphics.Network3DGWT#doLayout(LayoutListener nll)
 	 */
 	public abstract void doLayout(LayoutListener nll);
+
+	/**
+	 * Minimum delay in milliseconds between subsequent updates of the layout sent
+	 * to the {@link #listener}, i.e. at most 20 updates per second.
+	 */
+	protected static final int MIN_UPDATE_DELAY_MSEC = 50;
+
+	/**
+	 * Maximum number of links to process in one slice of a sweep, see
+	 * {@link #layoutSlice(double)}. With wall-clock slicing this acts as a
+	 * secondary guard against very cheap large batches.
+	 */
+	protected static final int MAX_LINKS_PER_SLICE = 2000;
+
+	/**
+	 * Suggested time budget in milliseconds of slices in interactive
+	 * environments, see {@link #layoutSlice(double)}. Bounding layout work by
+	 * wall-clock time keeps the GUI responsive even for very large networks.
+	 */
+	protected static final double MAX_SLICE_MSEC = 20.0;
+
+	/**
+	 * The index of the node to relax next. Slices of a sweep resume here.
+	 */
+	private int nextLayoutNode;
+
+	/**
+	 * Time in milliseconds when the current layout started.
+	 */
+	private int layoutStartedAt;
+
+	/**
+	 * Elapsed time in milliseconds of the last update sent after a complete sweep.
+	 */
+	private int prevUpdate;
+
+	/**
+	 * Elapsed time in milliseconds of the last progress report sent in the middle
+	 * of a sweep.
+	 */
+	private int prevPartialUpdate;
+
+	/**
+	 * Prepare a new layouting process, unless the current status does not require
+	 * one. Well-mixed populations without layout are placed directly.
+	 *
+	 * @param ll the listener for updates of the layouting process
+	 * @return {@code true} if relaxation sweeps are required, see
+	 *         {@link #layoutSlice(double)}
+	 */
+	protected boolean startLayout(LayoutListener ll) {
+		Status stat = getStatus();
+		if (!stat.requiresLayout())
+			return false;
+		listener = ll;
+		doLayoutPrep();
+		if (stat == Status.NEEDS_LAYOUT && geometry.isType(GeometryType.WELLMIXED)) {
+			completeLayout();
+			return false;
+		}
+		nextLayoutNode = 0;
+		layoutStartedAt = engine.elapsedTimeMsec();
+		prevUpdate = -MIN_UPDATE_DELAY_MSEC;
+		prevPartialUpdate = -MIN_UPDATE_DELAY_MSEC;
+		return true;
+	}
+
+	/**
+	 * Relax nodes for at most {@code maxMillis} milliseconds, or until a sweep is
+	 * complete. Completed sweeps are tested for convergence and time-out, which
+	 * ends the layout and logs its outcome. The {@link #listener} is notified at
+	 * most every {@link #MIN_UPDATE_DELAY_MSEC} milliseconds.
+	 *
+	 * @param maxMillis the time budget of the slice in milliseconds, or
+	 *                  {@link Double#POSITIVE_INFINITY} to complete the sweep
+	 * @return {@code true} if the layouting process continues
+	 */
+	protected boolean layoutSlice(double maxMillis) {
+		if (!isRunning)
+			return false;
+		int sliceStart = engine.elapsedTimeMsec();
+		boolean sliced = maxMillis < Double.POSITIVE_INFINITY;
+		int nLinksDone = 0;
+		if (nextLayoutNode == 0 || treeNeedsRebuild)
+			prepareSweep();
+		for (int n = nextLayoutNode; n < nNodes; n++) {
+			relax(n);
+			nLinksDone += geometry.out[n].length;
+			if (sliced && n + 1 < nNodes && (nLinksDone > MAX_LINKS_PER_SLICE
+					|| engine.elapsedTimeMsec() - sliceStart > maxMillis)) {
+				nextLayoutNode = n + 1;
+				int elapsed = engine.elapsedTimeMsec() - layoutStartedAt;
+				if (elapsed - prevPartialUpdate > MIN_UPDATE_DELAY_MSEC) {
+					listener.layoutUpdatePartial(layoutProgress);
+					prevPartialUpdate = engine.elapsedTimeMsec() - layoutStartedAt;
+				}
+				return isRunning;
+			}
+		}
+		nextLayoutNode = 0;
+		boolean converged = completeSweep();
+		int elapsed = engine.elapsedTimeMsec() - layoutStartedAt;
+		if (converged || elapsed > getLayoutTimout()) {
+			endLayout(converged, elapsed);
+			return false;
+		}
+		if (elapsed - prevUpdate > MIN_UPDATE_DELAY_MSEC) {
+			listener.layoutUpdate(layoutProgress);
+			prevUpdate = engine.elapsedTimeMsec() - layoutStartedAt;
+			prevPartialUpdate = prevUpdate;
+		}
+		return isRunning;
+	}
+
+	/**
+	 * Finish the layouting process and log its outcome.
+	 *
+	 * @param converged whether the convergence criterion was met
+	 * @param elapsed   the elapsed layout time in milliseconds
+	 */
+	private void endLayout(boolean converged, double elapsed) {
+		nextLayoutNode = 0;
+		String result = formatLayoutResult(converged, elapsed);
+		completeLayout();
+		engine.logMessage(result);
+	}
 
 	/**
 	 * Compute the radius of a node from its total degree relative to the average
@@ -500,12 +820,28 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 */
 	public void doLayoutPrep() {
 		isRunning = true;
-		prevPotential = 0.0;
-		prevAdjust = 1.0;
-		initialAdjust = -1.0;
 		layoutProgress = 0.0;
+		useBarnesHut = false;
+		treeNeedsRebuild = true;
 		nNodes = geometry.getSize();
-		norm = 1.0 / (nNodes * nNodes);
+		previousForce = new double[getDimension() * nNodes];
+		stepScale = new double[nNodes];
+		Arrays.fill(stepScale, 1.0);
+		movement2 = new double[nNodes];
+		force2 = new double[nNodes];
+		shapeDistances = null;
+		hasShapeReference = false;
+		previousSummary = null;
+		summarySweeps = 0;
+		stableSummaryIntervals = 0;
+		summaryIntervalValid = true;
+		layoutFastNodes = -1;
+		initialFastNodes = -1;
+		rmsMovement = Double.POSITIVE_INFINITY;
+		rmsForce = Double.POSITIVE_INFINITY;
+		maxMovement = Double.POSITIVE_INFINITY;
+		maxForce = Double.POSITIVE_INFINITY;
+		settledSweeps = 0;
 		listener.layoutUpdate(0.0);
 		boolean needsLayout = status.equals(Status.NEEDS_LAYOUT);
 		setStatus(Status.LAYOUT_IN_PROGRESS);
@@ -559,41 +895,387 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	}
 
 	/**
-	 * Update the estimate of how close the current layout is to a fully relaxed
-	 * state. The estimate is based on the logarithmic distance between the best
-	 * adjustment reached so far and the target accuracy relative to the first
-	 * observed adjustment. A square-root easing spreads out the early part of the
-	 * curve so progress becomes visible earlier while remaining monotone.
+	 * Reduce the step of a node whose force reverses and gradually restore it
+	 * when successive forces point in a consistent direction.
 	 *
-	 * @param adjust the current change in potential energy after a full relaxation
-	 *               sweep
-	 * @return the updated progress estimate in {@code [0, 1]}
+	 * @param nodeidx the index of the node
+	 * @param x the x component of the force
+	 * @param y the y component of the force
+	 * @param z the z component of the force
+	 * @return the multiplier for this node's step
 	 */
-	protected double updateLayoutProgress(double adjust) {
-		double threshold = getConvergenceAccuracy();
-		if (adjust <= threshold)
-			return layoutProgress = 1.0;
-		if (initialAdjust < 0.0)
-			initialAdjust = adjust;
-		double span = Math.log(initialAdjust / threshold);
-		if (!Double.isFinite(span) || span <= 0.0)
-			return layoutProgress = 0.0;
-		double bestAdjust = Math.max(prevAdjust, threshold);
-		double raw = Math.log(initialAdjust / bestAdjust) / span;
-		raw = Math.max(0.0, Math.min(1.0, raw));
-		layoutProgress = Math.max(layoutProgress, Math.sqrt(raw));
-		return layoutProgress;
+	protected double adaptStep(int nodeidx, double x, double y, double z) {
+		double length = Math.sqrt(x * x + y * y + z * z);
+		if (length == 0.0)
+			return stepScale[nodeidx];
+		x /= length;
+		y /= length;
+		z /= length;
+		int dim = getDimension();
+		int k = dim * nodeidx;
+		double dot = x * previousForce[k] + y * previousForce[k + 1] + (dim > 2 ? z * previousForce[k + 2] : 0.0);
+		double scale = stepScale[nodeidx];
+		if (dot < -0.1)
+			scale = Math.max(0.001, scale * 0.5);
+		else if (dot > 0.75)
+			scale = Math.min(1.0, scale * 1.05);
+		stepScale[nodeidx] = scale;
+		previousForce[k] = x;
+		previousForce[k + 1] = y;
+		if (dim > 2)
+			previousForce[k + 2] = z;
+		return scale;
 	}
 
 	/**
-	 * Get the effective convergence threshold for the layouting process. The base
-	 * implementation returns {@link #accuracy}, but subclasses may tighten or
-	 * relax the criterion when their layout energies use a different natural scale.
-	 * 
-	 * @return the effective convergence threshold
+	 * Record a node's force and displacement for the convergence test.
+	 *
+	 * @param nodeidx the index of the node
+	 * @param force the length of the force before limiting the step
+	 * @param movement the length of the actual step
 	 */
-	protected double getConvergenceAccuracy() {
-		return accuracy;
+	protected void recordMotion(int nodeidx, double force, double movement) {
+		double rUniv = getUniverseRadius();
+		double normalizedForce = force / rUniv;
+		double normalizedMovement = movement / rUniv;
+		force2[nodeidx] = normalizedForce * normalizedForce;
+		movement2[nodeidx] = normalizedMovement * normalizedMovement;
+	}
+
+	/**
+	 * Get the number of nodes that moved more than half of their own diameter
+	 * in the last completed sweep.
+	 *
+	 * @return the fast node count, or {@code -1} when unavailable
+	 */
+	public int getLayoutFastNodes() {
+		return layoutFastNodes;
+	}
+
+	/**
+	 * Check whether the fast-node count tracks the progress of the current
+	 * layout, i.e. whether at least half of the nodes were fast after the first
+	 * completed sweep.
+	 *
+	 * @return {@code true} if the fast-node count is worth reporting
+	 * @see #getLayoutFastNodes()
+	 */
+	public boolean isLayoutProgressTracked() {
+		return initialFastNodes >= TRACKED_FAST_FRACTION * nNodes && initialFastNodes > 0;
+	}
+
+	/**
+	 * Get the RMS net force from the last completed sweep, normalized by the
+	 * baseline layout radius.
+	 *
+	 * @return the normalized RMS force, or {@link Double#NaN} before a sweep
+	 */
+	public double getLayoutNetForce() {
+		return Double.isFinite(rmsForce) ? rmsForce : Double.NaN;
+	}
+
+	/**
+	 * Format the most recent complete-sweep movement and force diagnostics.
+	 *
+	 * @return the diagnostics, or pending indicators before the first sweep
+	 */
+	public String getLayoutDiagnostics() {
+		double force = getLayoutNetForce();
+		boolean completedSweep = Double.isFinite(force);
+		int fast = getLayoutFastNodes();
+		String fastText;
+		if (fast >= 0) {
+			fastText = fast + "/" + size();
+		} else {
+			fastText = completedSweep ? "n/a" : "pending";
+		}
+		String netForce = completedSweep ? Formatter.formatFix(force, 5) : "pending";
+		return "Fast: " + fastText + " | Net force (RMS/R): " + netForce;
+	}
+
+	/**
+	 * Format the outcome and final diagnostics of a completed layout.
+	 *
+	 * @param converged whether the convergence criterion was met
+	 * @param elapsedMillis elapsed layout time in milliseconds
+	 * @return the informational layout result
+	 */
+	protected String formatLayoutResult(boolean converged, double elapsedMillis) {
+		double remaining = Math.max(0.0, (getLayoutTimout() - elapsedMillis) / 1000.0);
+		return getDimension() + "D layout " + (converged ? "complete: " : "timed-out: ")
+				+ getLayoutDiagnostics() + " | " + Formatter.formatFix(remaining, 1) + " s left";
+	}
+
+	/**
+	 * Get the normalized RMS movement required for convergence.
+	 *
+	 * @return the movement tolerance
+	 */
+	protected abstract double getMovementTolerance();
+
+	/**
+	 * Get the normalized RMS residual force required for convergence.
+	 *
+	 * @return the force tolerance
+	 */
+	protected abstract double getForceTolerance();
+
+	/**
+	 * Finish a sweep and test whether the nodes have remained nearly stationary
+	 * with small residual forces for several consecutive sweeps. Also accepts
+	 * bounded motion when sampled inter-node distances remain stable, so a rigid
+	 * rotation or translation does not prevent convergence. A separate bounded
+	 * check accepts a stable overall structure even when individual nodes drift.
+	 *
+	 * @return {@code true} when the layout has converged
+	 */
+	protected boolean completeSweep() {
+		double rUniv = getUniverseRadius();
+		double sumMovement = 0.0;
+		double sumForce = 0.0;
+		double largestMovement = 0.0;
+		double largestForce = 0.0;
+		int activeNodes = 0;
+		boolean summaryMovementValid = true;
+		boolean validRadii = true;
+		for (int i = 0; i < nNodes; i++) {
+			sumMovement += movement2[i];
+			sumForce += force2[i];
+			largestMovement = Math.max(largestMovement, movement2[i]);
+			largestForce = Math.max(largestForce, force2[i]);
+			double diameter = 2.0 * nodes[i].getR() / rUniv;
+			if (diameter <= 0.0 || !Double.isFinite(diameter)) {
+				summaryMovementValid = false;
+				validRadii = false;
+				continue;
+			}
+			double activeLimit = SUMMARY_ACTIVE_MOVEMENT * diameter;
+			if (movement2[i] > activeLimit * activeLimit)
+				activeNodes++;
+			double maximumLimit = SUMMARY_MAX_MOVEMENT * diameter;
+			if (movement2[i] > maximumLimit * maximumLimit)
+				summaryMovementValid = false;
+		}
+		rmsMovement = Math.sqrt(sumMovement / nNodes);
+		rmsForce = Math.sqrt(sumForce / nNodes);
+		maxMovement = Math.sqrt(largestMovement);
+		maxForce = Math.sqrt(largestForce);
+		if (!Double.isFinite(rmsMovement) || !Double.isFinite(rmsForce))
+			throw new IllegalStateException("Non-finite network layout force or movement");
+		layoutFastNodes = validRadii ? activeNodes : -1;
+		if (initialFastNodes < 0)
+			initialFastNodes = layoutFastNodes;
+		double movementTolerance = getMovementTolerance();
+		double forceTolerance = getForceTolerance();
+		boolean quiet = rmsMovement < movementTolerance
+				&& maxMovement < OUTLIER_TOLERANCE_SCALE * movementTolerance
+				&& rmsForce < forceTolerance && maxForce < OUTLIER_TOLERANCE_SCALE * forceTolerance;
+		boolean shapeCandidate = rmsMovement < 4.0 * movementTolerance
+				&& maxMovement < Math.max(SHAPE_MOVEMENT_OUTLIER_LIMIT,
+						OUTLIER_TOLERANCE_SCALE * movementTolerance)
+				&& rmsForce < forceTolerance && maxForce < SHAPE_FORCE_OUTLIER_LIMIT;
+		if (shapeCandidate)
+			quiet |= hasStableShape(movementTolerance);
+		else
+			hasShapeReference = false;
+		settledSweeps = quiet ? settledSweeps + 1 : 0;
+		summaryIntervalValid &= summaryMovementValid && activeNodes <= SUMMARY_ACTIVE_FRACTION * nNodes
+				&& maxForce < SUMMARY_MAX_FORCE;
+		boolean stableSummary = false;
+		if (++summarySweeps == SUMMARY_INTERVAL) {
+			summarySweeps = 0;
+			stableSummary = updateStructureSummary();
+			summaryIntervalValid = true;
+		}
+		double progress = Math.min(movementTolerance / rmsMovement, forceTolerance / rmsForce);
+		progress = Math.min(progress, OUTLIER_TOLERANCE_SCALE * movementTolerance / maxMovement);
+		progress = Math.min(progress, OUTLIER_TOLERANCE_SCALE * forceTolerance / maxForce);
+		layoutProgress = Math.max(layoutProgress, Math.min(0.99, Math.max(Double.MIN_VALUE, progress)));
+		return settledSweeps >= SETTLED_SWEEPS || stableSummary;
+	}
+
+	/**
+	 * Compare global link-length and sampled pair-distance summaries with the
+	 * preceding interval. Motion and force bounds must hold in every sweep of
+	 * each accepted interval.
+	 *
+	 * @return whether the structure has been stable for enough intervals
+	 */
+	private boolean updateStructureSummary() {
+		double rUniv = getUniverseRadius();
+		double linkSum = 0.0;
+		double linkSum2 = 0.0;
+		double extentSum2 = 0.0;
+		long linkCount = 0;
+		int nReferences = Math.min(nNodes, SHAPE_REFERENCE_NODES);
+		for (int i = 0; i < nNodes; i++) {
+			for (int neighbor : geometry.out[i]) {
+				if (neighbor == i)
+					continue;
+				double distance = nodes[i].distance(nodes[neighbor]) / rUniv;
+				linkSum += distance;
+				linkSum2 += distance * distance;
+				linkCount++;
+			}
+			for (int k = 0; k < nReferences; k++) {
+				int reference = referenceNode(k, nReferences);
+				extentSum2 += nodes[i].distance2(nodes[reference]) / (rUniv * rUniv);
+			}
+		}
+		double[] summary = {
+				linkCount == 0 ? 0.0 : linkSum / linkCount,
+				linkCount == 0 ? 0.0 : Math.sqrt(linkSum2 / linkCount),
+				Math.sqrt(extentSum2 / nNodes / nReferences)
+		};
+		boolean stable = previousSummary != null && summaryIntervalValid
+				&& linkCount > 0 && summary[0] > 0.0 && summary[2] > 0.0;
+		for (int i = 0; i < summary.length; i++) {
+			if (!Double.isFinite(summary[i]))
+				throw new IllegalStateException("Non-finite network layout structure summary");
+			if (previousSummary != null && Math.abs(summary[i] - previousSummary[i])
+					> SUMMARY_TOLERANCE * Math.max(summary[i], previousSummary[i]))
+				stable = false;
+		}
+		previousSummary = summary;
+		stableSummaryIntervals = stable ? stableSummaryIntervals + 1 : 0;
+		return stableSummaryIntervals >= STABLE_SUMMARY_INTERVALS;
+	}
+
+	/**
+	 * Get the index of the {@code k}-th of {@code nReferences} reference nodes,
+	 * evenly sampled across all nodes, for comparing distances between sweeps.
+	 *
+	 * @param k           the index of the reference
+	 * @param nReferences the number of references
+	 * @return the index of the reference node
+	 */
+	private int referenceNode(int k, int nReferences) {
+		return (int) ((double) k * nNodes / nReferences);
+	}
+
+	/**
+	 * Compare distances to evenly sampled reference nodes with the previous
+	 * completed sweep. Per-node and aggregate bounds prevent a small average
+	 * change from hiding a moving node.
+	 *
+	 * @param tolerance normalized RMS distance-change tolerance
+	 * @return whether the sampled shape has remained stable
+	 */
+	private boolean hasStableShape(double tolerance) {
+		double rUniv = getUniverseRadius();
+		int nReferences = Math.min(nNodes, SHAPE_REFERENCE_NODES);
+		if (shapeDistances == null)
+			shapeDistances = new double[nNodes * nReferences];
+		double sumChange = 0.0;
+		double maxNodeChange = 0.0;
+		for (int i = 0; i < nNodes; i++) {
+			double nodeChange = 0.0;
+			for (int k = 0; k < nReferences; k++) {
+				int reference = referenceNode(k, nReferences);
+				int index = i * nReferences + k;
+				double distance = nodes[i].distance(nodes[reference]) / rUniv;
+				double change = distance - shapeDistances[index];
+				shapeDistances[index] = distance;
+				nodeChange += change * change;
+			}
+			nodeChange /= nReferences;
+			sumChange += nodeChange;
+			maxNodeChange = Math.max(maxNodeChange, nodeChange);
+		}
+		boolean stable = hasShapeReference && Math.sqrt(sumChange / nNodes) < tolerance
+				&& Math.sqrt(maxNodeChange) < SHAPE_OUTLIER_SCALE * tolerance;
+		hasShapeReference = true;
+		return stable;
+	}
+
+	/**
+	 * Get the number of spatial dimensions of the layout.
+	 *
+	 * @return {@code 2} or {@code 3}
+	 */
+	protected abstract int getDimension();
+
+	/**
+	 * Get the baseline radius of the layout universe, which sets the natural length
+	 * scale of the forces and normalizes forces and movements.
+	 *
+	 * @return the radius of the universe
+	 */
+	protected abstract double getUniverseRadius();
+
+	/**
+	 * Copy the coordinates of {@code node} into {@code dest}, starting at
+	 * {@code offset}, with {@link #getDimension()} entries.
+	 *
+	 * @param node   the node
+	 * @param dest   the destination array
+	 * @param offset the index of the first coordinate in {@code dest}
+	 */
+	protected abstract void copyCoordinates(N node, double[] dest, int offset);
+
+	/**
+	 * Prepare the spatial approximation for the next part of a sweep. Large
+	 * networks rebuild the Barnes-Hut {@link #tree} from the current node
+	 * positions.
+	 *
+	 * @see #getBarnesHutThreshold()
+	 */
+	public void prepareSweep() {
+		useBarnesHut = nNodes >= getBarnesHutThreshold();
+		treeNeedsRebuild = false;
+		if (!useBarnesHut)
+			return;
+		int dim = getDimension();
+		if (tree == null)
+			tree = new BarnesHutTree(dim);
+		if (treePos.length < dim * nNodes)
+			treePos = new double[dim * nNodes];
+		double maxR = 0.0;
+		for (int i = 0; i < nNodes; i++) {
+			copyCoordinates(nodes[i], treePos, dim * i);
+			maxR = Math.max(maxR, nodes[i].getR());
+		}
+		treeMargin = 2.0 * maxR;
+		tree.build(treePos, nNodes);
+	}
+
+	/**
+	 * Calculate the long-range repulsion of a node due to a distant cell of the
+	 * Barnes-Hut {@link #tree}, which is approximated by a multipole expansion
+	 * about the center of mass of the cell up to the second moments
+	 * (quadrupole). The repulsion of a single node at (unscaled) distance vector
+	 * {@code v} is {@code R<sup>2</sup> v/|v|<sup>2</sup>}, i.e. the gradient of
+	 * {@code R<sup>2</sup> log|v|}, where {@code R} denotes the radius of the
+	 * universe. The linear part of the force is exact and handled separately. The
+	 * coefficients of the force are stored in {@link #farForce} and
+	 * {@link #farQuad}.
+	 * <p>
+	 * With {@code Q} denoting the second moments of the cell about its center of
+	 * mass, the expansion of the force is
+	 * {@code R<sup>2</sup> [(m + (4 v<sup>T</sup>Qv/d<sup>2</sup> - tr Q)/d<sup>2</sup>) v - 2 Qv/d<sup>2</sup>]/d<sup>2</sup>}
+	 * for a cell with {@code m} nodes at distance {@code d=|v|}.
+	 *
+	 * @param mass  the number of nodes in the cell
+	 * @param dist2 the squared distance from the center of mass of the cell
+	 * @param vQv   the quadratic form {@code v<sup>T</sup>Qv} of the distance vector
+	 * @param trQ   the trace of the second moments
+	 */
+	protected void farField(double mass, double dist2, double vQv, double trQ) {
+		double rUniv = getUniverseRadius();
+		double r2 = rUniv * rUniv;
+		double id2 = 1.0 / dist2;
+		double s = vQv * id2;
+		farForce = r2 * id2 * (mass + (4.0 * s - trQ) * id2);
+		farQuad = 2.0 * r2 * id2 * id2;
+	}
+
+	/**
+	 * Get the minimum network size for using the spatial approximation.
+	 *
+	 * @return the minimum number of nodes
+	 */
+	protected int getBarnesHutThreshold() {
+		return BARNES_HUT_MIN_NODES;
 	}
 
 	/**
@@ -607,34 +1289,28 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	public abstract void initNodes(double pnorm, double nnorm, double unitradius);
 
 	/**
-	 * Relax the potential energy a single node with index {@code nodeidx} by
-	 * adjusting its position. The potential energy increases proportional to
-	 * {@code D} where {@code D} denotes the distance to its <em>neighbours</em> and
-	 * decreases proportional to {@code 1/D<sup>2</sup>} where {@code D} refers to
-	 * the distance from <em>all other</em> nodes.
+	 * Relax a node by adjusting its position in response to attraction from its
+	 * neighbours and repulsion from other nodes.
 	 * 
 	 * @param nodeidx the index of the node to relax
-	 * @return the change in potential energy
 	 */
-	public abstract double relax(int nodeidx);
+	public abstract void relax(int nodeidx);
 
 	/**
 	 * Relaxes the network node with index {@code nodeidx}. The attraction and
-	 * repulsion forces act on the node for a time interval {@code dt}, which limits
-	 * the changes in the position of the node.
+	 * repulsion forces act on the node for a time interval {@code dt}. The actual
+	 * step is bounded and may be reduced to damp oscillations.
 	 * 
 	 * @param nodeidx the index of the node to relax
 	 * @param dt      the time interval
-	 * @return the change in potential energy
 	 * 
 	 * @see Network#relax(int)
 	 */
-	public abstract double relax(int nodeidx, double dt);
+	public abstract void relax(int nodeidx, double dt);
 
 	/**
-	 * Calculate the potential energy based on repulsion for the node with index
-	 * {@code nodeidx}. Return the net repulsion (overall direction and magnitude)
-	 * acting on it in {@link #repulsion}. Implementations may include additional
+	 * Calculate the net repulsion (overall direction and magnitude) acting on the
+	 * node with index {@code nodeidx} and store it in {@link #repulsion}. Implementations may include additional
 	 * short-range penalties here, for example to discourage overlap between nodes
 	 * with finite size.
 	 * 
@@ -645,19 +1321,17 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 * universe.
 	 * 
 	 * @param nodeidx the index of the node to relax
-	 * @return the potential energy of the node
 	 */
-	protected abstract double repulsion(int nodeidx);
+	protected abstract void repulsion(int nodeidx);
 
 	/**
-	 * Calculate the potential energy based on attraction to its neighbours for the
-	 * node with index {@code nodeidx}. Return the net attraction (overall direction
-	 * and magnitude) acting on it in {@link #attraction}.
+	 * Calculate the net attraction (overall direction and magnitude) of the node
+	 * with index {@code nodeidx} to its neighbours and store it in
+	 * {@link #attraction}.
 	 * 
 	 * @param nodeidx the index of the node to relax
-	 * @return the potential energy of the node
 	 */
-	protected abstract double attraction(int nodeidx);
+	protected abstract void attraction(int nodeidx);
 
 	/**
 	 * Add the finishing touches to the graph layout:
@@ -679,27 +1353,59 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	}
 
 	/**
-	 * The timeout for layout calculations. The default is 5 sec. The layouting
-	 * process is stopped if it exceeds this time.
+	 * The minimum default timeout for layout calculations in milliseconds.
 	 */
-	protected int layoutTimeout = 5000;
+	private static final int DEFAULT_LAYOUT_TIMEOUT = 5000;
 
 	/**
-	 * Set the timeout for layout calculations.
+	 * The minimum default timeout, or the explicitly configured timeout, in
+	 * milliseconds.
+	 */
+	protected int layoutTimeout = DEFAULT_LAYOUT_TIMEOUT;
+
+	/**
+	 * Whether an explicit timeout overrides the size-aware default.
+	 */
+	private boolean layoutTimeoutConfigured;
+
+	/**
+	 * Maximum node count used when scaling the default timeout.
+	 */
+	private static final int TIMEOUT_SIZE_LIMIT = 2000;
+
+	/**
+	 * Default layout time in milliseconds per node, subject to the minimum and
+	 * maximum timeouts.
+	 */
+	private static final int TIMEOUT_PER_NODE = 20;
+
+	/**
+	 * Set an explicit timeout for layout calculations, overriding the size-aware
+	 * default.
 	 * 
-	 * @param msec the timeout in milliseconds
+	 * @param msec the timeout in milliseconds, or {@code 0} or less to restore the
+	 *             size-aware default
 	 */
 	public void setLayoutTimout(int msec) {
+		if (msec <= 0) {
+			layoutTimeout = DEFAULT_LAYOUT_TIMEOUT;
+			layoutTimeoutConfigured = false;
+			return;
+		}
 		layoutTimeout = msec;
+		layoutTimeoutConfigured = true;
 	}
 
 	/**
-	 * Get the timeout for layout calculations.
+	 * Get the timeout for layout calculations. Unless explicitly configured, it
+	 * increases with the network size from 5 seconds to at most 40 seconds.
 	 * 
 	 * @return the timeout in milliseconds
 	 */
 	public int getLayoutTimout() {
-		return layoutTimeout;
+		if (layoutTimeoutConfigured)
+			return layoutTimeout;
+		return Math.max(layoutTimeout, TIMEOUT_PER_NODE * Math.min(geometry.getSize(), TIMEOUT_SIZE_LIMIT));
 	}
 
 	/**

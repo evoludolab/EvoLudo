@@ -37,9 +37,7 @@ import org.evoludo.simulator.ColorMap3D;
 import org.evoludo.simulator.EvoLudo;
 import org.evoludo.simulator.Network3D;
 import org.evoludo.simulator.geometries.AbstractGeometry;
-import org.evoludo.simulator.geometries.GeometryType;
 
-import com.google.gwt.core.client.Duration;
 import com.google.gwt.core.client.Scheduler;
 
 import thothbot.parallax.core.shared.cameras.Camera;
@@ -82,9 +80,6 @@ public class Network3DGWT extends Network3D {
 	@Override
 	public void reset() {
 		cancelLayout();
-		nextLayoutNode = 0;
-		layout = null;
-		prevLayout = Integer.MIN_VALUE;
 		worldView = null;
 		links = null;
 		super.reset();
@@ -219,111 +214,25 @@ public class Network3DGWT extends Network3D {
 	}
 
 	/**
-	 * Helper variable to keep track of the time spent layouting the network.
+	 * Identifies the current layout so callbacks from an earlier layout cannot
+	 * continue a newly started one.
 	 */
-	Duration layout;
+	private int layoutGeneration;
 
 	/**
-	 * Time when last layout update was processed.
+	 * {@inheritDoc}
+	 * <p>
+	 * The layout proceeds in slices of at most {@link #MAX_SLICE_MSEC}
+	 * milliseconds scheduled on the browser's event loop, which keeps the GUI
+	 * responsive.
 	 */
-	int prevLayout;
-
-	/**
-	 * Minimum delay in milliseconds between subsequent updates of the layout in the
-	 * GUI. This is used to throttle the animated layout process to a default of at
-	 * most 20 updates per second.
-	 */
-	protected static final int MIN_DELAY_ANIMATE_MSEC = 50;
-
 	@Override
 	public void doLayout(LayoutListener ll) {
-		if (isRunning)
-			// layouting process already running
+		// requests while a layout is running must not invalidate it
+		if (!startLayout(ll))
 			return;
-		Status stat = getStatus();
-		if (stat == Status.HAS_LAYOUT || stat == Status.NO_LAYOUT || stat == Status.HAS_MESSAGE)
-			return;
-		this.listener = ll;
-		doLayoutPrep();
-		if (stat == Status.NEEDS_LAYOUT && geometry.isType(GeometryType.WELLMIXED)) {
-			completeLayout();
-			return;
-		}
-		layout = new Duration();
-		prevLayout = Integer.MIN_VALUE;
-		Scheduler.get().scheduleFixedDelay(this::doLayoutStep, 5);
-	}
-
-	/**
-	 * Helper variable to store the index of the node that needs to be processed
-	 * next. This is to prevent the GUI from becoming unresponsive and allow the
-	 * layouting process to resume after relaxing a fixed number of nodes.
-	 * 
-	 * @see #MAX_LINKS_PER_STEP
-	 */
-	protected int nextLayoutNode = 0;
-
-	/**
-	 * The minimum number of links to process in one step. After
-	 * {@code MAX_LINKS_PER_STEP} links have been processed the next node to
-	 * continue is stored in {@link #nextLayoutNode} and control is returned to the
-	 * event loop, which prevents the GUI from becoming unresponsive. With
-	 * wall-clock slicing this acts as a secondary guard against very cheap large
-	 * batches.
-	 */
-	protected static final int MAX_LINKS_PER_STEP = 2000;
-
-	/**
-	 * Maximum time in milliseconds spent in a single scheduler slice. Bounding
-	 * layout work by wall-clock time keeps browser input responsive even for very
-	 * large networks.
-	 */
-	protected static final double MAX_LAYOUT_SLICE_MSEC = 20.0;
-
-	/**
-	 * Perform a single step in the layouting process by relaxing nodes
-	 * sequentially. Returns {@code false} once the layouting process has completed,
-	 * i.e. reached the desired accuracy or the time out.
-	 * 
-	 * @return {@code true} if the layouting process should continue
-	 */
-	protected boolean doLayoutStep() {
-		if (!isRunning)
-			return false;
-		double sliceStart = Duration.currentTimeMillis();
-		int nLinksDone = 0;
-		for (int n = nextLayoutNode; n < nNodes; n++) {
-			potential += relax(n);
-			nLinksDone += geometry.out[n].length;
-			if (nLinksDone > MAX_LINKS_PER_STEP || Duration.currentTimeMillis() - sliceStart > MAX_LAYOUT_SLICE_MSEC) {
-				nextLayoutNode = n + 1;
-				int elapsed = layout.elapsedMillis();
-				if (elapsed - prevLayout > MIN_DELAY_ANIMATE_MSEC) {
-					listener.layoutUpdate(layoutProgress);
-					prevLayout = elapsed;
-				}
-				return isRunning;
-			}
-		}
-		nextLayoutNode = 0;
-
-		potential *= norm;
-		double adjust = Math.abs(potential - prevPotential);
-		prevPotential = potential;
-		potential = 0.0;
-		prevAdjust = Math.min(prevAdjust, adjust);
-		updateLayoutProgress(adjust);
-
-		int elapsed = layout.elapsedMillis();
-		if (adjust < accuracy || elapsed > layoutTimeout) { // layoutTimeout provides emergency exit
-			completeLayout();
-			return false;
-		}
-		if (elapsed - prevLayout > MIN_DELAY_ANIMATE_MSEC) {
-			listener.layoutUpdate(layoutProgress);
-			prevLayout = layout.elapsedMillis();
-		}
-		return isRunning;
+		int generation = ++layoutGeneration;
+		Scheduler.get().scheduleIncremental(() -> generation == layoutGeneration && layoutSlice(MAX_SLICE_MSEC));
 	}
 
 	@Override

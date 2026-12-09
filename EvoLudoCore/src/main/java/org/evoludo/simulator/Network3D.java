@@ -63,7 +63,6 @@ public abstract class Network3D extends Network<Node3D> {
 	protected Network3D(EvoLudo engine, AbstractGeometry geometry) {
 		// network is shared between different graphs - cannot set listener here!
 		super(engine, geometry);
-		accuracy = 1e-5;
 	}
 
 	@Override
@@ -188,14 +187,14 @@ public abstract class Network3D extends Network<Node3D> {
 	}
 
 	/**
-	 * Helper variable to store intermediate results when considering the potential
-	 * energy resulting from the attraction between neighbouring nodes.
+	 * Helper variable to store the net attraction force acting on the node
+	 * that is currently relaxed.
 	 */
 	private final Vector3D attraction = new Vector3D();
 
 	/**
-	 * Helper variable to store intermediate results when considering the potential
-	 * energy resulting from the repulsion between nodes.
+	 * Helper variable to store the net repulsion force acting on the node
+	 * that is currently relaxed.
 	 */
 	private final Vector3D repulsion = new Vector3D();
 
@@ -203,6 +202,37 @@ public abstract class Network3D extends Network<Node3D> {
 	 * Temporary storage for the directional vector connecting two nodes.
 	 */
 	private final Vector3D vec = new Vector3D();
+
+	/**
+	 * Opening angle used for the 3D Barnes-Hut approximation.
+	 */
+	private static final double BARNES_HUT_THETA = 0.2;
+
+	/**
+	 * Minimum size at which the more conservative 3D tree is worthwhile.
+	 */
+	private static final int BARNES_HUT_3D_MIN_NODES = 8192;
+
+	/**
+	 * Normalized residual force below which 3D steps are gradually reduced.
+	 */
+	private static final double COOLING_FORCE = 0.002;
+
+	/**
+	 * Smallest global step multiplier used while cooling a 3D layout.
+	 */
+	private static final double MIN_COOLING_SCALE = 0.1;
+
+	/**
+	 * Normalized RMS movement allowed for convergence in 3D.
+	 */
+	private static final double MOVEMENT_TOLERANCE = 0.0005;
+
+	/**
+	 * Normalized RMS residual force allowed for convergence in 3D, paired with
+	 * {@link #MOVEMENT_TOLERANCE} to guard against cooling-induced stops.
+	 */
+	private static final double FORCE_TOLERANCE = 0.002;
 
 	/**
 	 * The baseline size of the 3D universe.
@@ -227,64 +257,192 @@ public abstract class Network3D extends Network<Node3D> {
 	private static final double MIN_DISTANCE2 = MIN_DISTANCE * MIN_DISTANCE;
 
 	@Override
-	public double relax(int nodeidx) {
-		return relax(nodeidx, 1.6);
+	protected double getMovementTolerance() {
+		return MOVEMENT_TOLERANCE;
 	}
 
 	@Override
-	public double relax(int nodeidx, double dt) {
-		double energy = repulsion(nodeidx);
-		energy += attraction(nodeidx);
+	protected double getForceTolerance() {
+		return FORCE_TOLERANCE;
+	}
+
+	@Override
+	protected int getDimension() {
+		return 3;
+	}
+
+	@Override
+	protected double getUniverseRadius() {
+		return UNIVERSE_RADIUS;
+	}
+
+	@Override
+	protected void copyCoordinates(Node3D node, double[] dest, int offset) {
+		dest[offset] = node.getX();
+		dest[offset + 1] = node.getY();
+		dest[offset + 2] = node.getZ();
+	}
+
+	@Override
+	public void relax(int nodeidx) {
+		relax(nodeidx, 4.0);
+	}
+
+	@Override
+	public void relax(int nodeidx, double dt) {
+		repulsion(nodeidx);
+		attraction(nodeidx);
 		repulsion.scale(1.0 / geometry.getSize());
 		repulsion.add(attraction);
-		// final double delta = repulsion.length();
-		// // empirical constant - choose as big as possible to speed things up but
-		// small
-		// // enough to allow convergence (prevent excessive wiggling of nodes)
-		// if (delta > dt)
-		// dt /= delta;
-		// // the displacement is at most dt
-		// repulsion.scale(dt);
-		double delta = Math.min(dt / repulsion.length(), dt);
+		double force = repulsion.length();
+		dt *= adaptStep(nodeidx, repulsion.getX(), repulsion.getY(), repulsion.getZ());
+		dt *= Math.min(1.0, Math.max(MIN_COOLING_SCALE, rmsForce / COOLING_FORCE));
+		double delta = force > 1.0 ? dt / force : dt;
 		repulsion.scale(delta);
+		recordMotion(nodeidx, force, repulsion.length());
 		nodes[nodeidx].shift(repulsion);
-		return energy;
+		if (useBarnesHut)
+			tree.shift(nodeidx, repulsion.getX(), repulsion.getY(), repulsion.getZ());
 	}
 
 	@Override
-	protected double repulsion(int nodeidx) {
+	protected int getBarnesHutThreshold() {
+		return BARNES_HUT_3D_MIN_NODES;
+	}
+
+	@Override
+	protected void repulsion(int nodeidx) {
 		repulsion.set(0.0, 0.0, 0.0);
-		double npot = 0.0;
-		Node3D node = nodes[nodeidx];
+		if (useBarnesHut) {
+			treeRepulsion(nodeidx);
+			return;
+		}
 		for (int i = 0; i < nNodes; i++) {
 			if (i == nodeidx)
 				continue;
-			Node3D nodei = nodes[i];
-			double dist = pairDistance(nodei, node, i, nodeidx);
-			double overlapDepth = node.getR() + nodei.getR() - dist;
-			// force decreases with 1/distance^2 - correct for size of spheres
-			// double dist = Math.max(0.0001, (vec.length()-(radius+node.radius))*IR);
-			double scaledDist = Math.max(MIN_SCALED_DISTANCE, dist * IR);
-			// force becomes attractive if (scaled) distance exceeds 1 to prevent
-			// disconnected graphs from flying apart.
-			// zero is set at distance 1. assumes equal charges of 1.
-			npot -= 2.0 - 1.0 / scaledDist - scaledDist;
-			double force = 1.0 / (scaledDist * scaledDist) - 1.0;
-			if (overlapDepth > 0.0) {
-				double normalizedOverlap = overlapDepth * IR;
-				npot += 0.5 * HARD_CORE_STIFFNESS * normalizedOverlap * normalizedOverlap;
-				force += HARD_CORE_STIFFNESS * overlapDepth * IR2 / dist;
-			}
-			vec.scale(force);
-			repulsion.add(vec);
+			pairRepulsion(nodeidx, i, true);
 		}
-		return npot;
+	}
+
+	/**
+	 * Calculate the repulsion of node {@code nodeidx} based on the Barnes-Hut
+	 * {@link #tree}. Cells that are sufficiently far away are approximated by
+	 * their center of mass, while the nodes in nearby leaf cells interact
+	 * individually, see {@link #pairRepulsion(int, int, boolean)}. The net repulsion is
+	 * added to {@link #repulsion}.
+	 * <p>
+	 * The linear part of the force, which turns repulsion into attraction for
+	 * distant nodes, only depends on the center of mass of all nodes and is hence
+	 * exact. Only the part decaying with {@code 1/distance} is approximated, see
+	 * {@link #farField(double, double, double, double)}. The {@link #tree}
+	 * tracks the current positions of all nodes, see {@link #relax(int, double)}.
+	 * Otherwise, the delayed response of the far field to moving nodes causes the
+	 * layout to oscillate.
+	 * <p>
+	 * <strong>Note:</strong> the traversal mirrors the one in
+	 * {@link Network2D} but is deliberately not shared. This is the hot path of
+	 * layouting and a shared traversal with dimension-specific hooks was measurably
+	 * slower.
+	 *
+	 * @param nodeidx the index of the node
+	 */
+	private void treeRepulsion(int nodeidx) {
+		Node3D node = nodes[nodeidx];
+		double x = node.getX();
+		double y = node.getY();
+		double z = node.getZ();
+		int nCells = tree.getNCells();
+		int[] order = tree.getOrder();
+		int[] start = tree.getStart();
+		int[] end = tree.getEnd();
+		int[] skip = tree.getSkip();
+		double[] size = tree.getSize();
+		double[] drift = tree.getDrift();
+		double[] com = tree.getCom();
+		boolean[] leaf = tree.getLeaf();
+		double[] mom2 = tree.getMom2();
+		int rank = tree.getRank()[nodeidx];
+		double itheta = 1.0 / BARNES_HUT_THETA;
+		// linear part of the force due to all other nodes, exact and up to date
+		// because the root cell contains all nodes
+		repulsion.set(nNodes * (com[0] - x), nNodes * (com[1] - y), nNodes * (com[2] - z));
+		int c = 0;
+		while (c < nCells) {
+			// cells containing the node itself are never approximated
+			if (rank < start[c] || rank >= end[c]) {
+				double dx = x - com[3 * c];
+				double dy = y - com[3 * c + 1];
+				double dz = z - com[3 * c + 2];
+				double dist2 = dx * dx + dy * dy + dz * dz;
+				double open = Math.max(size[c] * itheta, Math.sqrt(3.0) * size[c] + treeMargin)
+						+ 2.0 * drift[c];
+				if (dist2 > open * open) {
+					// approximate cell by its center of mass with quadrupole correction
+					// second moments about center of mass
+					int mass = end[c] - start[c];
+					double cx = com[3 * c];
+					double cy = com[3 * c + 1];
+					double cz = com[3 * c + 2];
+					int cm = 6 * c;
+					double qxx = mom2[cm] - mass * cx * cx;
+					double qxy = mom2[cm + 1] - mass * cx * cy;
+					double qxz = mom2[cm + 2] - mass * cx * cz;
+					double qyy = mom2[cm + 3] - mass * cy * cy;
+					double qyz = mom2[cm + 4] - mass * cy * cz;
+					double qzz = mom2[cm + 5] - mass * cz * cz;
+					double qx = qxx * dx + qxy * dy + qxz * dz;
+					double qy = qxy * dx + qyy * dy + qyz * dz;
+					double qz = qxz * dx + qyz * dy + qzz * dz;
+					farField(mass, dist2, dx * qx + dy * qy + dz * qz, qxx + qyy + qzz);
+					repulsion.add(farForce * dx - farQuad * qx, farForce * dy - farQuad * qy,
+							farForce * dz - farQuad * qz);
+					c = skip[c];
+					continue;
+				}
+			}
+			if (!leaf[c]) {
+				c++;
+				continue;
+			}
+			for (int k = start[c]; k < end[c]; k++) {
+				int i = order[k];
+				if (i != nodeidx)
+					pairRepulsion(nodeidx, i, false);
+			}
+			c = skip[c];
+		}
+	}
+
+	/**
+	 * Calculate the repulsion of node {@code nodeidx} due to node {@code i}, add
+	 * it to {@link #repulsion}. Overlapping nodes are additionally subject to the
+	 * hard-core penalty, see {@link #HARD_CORE_STIFFNESS}.
+	 *
+	 * @param nodeidx the index of the node
+	 * @param i       the index of the other node
+	 * @param linear  {@code true} to include the linear part of the force, which
+	 *                {@link #treeRepulsion(int)} accounts for separately
+	 */
+	private void pairRepulsion(int nodeidx, int i, boolean linear) {
+		Node3D node = nodes[nodeidx];
+		Node3D nodei = nodes[i];
+		double dist = pairDistance(nodei, node, i, nodeidx);
+		double overlapDepth = node.getR() + nodei.getR() - dist;
+		// ensure positive distance to avoid divisions by zero
+		double scaledDist = Math.max(MIN_SCALED_DISTANCE, dist * IR);
+		// force becomes attractive if (scaled) distance exceeds 1 to prevent
+		// disconnected graphs from flying apart.
+		// zero is set at distance 1. assumes equal charges of 1.
+		double force = 1.0 / (scaledDist * scaledDist) - (linear ? 1.0 : 0.0);
+		if (overlapDepth > 0.0)
+			force += HARD_CORE_STIFFNESS * overlapDepth * IR2 / dist;
+		vec.scale(force);
+		repulsion.add(vec);
 	}
 
 	@Override
-	protected double attraction(int nodeidx) {
+	protected void attraction(int nodeidx) {
 		attraction.set(0.0, 0.0, 0.0);
-		double npot = 0.0;
 		Node3D node = nodes[nodeidx];
 		int nOut = geometry.out[nodeidx].length;
 		int[] neighs = geometry.out[nodeidx];
@@ -292,16 +450,14 @@ public abstract class Network3D extends Network<Node3D> {
 			Node3D nodei = nodes[neighs[i]];
 			double dist = pairDistance(node, nodei, nodeidx, neighs[i]);
 			double gap = dist - node.getR() - nodei.getR();
-			// force increases linearly with distance - correct for size of spheres
-			npot += gap * gap * IR2;
 			vec.scale(gap / dist);
 			attraction.add(vec);
 		}
 		if (geometry.isUndirected()) {
 			if (nOut == 0)
-				return 0.0;
+				return;
 			attraction.scale(1.0 / nOut);
-			return npot;
+			return;
 		}
 		// note: in directed networks, undirected links are counted twice
 		int nIn = geometry.in[nodeidx].length;
@@ -310,16 +466,13 @@ public abstract class Network3D extends Network<Node3D> {
 			Node3D nodei = nodes[neighs[i]];
 			double dist = pairDistance(node, nodei, nodeidx, neighs[i]);
 			double gap = dist - node.getR() - nodei.getR();
-			// force increases linearly with distance - correct for size of spheres
-			npot += gap * gap * IR2;
 			vec.scale(gap / dist);
 			attraction.add(vec);
 		}
 		int nTot = nOut + nIn;
 		if (nTot == 0)
-			return 0.0;
+			return;
 		attraction.scale(1.0 / nTot);
-		return npot;
 	}
 
 	/**
@@ -378,6 +531,7 @@ public abstract class Network3D extends Network<Node3D> {
 	 */
 	@Override
 	public void finishLayout() {
+		treeNeedsRebuild = true;
 		Vector3D com = new Vector3D();
 		for (Node3D node : nodes)
 			com.shift(node);

@@ -1050,6 +1050,20 @@ public class ArrayMath {
 	}
 
 	/**
+	 * Copy the boolean array/vector <code>src</code> to <code>dst</code>.
+	 * 
+	 * @param src the <code>boolean[]</code> source vector
+	 * @param dst the <code>boolean[]</code> destination vector
+	 * @return the vector <code>dst</code>
+	 */
+	public static boolean[] copy(boolean[] src, boolean[] dst) {
+		if (dst == null || dst.length < src.length)
+			dst = new boolean[src.length];
+		System.arraycopy(src, 0, dst, 0, src.length);
+		return dst;
+	}
+
+	/**
 	 * Copy the integer array/vector <code>src</code> to <code>dst</code>.
 	 * 
 	 * @param src the <code>int[]</code> source vector

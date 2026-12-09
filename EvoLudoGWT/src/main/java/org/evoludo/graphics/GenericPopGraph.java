@@ -240,7 +240,7 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	protected Label label;
 
 	/**
-	 * Timestamp when the current non-animated layout started.
+	 * Timestamp when the current layout started.
 	 */
 	private double layoutStartedAt = Double.NaN;
 
@@ -448,6 +448,8 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 		// geometry (and network) may be null for ODE or SDE models
 		if (network != null)
 			network.reset();
+		if (!Double.isNaN(layoutStartedAt))
+			view.displayLayoutStatus(null);
 		layoutStartedAt = Double.NaN;
 		clearMessage();
 		invalidated = true;
@@ -457,29 +459,52 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 
 	@Override
 	public synchronized void layoutUpdate(double progress) {
+		double remaining = updateLayoutStatus();
 		if (hasAnimatedLayout()) {
 			if (progress > 0.0)
 				layoutNetwork();
 			return;
 		}
+		displayMessage(remaining <= 0.0 ? "Rendering network..."
+				: "Laying out network: time-out in " + Formatter.formatFix(remaining, 0) + "s.", false);
+	}
+
+	/**
+	 * Report the layout, or the rendering phase, in the status line. The fast-node
+	 * count and the remaining time are only included if the count tracks the
+	 * progress of the layout, see {@link Network#isLayoutProgressTracked()}.
+	 *
+	 * @return the remaining layout time in seconds
+	 */
+	private double updateLayoutStatus() {
 		if (Double.isNaN(layoutStartedAt))
 			layoutStartedAt = Duration.currentTimeMillis();
 		double elapsed = Duration.currentTimeMillis() - layoutStartedAt;
 		double remaining = Math.max(0.0, (network.getLayoutTimout() - elapsed) / 1000.0);
-		double displayProgress = progress > 0.0 ? Math.max(progress, 0.00005) : 0.0;
 		String message;
-		if (remaining <= 0.0) {
+		if (remaining <= 0.0)
 			message = "Rendering network...";
-		} else {
-			message = "Laying out network...  " + Formatter.formatPercentFix(displayProgress, 2) + " relaxed, "
-					+ Formatter.formatFix(remaining, 1) + " s remaining.";
-		}
-		displayMessage(message, false);
+		else if (network.isLayoutProgressTracked())
+			message = "Laying out network: " + network.getLayoutFastNodes() + "/" + network.size()
+					+ " fast nodes, time-out in " + Formatter.formatFix(remaining, 0) + "s.";
+		else
+			message = "Laying out network...";
+		view.displayLayoutStatus(message);
+		return remaining;
+	}
+
+	@Override
+	public synchronized void layoutUpdatePartial(double progress) {
+		if (hasAnimatedLayout())
+			updateLayoutStatus();
+		else
+			layoutUpdate(progress);
 	}
 
 	@Override
 	public synchronized void layoutComplete() {
 		layoutStartedAt = Double.NaN;
+		view.displayLayoutStatus(null);
 		if (!isAttached() || network == null || geometry == null) {
 			clearMessage();
 			view.layoutComplete();

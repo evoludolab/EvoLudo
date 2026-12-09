@@ -5,6 +5,8 @@ All notable project revisions are listed here in reverse chronological order.
 ## Unreleased
 
 ### GUI changes:
+- Improved 2D and 3D network layouts: better initialization and damping, Barnes-Hut repulsion for large networks, and graph-agnostic convergence checks. Layouts finish when node movement and residual forces remain small, when the sampled shape is stable regardless of rotation, or when link lengths and sampled extent remain stable across two intervals while motion and forces stay bounded. Animated updates show complete sweeps; the default timeout scales with network size (20 seconds at 1,000 nodes).
+- During layout, the status line shows the number of fast nodes (moving more than half a node diameter per sweep) and the remaining time; final force and movement diagnostics are logged on completion or timeout.
 - Scale 3D network link thickness with the average displayed node diameter, capped to prevent overly thick links.
 
 ## [`v2.2.5`](https://github.com/evoludolab/EvoLudo/releases/tag/v2.2.5) (2026-06-09) Public release: [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.14591549.svg)](https://zenodo.org/doi/10.5281/zenodo.14591549)

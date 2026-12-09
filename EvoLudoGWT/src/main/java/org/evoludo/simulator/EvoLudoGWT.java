@@ -115,6 +115,19 @@ public class EvoLudoGWT extends EvoLudo {
 		logger.config(msg);
 	}
 
+	/**
+	 * Display a transient layout diagnostic, or restore the normal status when
+	 * layouting finishes. Higher-severity messages retain precedence.
+	 *
+	 * @param message the layout status, or {@code null} to restore normal status
+	 */
+	public void displayLayoutStatus(String message) {
+		if (message == null)
+			gui.updateStatus();
+		else
+			gui.displayStatus(message);
+	}
+
 	@Override
 	public void execute(Directive directive) {
 		Scheduler.get().scheduleDeferred(() -> runGuarded("executing a deferred directive", directive::execute));

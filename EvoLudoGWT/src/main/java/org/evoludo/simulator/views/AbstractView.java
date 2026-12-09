@@ -365,6 +365,16 @@ public abstract class AbstractView<G extends AbstractGraph<?>> extends Composite
 	}
 
 	/**
+	 * Display a transient layout status for the active view.
+	 *
+	 * @param message the layout status, or {@code null} to restore normal status
+	 */
+	public void displayLayoutStatus(String message) {
+		if (isActive)
+			engine.displayLayoutStatus(message);
+	}
+
+	/**
 	 * Activate the view. This is called when the view is selected in the view
 	 * selector.
 	 */
