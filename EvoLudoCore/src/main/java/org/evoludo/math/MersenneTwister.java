@@ -300,11 +300,6 @@ public class MersenneTwister {
 	private static final double TWO_TO_53 = 9007199254740992.0;
 
 	/**
-	 * Constant: {@code 2^-24}.
-	 */
-	private static final double TWO_TO_NEG24 = 8.0 / TWO_TO_27;
-
-	/**
 	 * Constant: {@code 2^-25}.
 	 */
 	private static final double TWO_TO_NEG25 = 4.0 / TWO_TO_27;
@@ -1067,10 +1062,10 @@ public class MersenneTwister {
 				continue;
 			if (l < 0)
 				l += 4294967296L; // max int value
-			String s = String.valueOf(l);
-			while (s.length() < 10)
-				s = " " + s; // buffer
-			appendProgress(s + " ");
+			StringBuilder sb = new StringBuilder(String.valueOf(l));
+			while (sb.length() < 10)
+				sb.insert(0, ' '); // buffer
+			appendProgress(sb.toString() + " ");
 			if (j % 5 == 4)
 				logProgress();
 		}
@@ -1084,10 +1079,10 @@ public class MersenneTwister {
 			d = r.nextDouble();
 			if (!verbose)
 				continue;
-			String s = String.valueOf(l);
-			while (s.length() < 10)
-				s = " " + s; // buffer
-			appendProgress(s + " ");
+			StringBuilder sb = new StringBuilder(String.valueOf(d));
+			while (sb.length() < 10)
+				sb.insert(0, ' '); // buffer
+			appendProgress(sb.toString() + " ");
 			if (j % 5 == 4)
 				logProgress();
 		}
@@ -1099,17 +1094,18 @@ public class MersenneTwister {
 			d = r.nextDoubleHigh();
 			if (!verbose)
 				continue;
-			String s = String.valueOf(l);
-			while (s.length() < 10)
-				s = " " + s; // buffer
-			appendProgress(s + " ");
+			StringBuilder sb = new StringBuilder(String.valueOf(d));
+			while (sb.length() < 10)
+				sb.insert(0, ' '); // buffer
+			appendProgress(sb.toString() + " ");
 			if (j % 5 == 4)
 				logProgress();
 		}
 		diff = Math.abs(d - REFERENCE_DOUBLE_HIGH_1000);
 		appendProgress(
 				diff < 1e-12 ? "Passed! Δ=" + diff : "FAILED: expected " + REFERENCE_DOUBLE_HIGH_1000 + ", got " + d);
-		logger.info(buffer.toString());
+		if (logger.isLoggable(Level.INFO))
+			logger.info(buffer.toString());
 		buffer.setLength(0);
 	}
 
@@ -1143,7 +1139,8 @@ public class MersenneTwister {
 		appendProgress((twister < random ? "MersenneTwister" : "Random") + " wins - speedup is "
 				+ (twister < random ? (int) (100.0 * random / twister) * 0.01 : (int) (100.0 * twister / random) * 0.01)
 				+ " fold!");
-		logger.info(buffer.toString());
+		if (logger.isLoggable(Level.INFO))
+			logger.info(buffer.toString());
 		buffer.setLength(0);
 	}
 
@@ -1248,7 +1245,8 @@ public class MersenneTwister {
 		logProgress("\nGrab the first 1000 bytes -- must be same as nextBytes");
 		r = new MersenneTwister(SEED);
 		for (j = 0; j < 1000; j++) {
-			appendProgress((b = r.nextByte()) + " ");
+			b = r.nextByte();
+			appendProgress(b + " ");
 			if (b != bytes[j])
 				appendProgress("BAD ");
 			if (j % 16 == 15)
