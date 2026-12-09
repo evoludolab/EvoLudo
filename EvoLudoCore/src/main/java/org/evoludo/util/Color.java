@@ -506,6 +506,21 @@ public final class Color {
 	}
 
 	/**
+	 * Pack the non-negative components into {@code 0xAARRGGBB}. Each component
+	 * is capped at {@code 255}.
+	 *
+	 * @param alpha the alpha component
+	 * @param red   the red component
+	 * @param green the green component
+	 * @param blue  the blue component
+	 * @return the packed components
+	 */
+	private static int pack(int alpha, int red, int green, int blue) {
+		return Math.min(alpha, 255) << 24 | Math.min(red, 255) << 16 | Math.min(green, 255) << 8
+				| Math.min(blue, 255);
+	}
+
+	/**
 	 * Round the color component {@code value} down and clamp it to
 	 * {@code 0}&ndash;{@code 255}.
 	 *
