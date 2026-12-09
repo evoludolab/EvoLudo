@@ -5,6 +5,7 @@ All notable project revisions are listed here in reverse chronological order.
 ## Unreleased
 
 ### GUI changes:
+- Added a reusable, non-interactive `ProgressBar` widget in `org.evoludo.ui`, with an optional label and configurable sizing samples.
 - Added a feedback `Overlay` (`org.evoludo.ui`) that floats, centered, over a graph in a tooltip-style box and accepts additional widgets, together with `AbstractGraph.showOverlay(...)`, `updateOverlay(...)` and `hideOverlay()`. The box absorbs pointer events; outside it, the graph and its context menu remain accessible, though tooltips, double clicks/taps and node dragging are disabled while it is showing. Also fixed 3D graphs skipping widgets when moving them into the rendering panel.
 - Improved 2D and 3D network layouts: better initialization and damping, Barnes-Hut repulsion for large networks, and graph-agnostic convergence checks. Layouts finish when node movement and residual forces remain small, when the sampled shape is stable regardless of rotation, or when link lengths and sampled extent remain stable across two intervals while motion and forces stay bounded. Animated updates show complete sweeps; the default timeout scales with network size (20 seconds at 1,000 nodes).
 - During layout, the status line shows the number of fast nodes (moving more than half a node diameter per sweep) and the remaining time; final force and movement diagnostics are logged on completion or timeout.

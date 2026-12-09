@@ -534,6 +534,36 @@
 	pointer-events: auto;
 }
 
+.gwt-ProgressBar-labeled {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) max-content;
+	column-gap: 8px;
+	align-items: center;
+}
+
+.gwt-ProgressBar-bar {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	pointer-events: none;
+}
+
+.gwt-ProgressBar-label {
+	text-align: left;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.gwt-ProgressBar-label-sizer {
+	display: block;
+	height: 0;
+	visibility: hidden;
+}
+
+.gwt-Overlay-box .gwt-ProgressBar {
+	margin-top: 4px;
+}
+
 .gwt-Slider {
 	margin: 2px 0;
 }
