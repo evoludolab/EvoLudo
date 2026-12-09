@@ -42,10 +42,8 @@ import com.google.gwt.dom.client.Style.Position;
 import com.google.gwt.dom.client.Style.TextAlign;
 import com.google.gwt.dom.client.Style.Unit;
 import com.google.gwt.dom.client.Style.VerticalAlign;
-import com.google.gwt.event.dom.client.KeyCodes;
 import com.google.gwt.event.dom.client.MouseDownEvent;
 import com.google.gwt.event.dom.client.TouchMoveEvent;
-import com.google.gwt.user.client.DOM;
 import com.google.gwt.user.client.Event;
 import com.google.gwt.user.client.ui.FocusPanel;
 import com.google.gwt.user.client.ui.HTMLPanel;
@@ -148,7 +146,6 @@ public class EvoLudoTrigger extends PushButton {
 			WindowGlobal.addEventListener("focus", focusListener);
 			WindowGlobal.addEventListener("blur", blurListener);
 
-			DOM.sinkEvents(getElement(), Event.ONKEYDOWN);
 			addBitlessDomHandler(event -> {
 				if (justFocussed) { // ignore if window just got focus
 					justFocussed = false;
@@ -167,12 +164,6 @@ public class EvoLudoTrigger extends PushButton {
 
 		@Override
 		public void onBrowserEvent(Event event) {
-			int type = event.getTypeInt();
-			if (type == Event.ONKEYDOWN && event.getKeyCode() == KeyCodes.KEY_ESCAPE) {
-				close();
-				event.stopPropagation();
-				return;
-			}
 			super.onBrowserEvent(event);
 			event.stopPropagation();
 		}

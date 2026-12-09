@@ -5,6 +5,7 @@ All notable project revisions are listed here in reverse chronological order.
 ## Unreleased
 
 ### GUI changes:
+- Escape handling is centralized: it aborts running network layouts before performing its other actions, including in popup labs.
 - The non-animated layout overlay shows the remaining time and a progress bar with the relaxed-node count. The bar remains indeterminate until a completed sweep is available, and its width stays fixed as the count changes. Once done, the overlay briefly reports whether the layout completed, timed out or was aborted.
 - Network layouts can be aborted with a left mouse click on the graph outside the overlay box while the browser window is active. Nodes keep their current positions, the overlay shows "Layout aborted (resume with Shake S)" (styled like the context menu entry) and the console logs "layout aborted: ...".
 - Clicking a toolbar or settings button also stops an active network layout, retaining the current positions and reporting the abort in the overlay unless the action replaces the graph.

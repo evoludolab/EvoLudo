@@ -296,13 +296,16 @@ public class KeyHandler {
 	/**
 	 * Dispatches keyup events first to the active controller, then to others.
 	 * See {@link #dispatchKeyDown(String)} for why modifier keys are restricted
-	 * to a single controller.
+	 * to a single controller. Escape is routed separately to the active, focused,
+	 * or first visible lab.
 	 *
 	 * @param key the key value reported by the browser event
 	 * @return {@code true} if any controller consumed the event
 	 */
 	@SuppressWarnings("java:S1144") // Used by JSNI
 	private static boolean dispatchKeyUp(String key) {
+		if (key.equals(KEY_ESCAPE))
+			return dispatchEscape();
 		KeyHandler current = active;
 		if (current == null && !keyHandlers.isEmpty())
 			current = keyHandlers.get(0);
@@ -317,6 +320,27 @@ public class KeyHandler {
 			if (controller.onKeyUp(key))
 				return true;
 		}
+		return false;
+	}
+
+	/**
+	 * Routes Escape to one lab, giving the active lab priority, followed by the
+	 * lab containing keyboard focus and then the first visible lab.
+	 *
+	 * @return {@code true} if Escape was handled
+	 */
+	private static boolean dispatchEscape() {
+		if (active != null)
+			return active.handleEscapeKey();
+		Element focused = NativeJS.getActiveElement();
+		if (focused != null) {
+			for (KeyHandler controller : keyHandlers)
+				if (controller.gui.getElement().isOrHasChild(focused))
+					return controller.handleEscapeKey();
+		}
+		for (KeyHandler controller : keyHandlers)
+			if (controller.gui.isShowing())
+				return controller.handleEscapeKey();
 		return false;
 	}
 
@@ -480,12 +504,13 @@ public class KeyHandler {
 	 * <ul>
 	 * <li>{@code keyup} events are ignored if:
 	 * <ol>
-	 * <li>this EvoLudo model is not visible.
+	 * <li>this EvoLudo model is not visible. Escape is routed separately to the
+	 * active or focused lab even if its outer corners are outside the viewport.
 	 * <li>the Ctrl or Meta (Cmd) modifier is held, since none of the shortcuts
 	 * below explicitly require it and browser/OS shortcuts (e.g. {@code Cmd-C})
 	 * must keep working.
-	 * <li>the command line options field has the focus. With
-	 * the exception of {@code Shift-Enter} to apply the new settings to the model.
+	 * <li>the command line options field has the focus, except for
+	 * {@code Shift-Enter} to apply settings and {@code Escape} (see below).
 	 * <li>when a context menu is open, visible menu items get priority before view
 	 * and global shortcuts.
 	 * <li>in an ePub, except when on a standalone page.
@@ -494,17 +519,6 @@ public class KeyHandler {
 	 * is always called).
 	 * <li>returning {@code true} also prevents default behaviour (calls
 	 * {@code preventDefault()}).
-	 * </ul>
-	 * {@code keyup} events are ignored if:
-	 * <ul>
-	 * <li>this EvoLudo model is not visible.
-	 * <li>the command line options field has the focus. With
-	 * the
-	 * exception of {@code Shift-Enter}, which applies the new settings to the
-	 * model.
-	 * <li>when shown in an ePub, except when on a standalone page.
-	 * <li>{@code keydown} event does not propagate further.
-	 * <li>returning {@code true} also prevents default behaviour.
 	 * </ul>
 	 * <p>
 	 * Global shortcuts provided for the following keys:
@@ -531,12 +545,15 @@ public class KeyHandler {
 	 * <dt>{@code Escape}</dt>
 	 * <dd>Implements several functions depending on context:
 	 * <ol>
-	 * <li>Ignored in ePub.
-	 * <li>Closes current EvoLudo simulation if running in a {@link EvoLudoTrigger}
-	 * popup panel.
-	 * <li>Stops any running model.
-	 * <li>Initializes a model that is not running. Note, resets the model if
-	 * {@code Alt} is pressed.
+	 * <li>Aborts running network layouts, without performing other actions.
+	 * <li>In the settings field, closes a popup lab; otherwise ignored.
+	 * <li>In a non-standalone ePub, ignored.
+	 * <li>Gives the context menu and active view an opportunity to handle Escape.
+	 * An open context menu is closed if no item handles it.
+	 * <li>In any other ePub, ignored.
+	 * <li>Stops a running model, closes open settings, closes a
+	 * {@link EvoLudoTrigger} popup lab, or initializes the model, in that order.
+	 * Initialization resets the model if {@code Alt} is pressed.
 	 * </ol>
 	 * </dd>
 	 * <dt>{@code Backspace, Delete}</dt>
@@ -564,12 +581,14 @@ public class KeyHandler {
 	 *      view
 	 */
 	public boolean onKeyUp(String key) {
+		if (key.equals(KEY_ESCAPE))
+			return handleEscapeKey();
 		if (!gui.isShowing())
 			return false;
 		updateModifierStates(key);
-		if (gui.isEPub() && !gui.isEPubStandalone())
-			return false;
 		if (isCtrlOrMetaDown(key))
+			return false;
+		if (gui.isEPub() && !gui.isEPubStandalone())
 			return false;
 		if (handleCLOActiveKeys(key))
 			return true;
@@ -630,7 +649,7 @@ public class KeyHandler {
 			gui.applyCLOFromField();
 			return true;
 		}
-		return !key.equals(KEY_ESCAPE);
+		return true;
 	}
 
 	/**
@@ -663,8 +682,6 @@ public class KeyHandler {
 			case KEY_ENTER:
 				gui.getEngine().startStop();
 				return true;
-			case KEY_ESCAPE:
-				return handleEscapeKey();
 			case KEY_BACKSPACE:
 			case KEY_DELETE:
 				return handleDeleteKeys();
@@ -733,11 +750,31 @@ public class KeyHandler {
 	}
 
 	/**
-	 * Handles the Escape key functionality.
+	 * Handles Escape in priority order, beginning with layout cancellation.
 	 * 
 	 * @return {@code true} if key has been handled
 	 */
 	private boolean handleEscapeKey() {
+		boolean showing = gui.isShowing();
+		Element focused = NativeJS.getActiveElement();
+		if (!showing && (focused == null || !gui.getElement().isOrHasChild(focused)))
+			return false;
+		if (isCtrlOrMetaDown(KEY_ESCAPE))
+			return false;
+		if (gui.abortLayouts())
+			return true;
+		if (NativeJS.isElementActive(gui.getCLOElement()))
+			return gui.closePopup();
+		if (gui.isEPub() && !gui.isEPubStandalone())
+			return false;
+		boolean menuShowing = ContextMenu.isShowing();
+		if (ContextMenu.handleKey(KEY_ESCAPE, isShiftDown, isAltDown))
+			return true;
+		if (!showing)
+			return menuShowing;
+		AbstractView<?> activeView = gui.getActiveView();
+		if (activeView != null && activeView.onKeyUp(KEY_ESCAPE))
+			return true;
 		if (gui.isEPub())
 			return false;
 		EvoLudoGWT engine = gui.getEngine();
@@ -815,7 +852,9 @@ public class KeyHandler {
 			$wnd.EvoLudoUtils.keyListeners.set(
 				'keyup',
 				$entry(function(event) {
-					if (@org.evoludo.simulator.ui.KeyHandler::blocksDispatch(Ljava/lang/String;)(event.key))
+					if (event.key === 'Escape' && (event.ctrlKey || event.metaKey))
+						return;
+					if (event.key !== 'Escape' && @org.evoludo.simulator.ui.KeyHandler::blocksDispatch(Ljava/lang/String;)(event.key))
 						return;
 					if (@org.evoludo.simulator.ui.KeyHandler::dispatchKeyUp(Ljava/lang/String;)(event.key)) {
 						event.preventDefault();
