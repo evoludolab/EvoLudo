@@ -138,7 +138,7 @@ public class ViewController {
 
 		@Override
 		public String getDescription() {
-			StringBuilder descr = new StringBuilder("--view <v[ <o>]>  select view (v: index or title,\n"
+			StringBuilder descr = new StringBuilder("--view <v[ <o>]>  select view (v: index or title prefix,\n"
 					+ "                   o: view specific options)");
 			int idx = 1;
 			if (engine.getModel() == null)
@@ -450,11 +450,10 @@ public class ViewController {
 	 * Parse the initial view specification (if provided) and resolve the matching
 	 * view.
 	 * <p>
-	 * View names may contain spaces (e.g. {@code "Traits - Mean"}), so the name
-	 * cannot simply be separated from any trailing view-specific options by the
-	 * first space. Instead, {@code initialView} is matched against the longest
-	 * view name that is a prefix of it (followed by a space or nothing); anything
-	 * beyond that name is passed on as options.
+	 * View names may contain spaces (e.g. {@code "Traits - Mean"}). Names are
+	 * matched like command-line keys: abbreviations and extensions are accepted,
+	 * and the first best match wins. Text after the matched name is passed on as
+	 * view-specific options. Numeric view indices remain one-based.
 	 *
 	 * @return the initial view or {@code null} if the {@code --view} option was not
 	 *         provided
@@ -468,25 +467,26 @@ public class ViewController {
 		List<AbstractView<?>> availableViews = new ArrayList<>(activeViews.values());
 		if (availableViews.isEmpty())
 			return null;
-		AbstractView<?> newView = null;
-		String options = null;
-		int bestLen = -1;
+		String spec = initialView.trim();
+		List<CLOption.SimpleKey> keys = new ArrayList<>();
 		for (AbstractView<?> view : availableViews) {
-			String vname = view.getName();
-			if (vname == null || vname.length() <= bestLen)
-				continue;
-			if (initialView.equals(vname)) {
-				newView = view;
-				options = null;
-				bestLen = vname.length();
-			} else if (initialView.startsWith(vname + " ")) {
-				newView = view;
-				options = initialView.substring(vname.length()).trim();
-				bestLen = vname.length();
-			}
+			String name = view.getName();
+			if (name != null)
+				keys.add(new CLOption.SimpleKey(name, name));
 		}
-		if (newView == null) {
-			String[] iv = initialView.split(" ", 2);
+		CLOption.SimpleKey key = CLOption.match(spec, keys, 1);
+		AbstractView<?> newView;
+		String options;
+		if (key != null) {
+			newView = activeViews.get(key.getKey());
+			int end = CLOption.differAt(spec, key.getKey());
+			// Consume an extended name token, but leave separate options intact.
+			if (end > 0 && !Character.isWhitespace(spec.charAt(end - 1)))
+				while (end < spec.length() && !Character.isWhitespace(spec.charAt(end)))
+					end++;
+			options = spec.substring(end).trim();
+		} else {
+			String[] iv = spec.split("\\s+", 2);
 			int idx = 0;
 			try {
 				idx = CLOParser.parseInteger(iv[0]);
@@ -497,6 +497,8 @@ public class ViewController {
 			newView = availableViews.get(idx - 1);
 			options = iv.length > 1 ? iv[1].trim() : null;
 		}
+		if (options != null && options.isEmpty())
+			options = null;
 		newView.setOptions(options);
 		return newView;
 	}
