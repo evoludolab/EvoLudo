@@ -31,6 +31,7 @@
 package org.evoludo.graphics;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.evoludo.geom.Node3D;
@@ -44,7 +45,6 @@ import org.evoludo.simulator.modules.Module;
 import org.evoludo.simulator.views.Pop3D;
 import org.evoludo.ui.TrackballControls;
 import org.evoludo.util.CLOption;
-import org.evoludo.util.CLOParser;
 
 import com.google.gwt.core.client.JavaScriptObject;
 import com.google.gwt.core.client.Scheduler;
@@ -728,27 +728,16 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	private Mode mode = Mode.PERSPECTIVE;
 
 	@Override
+	protected void resetOptions() {
+		super.resetOptions();
+		mode = Mode.PERSPECTIVE;
+	}
+
+	@Override
 	public boolean parse(String args) {
 		if (args.equals(options))
 			return true;
-		options = args;
-		boolean ok = true;
-		// set default
-		mode = Mode.PERSPECTIVE;
-		for (String arg : args.split(CLOParser.VECTOR_DELIMITER)) {
-			arg = arg.trim();
-			if (arg.isEmpty())
-				continue;
-			Mode match = Mode.match(arg);
-			if (match == null) {
-				view.logWarning("view '" + view.getName() + "': unknown option '" + arg + "' - ignored.");
-				ok = false;
-				continue;
-			}
-			// the rendering modes are mutually exclusive, see
-			// Pop3D#populateContextMenu(ContextMenu) - the last one provided applies
-			mode = match;
-		}
+		boolean ok = super.parse(args);
 		if (mode.isEffect() && view.getNGraphs() > 1) {
 			// the effects are available for a single graph only
 			view.logWarning("view '" + view.getName() + "': '" + mode.getKey()
@@ -758,6 +747,36 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		}
 		applyMode();
 		return ok;
+	}
+
+	@Override
+	protected List<CLOption.Key> getOptionKeys() {
+		List<CLOption.Key> keys = super.getOptionKeys();
+		keys.addAll(Arrays.asList(Mode.values()));
+		return keys;
+	}
+
+	@Override
+	protected CLOption.Key matchOption(String name) {
+		CLOption.Key key = super.matchOption(name);
+		// fall back to aliases of the rendering modes
+		return key != null ? key : Mode.match(name);
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The rendering modes are mutually exclusive, see
+	 * {@code Pop3D#populateContextMenu(ContextMenu)} - the last one provided
+	 * applies. A preceding {@code -} restores the perspective projection.
+	 */
+	@Override
+	protected boolean applyOption(CLOption.Key key, boolean on, String value) {
+		if (key instanceof Mode) {
+			mode = on ? (Mode) key : Mode.PERSPECTIVE;
+			return true;
+		}
+		return super.applyOption(key, on, value);
 	}
 
 	/**

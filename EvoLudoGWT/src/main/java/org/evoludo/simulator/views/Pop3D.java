@@ -32,6 +32,7 @@ package org.evoludo.simulator.views;
 
 import java.util.List;
 
+import org.evoludo.graphics.GenericPopGraph;
 import org.evoludo.graphics.GenericPopGraph.HasDebugMenu;
 import org.evoludo.graphics.Network3DGWT;
 import org.evoludo.graphics.PopGraph3D;
@@ -394,7 +395,7 @@ public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGrap
 
 	@Override
 	public String getOptionsDescription() {
-		return CLOption.getDescriptionKey(Mode.values());
+		return GenericPopGraph.getLayoutOptionsDescription() + "\n" + CLOption.getDescriptionKey(Mode.values());
 	}
 
 	@Override

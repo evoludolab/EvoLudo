@@ -247,6 +247,11 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 	}
 
 	@Override
+	public String getOptionsDescription() {
+		return GenericPopGraph.getLayoutOptionsDescription();
+	}
+
+	@Override
 	public void unload() {
 		super.unload();
 		hitNode = -1;

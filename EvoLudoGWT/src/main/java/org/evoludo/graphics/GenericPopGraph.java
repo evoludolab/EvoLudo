@@ -30,6 +30,9 @@
 
 package org.evoludo.graphics;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.Consumer;
 
 import org.evoludo.graphics.AbstractGraph.Zooming;
@@ -47,6 +50,8 @@ import org.evoludo.simulator.views.AbstractView;
 import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.ContextMenuCheckBoxItem;
 import org.evoludo.ui.ContextMenuItem;
+import org.evoludo.util.CLOParser;
+import org.evoludo.util.CLOption;
 import org.evoludo.util.Formatter;
 
 import com.google.gwt.core.client.Duration;
@@ -125,7 +130,8 @@ import com.google.gwt.user.client.ui.Label;
  * per-node state.</li>
  * <li>{@code colorMap} - maps node trait values (T) to display colors.</li>
  * <li>{@code label} - optional label displayed on the graph wrapper.</li>
- * <li>{@code animate} - flag enabling/disabling animated layout progress.</li>
+ * <li>{@code animation} - whether layout progress is animated, see
+ * {@link LayoutOption}.</li>
  * <li>{@code invalidated} / {@code noGraph} / {@code hasMessage} - control
  * redraw and message display behavior.</li>
  * <li>{@code hitNode} - index of last node hit by touch/mouse
@@ -203,9 +209,209 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	static final int MAX_ANIMATE_LAYOUT_LINKS_DEFAULT = 5000;
 
 	/**
-	 * The mode of the animation of the network layouting process.
+	 * The options of the layouting process, provided as view options and
+	 * recognized by {@link GenericPopGraph#parse(String)}.
 	 */
-	protected boolean animate = true;
+	public enum LayoutOption implements CLOption.Key {
+
+		/**
+		 * Animate the layout regardless of the size of the network ({@code +animate},
+		 * the default if no sign is given) or never ({@code -animate}).
+		 */
+		ANIMATE("animate", "animate layout (+animate: always, -animate: never)"),
+
+		/**
+		 * Time-out of the layouting process in seconds, e.g. {@code timeout=30}.
+		 */
+		TIMEOUT("timeout", "layout time-out in seconds (timeout=<s>)");
+
+		/**
+		 * The key of the option.
+		 */
+		private final String key;
+
+		/**
+		 * The brief description of the option for the help screen.
+		 */
+		private final String title;
+
+		/**
+		 * Create a layout option with the given key and description.
+		 *
+		 * @param key   the key of the option
+		 * @param title the description of the option
+		 */
+		LayoutOption(String key, String title) {
+			this.key = key;
+			this.title = title;
+		}
+
+		@Override
+		public String getKey() {
+			return key;
+		}
+
+		@Override
+		public String getTitle() {
+			return title;
+		}
+	}
+
+	/**
+	 * The description of the layout options for the help screen.
+	 *
+	 * @return the description of the layout options
+	 */
+	public static String getLayoutOptionsDescription() {
+		return CLOption.getDescriptionKey(LayoutOption.values());
+	}
+
+	/**
+	 * The animation of the network layouting process.
+	 */
+	protected enum Animation {
+
+		/**
+		 * Animate small networks only (default).
+		 */
+		AUTO,
+
+		/**
+		 * Animate regardless of the size of the network.
+		 */
+		ALWAYS,
+
+		/**
+		 * Never animate.
+		 */
+		NEVER
+	}
+
+	/**
+	 * The animation of the network layouting process.
+	 */
+	protected Animation animation = Animation.AUTO;
+
+	/**
+	 * The time-out of the layouting process in milliseconds or {@code 0} for the
+	 * default.
+	 *
+	 * @see Network#setLayoutTimout(int)
+	 */
+	private int layoutTimeout = 0;
+
+	/**
+	 * Restore the default settings of the view options before parsing them.
+	 * Subclasses with additional options extend this method.
+	 */
+	protected void resetOptions() {
+		animation = Animation.AUTO;
+		if (layoutTimeout > 0) {
+			layoutTimeout = 0;
+			applyLayoutTimeout();
+		}
+	}
+
+	/**
+	 * Apply the time-out of the layouting process to the network, if available.
+	 */
+	private void applyLayoutTimeout() {
+		if (network != null)
+			network.setLayoutTimout(layoutTimeout);
+	}
+
+	/**
+	 * Get the keys of the options understood by this graph. Subclasses with
+	 * additional options extend the list.
+	 *
+	 * @return the keys of the options
+	 */
+	protected List<CLOption.Key> getOptionKeys() {
+		return new ArrayList<>(Arrays.asList(LayoutOption.values()));
+	}
+
+	/**
+	 * Parse a single view option. Keys are matched like command line keys, i.e. they
+	 * can be abbreviated and the first best match wins. The key may be preceded by
+	 * {@code +} or {@code -} and followed by a value, e.g. {@code -animate} or
+	 * {@code timeout=30}.
+	 *
+	 * @param arg the option to parse
+	 * @return {@code true} if {@code arg} is a known option (possibly with an
+	 *         invalid value, which is reported and ignored)
+	 */
+	protected boolean parseOption(String arg) {
+		boolean on = true;
+		String name = arg;
+		if (name.startsWith("+") || name.startsWith("-")) {
+			on = name.charAt(0) == '+';
+			name = name.substring(1);
+		}
+		int len = 0;
+		while (len < name.length() && Character.isLetter(name.charAt(len)))
+			len++;
+		String value = name.substring(len);
+		CLOption.Key key = matchOption(name.substring(0, len));
+		if (key == null)
+			return false;
+		return applyOption(key, on, value);
+	}
+
+	/**
+	 * Find the option that best matches {@code name}.
+	 *
+	 * @param name the (possibly abbreviated) name of the option
+	 * @return the matching key or {@code null} if none matches
+	 *
+	 * @see CLOption#match(String, Iterable, int)
+	 */
+	protected CLOption.Key matchOption(String name) {
+		return CLOption.match(name, getOptionKeys(), 1);
+	}
+
+	/**
+	 * Apply the option {@code key}. Subclasses with additional options override
+	 * this method and defer to the super implementation for unknown keys.
+	 *
+	 * @param key   the key of the option
+	 * @param on    {@code false} if the key was preceded by {@code -}
+	 * @param value the remainder of the argument after the key
+	 * @return {@code true} if the option was recognized
+	 */
+	protected boolean applyOption(CLOption.Key key, boolean on, String value) {
+		if (key == LayoutOption.ANIMATE) {
+			animation = on ? Animation.ALWAYS : Animation.NEVER;
+			return true;
+		}
+		if (key == LayoutOption.TIMEOUT) {
+			double seconds = CLOParser.parseDouble(value.replaceFirst("^[=:]", ""));
+			if (Double.isFinite(seconds) && seconds > 0.0) {
+				layoutTimeout = (int) Math.ceil(1000.0 * seconds);
+				applyLayoutTimeout();
+			} else {
+				view.logWarning("view '" + view.getName() + "': invalid layout time-out '" + value + "' - ignored.");
+			}
+			return true;
+		}
+		return false;
+	}
+
+	@Override
+	public boolean parse(String args) {
+		if (args.equals(options))
+			return true;
+		options = args;
+		boolean ok = true;
+		resetOptions();
+		for (String arg : args.split(CLOParser.VECTOR_DELIMITER)) {
+			arg = arg.trim();
+			if (arg.isEmpty() || parseOption(arg))
+				continue;
+			view.logWarning("view '" + view.getName() + "': unknown option '" + arg + "' - ignored.");
+			ok = false;
+		}
+		return ok;
+	}
 
 	/**
 	 * The flag to indicate whether the graph needs to be drawn.
@@ -299,6 +505,8 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 			return;
 		setGraphLabel(geometry.getName());
 		network = (N) (this instanceof PopGraph2D ? geometry.getNetwork2D() : geometry.getNetwork3D());
+		if (layoutTimeout > 0)
+			applyLayoutTimeout();
 	}
 
 	/**
@@ -433,8 +641,8 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	 * @return {@code true} if the layout is animated
 	 */
 	boolean hasAnimatedLayout() {
-		if (!animate)
-			return false;
+		if (animation != Animation.AUTO)
+			return animation == Animation.ALWAYS;
 		GeometryFeatures gFeats = geometry.getFeatures();
 		int nodeCount = geometry.getSize();
 		return (nodeCount <= MAX_ANIMATE_LAYOUT_VERTICES_DEFAULT
@@ -687,9 +895,9 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 				if (!g.hasStaticLayout())
 					g.network.shake(g, 0.05);
 			}), "S"));
-			menu.add(new ContextMenuCheckBoxItem("Animate layout", animate, () -> {
-				boolean animated = !animate;
-				forAllGraphs(g -> g.animate = animated);
+			menu.add(new ContextMenuCheckBoxItem("Animate layout", animation != Animation.NEVER, () -> {
+				Animation next = (animation == Animation.NEVER ? Animation.AUTO : Animation.NEVER);
+				forAllGraphs(g -> g.animation = next);
 			}));
 		}
 		if (colorMap instanceof ColorMap.Index)
