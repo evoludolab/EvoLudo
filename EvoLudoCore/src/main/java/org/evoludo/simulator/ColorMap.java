@@ -1470,7 +1470,7 @@ public abstract class ColorMap<T extends Object> {
 		 * The indices of the traits in the data, i.e. skipping the dependent trait (if
 		 * any).
 		 */
-		private int[] index;
+		private final int[] index;
 
 		/**
 		 * Temporary variable to store the weights of each color component.
