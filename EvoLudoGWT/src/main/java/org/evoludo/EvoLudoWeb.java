@@ -53,6 +53,7 @@ import org.evoludo.simulator.ui.ViewController;
 import org.evoludo.simulator.ui.WebListener;
 import org.evoludo.simulator.views.AbstractView;
 import org.evoludo.simulator.views.Console;
+import org.evoludo.simulator.views.GenericPop;
 import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.InputEvent;
 import org.evoludo.ui.Slider;
@@ -92,6 +93,7 @@ import com.google.gwt.event.shared.HandlerRegistration;
 import com.google.gwt.uibinder.client.UiBinder;
 import com.google.gwt.uibinder.client.UiField;
 import com.google.gwt.uibinder.client.UiHandler;
+import com.google.gwt.user.client.Event;
 import com.google.gwt.user.client.Timer;
 import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.ui.Button;
@@ -380,6 +382,11 @@ public class EvoLudoWeb extends Composite
 	 * Controller for ePub specific behaviour and emulation.
 	 */
 	private SettingsController settingsController;
+
+	/**
+	 * Preview handler that stops layouts before toolbar and settings actions.
+	 */
+	private HandlerRegistration layoutButtonHandler;
 
 	/**
 	 * Controller. Manages the interface with the outside world.
@@ -687,6 +694,7 @@ public class EvoLudoWeb extends Composite
 			setupConsole(engine.getLogger());
 			logFeatures();
 			viewController = new ViewController(engine, evoludoDeck, evoludoViews, viewConsole, this::updateGUI);
+			layoutButtonHandler = Event.addNativePreviewHandler(this::previewLayoutButton);
 			webListener = new WebListener(this, engine, keyController);
 
 			// now evoludoPanel is attached and we can set the grandparent as the
@@ -703,6 +711,40 @@ public class EvoLudoWeb extends Composite
 			engine.setCLO(clo);
 			applyCLO();
 		});
+	}
+
+	/**
+	 * Abort layouts before a toolbar or settings button handles its click. Other
+	 * controls, including view selectors and context menus, are unaffected.
+	 *
+	 * @param event the native event being dispatched
+	 */
+	private void previewLayoutButton(Event.NativePreviewEvent event) {
+		if (event.getTypeInt() != Event.ONCLICK || !Element.is(event.getNativeEvent().getEventTarget()))
+			return;
+		Element target = Element.as(event.getNativeEvent().getEventTarget());
+		Button[] buttons = { evoludoSettings, evoludoInitReset, evoludoStartStop, evoludoStep,
+				evoludoApply, evoludoDefault, evoludoHelp };
+		for (Button button : buttons) {
+			if (button.isEnabled() && button.getElement().isOrHasChild(target)) {
+				abortLayouts();
+				return;
+			}
+		}
+	}
+
+	/**
+	 * Abort all running network layouts in this lab.
+	 *
+	 * @return {@code true} if at least one layout was aborted
+	 */
+	public boolean abortLayouts() {
+		boolean[] aborted = { false };
+		for (AbstractView<?> view : viewController.getActiveViews()) {
+			if (view instanceof GenericPop)
+				((GenericPop<?, ?, ?>) view).forAllGraphs(graph -> aborted[0] |= graph.abortLayout());
+		}
+		return aborted[0];
 	}
 
 	/**
@@ -814,6 +856,10 @@ public class EvoLudoWeb extends Composite
 	public void onUnload() {
 		try {
 			// remove UI-owned global listeners and logger handlers before engine shutdown.
+			if (layoutButtonHandler != null) {
+				layoutButtonHandler.removeHandler();
+				layoutButtonHandler = null;
+			}
 			keyController.unregister();
 			if (fsController != null) {
 				fsController.unload();

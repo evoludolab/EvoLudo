@@ -85,6 +85,7 @@ import com.google.gwt.event.dom.client.TouchMoveHandler;
 import com.google.gwt.event.dom.client.TouchStartEvent;
 import com.google.gwt.event.dom.client.TouchStartHandler;
 import com.google.gwt.event.shared.HandlerRegistration;
+import com.google.gwt.safehtml.shared.SafeHtml;
 import com.google.gwt.user.client.ui.FocusPanel;
 import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.LayoutPanel;
@@ -2465,6 +2466,18 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	 */
 	public void showOverlay(String text, int duration) {
 		overlay.show(text, duration);
+	}
+
+	/**
+	 * Show formatted transient feedback in a box floating over the graph and hide
+	 * it again after {@code duration} milliseconds.
+	 *
+	 * @param html     the formatted text to show
+	 * @param duration the time in milliseconds after which to hide the box
+	 * @see Overlay#menuItem(String, String)
+	 */
+	public void showOverlay(SafeHtml html, int duration) {
+		overlay.show(html, duration);
 	}
 
 	/**

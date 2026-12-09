@@ -5,6 +5,9 @@ All notable project revisions are listed here in reverse chronological order.
 ## Unreleased
 
 ### GUI changes:
+- The non-animated layout overlay shows the remaining time and a progress bar with the relaxed-node count. The bar remains indeterminate until a completed sweep is available, and its width stays fixed as the count changes. Once done, the overlay briefly reports whether the layout completed, timed out or was aborted.
+- Network layouts can be aborted with a left mouse click on the graph outside the overlay box while the browser window is active. Nodes keep their current positions, the overlay shows "Layout aborted (resume with Shake S)" (styled like the context menu entry) and the console logs "layout aborted: ...".
+- Clicking a toolbar or settings button also stops an active network layout, retaining the current positions and reporting the abort in the overlay unless the action replaces the graph.
 - Added view options for the 2D and 3D structure views: `+animate` (or just `animate`) and `-animate` force or suppress the animation of the network layout (regardless of network size) and `timeout=<s>` sets the layout time-out in seconds, e.g. `--view "Traits - 2D -animate,timeout=30"`. Like other keys they can be abbreviated, the first best match wins.
 - Added a reusable, non-interactive `ProgressBar` widget in `org.evoludo.ui`, with an optional label and configurable sizing samples.
 - Added a feedback `Overlay` (`org.evoludo.ui`) that floats, centered, over a graph in a tooltip-style box and accepts additional widgets, together with `AbstractGraph.showOverlay(...)`, `updateOverlay(...)` and `hideOverlay()`. The box absorbs pointer events; outside it, the graph and its context menu remain accessible, though tooltips, double clicks/taps and node dragging are disabled while it is showing. Also fixed 3D graphs skipping widgets when moving them into the rendering panel.

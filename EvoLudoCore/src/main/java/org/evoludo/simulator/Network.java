@@ -308,6 +308,56 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	protected boolean isRunning = false;
 
 	/**
+	 * The ways a layouting process can end.
+	 *
+	 * @see #getLayoutOutcome()
+	 */
+	public enum LayoutOutcome {
+
+		/**
+		 * The layout converged.
+		 */
+		COMPLETE("complete"),
+
+		/**
+		 * The layout did not converge before the time-out.
+		 */
+		TIMED_OUT("timed-out"),
+
+		/**
+		 * The layout was stopped early on request.
+		 *
+		 * @see Network#abortLayout()
+		 */
+		ABORTED("aborted");
+
+		/**
+		 * The label of the outcome for log messages.
+		 */
+		private final String label;
+
+		/**
+		 * Create an outcome with the given label.
+		 *
+		 * @param label the label for log messages
+		 */
+		LayoutOutcome(String label) {
+			this.label = label;
+		}
+
+		@Override
+		public String toString() {
+			return label;
+		}
+	}
+
+	/**
+	 * The outcome of the most recent layouting process, or {@code null} while it
+	 * is running or if no relaxation was required.
+	 */
+	private LayoutOutcome layoutOutcome;
+
+	/**
 	 * Monotone estimate of how close the current state is to a relaxed layout.
 	 * Values range from 0 initially to 1 when layouting finishes.
 	 */
@@ -440,7 +490,7 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 * large, no node can ever be fast. Those layouts are quick anyway. In practice
 	 * the initial fraction is either zero or above 70%.
 	 */
-	private static final double TRACKED_FAST_FRACTION = 0.5;
+	private static final double TRACKED_FAST_FRACTION = 0.25;
 
 	/**
 	 * Root-mean-square normalized displacement in the last sweep.
@@ -523,6 +573,7 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 * Reset the network (discard any existing layouts).
 	 */
 	public void reset() {
+		cancelLayout();
 		// set RNG seed if simulations have seed set. this ensures reproducibility of
 		// visual output
 		RNGDistribution simrng = engine.getRNG();
@@ -684,7 +735,7 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 		boolean converged = completeSweep();
 		int elapsed = engine.elapsedTimeMsec() - layoutStartedAt;
 		if (converged || elapsed > getLayoutTimout()) {
-			endLayout(converged, elapsed);
+			endLayout(converged ? LayoutOutcome.COMPLETE : LayoutOutcome.TIMED_OUT, elapsed);
 			return false;
 		}
 		if (elapsed - prevUpdate > MIN_UPDATE_DELAY_MSEC) {
@@ -696,14 +747,18 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	}
 
 	/**
-	 * Finish the layouting process and log its outcome.
+	 * Finish the layouting process and log its outcome together with the final
+	 * diagnostics and the remaining time.
 	 *
-	 * @param converged whether the convergence criterion was met
-	 * @param elapsed   the elapsed layout time in milliseconds
+	 * @param outcome the outcome of the layout
+	 * @param elapsed the elapsed layout time in milliseconds
 	 */
-	private void endLayout(boolean converged, double elapsed) {
+	private void endLayout(LayoutOutcome outcome, int elapsed) {
 		nextLayoutNode = 0;
-		String result = formatLayoutResult(converged, elapsed);
+		layoutOutcome = outcome;
+		double remaining = Math.max(0.0, (getLayoutTimout() - elapsed) / 1000.0);
+		String result = getDimension() + "D layout " + outcome + ": " + getLayoutDiagnostics() + " | "
+				+ Formatter.formatFix(remaining, 1) + " s left";
 		completeLayout();
 		engine.logMessage(result);
 	}
@@ -713,11 +768,11 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 * degree of the geometry. Positive deviations use {@code pnorm}, negative
 	 * deviations use {@code nnorm}.
 	 * 
-	 * @param nodeidx     the index of the node
-	 * @param avgTot      the average total degree of the geometry
-	 * @param pnorm       the scaling for nodes above the average degree
-	 * @param nnorm       the scaling for nodes below the average degree
-	 * @param unitradius  the baseline node radius
+	 * @param nodeidx    the index of the node
+	 * @param avgTot     the average total degree of the geometry
+	 * @param pnorm      the scaling for nodes above the average degree
+	 * @param nnorm      the scaling for nodes below the average degree
+	 * @param unitradius the baseline node radius
 	 * @return the radius assigned to the node
 	 */
 	protected double scaledNodeRadius(int nodeidx, double avgTot, double pnorm, double nnorm, double unitradius) {
@@ -820,6 +875,7 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 */
 	public void doLayoutPrep() {
 		isRunning = true;
+		layoutOutcome = null;
 		layoutProgress = 0.0;
 		useBarnesHut = false;
 		treeNeedsRebuild = true;
@@ -899,9 +955,9 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 * when successive forces point in a consistent direction.
 	 *
 	 * @param nodeidx the index of the node
-	 * @param x the x component of the force
-	 * @param y the y component of the force
-	 * @param z the z component of the force
+	 * @param x       the x component of the force
+	 * @param y       the y component of the force
+	 * @param z       the z component of the force
 	 * @return the multiplier for this node's step
 	 */
 	protected double adaptStep(int nodeidx, double x, double y, double z) {
@@ -930,8 +986,8 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	/**
 	 * Record a node's force and displacement for the convergence test.
 	 *
-	 * @param nodeidx the index of the node
-	 * @param force the length of the force before limiting the step
+	 * @param nodeidx  the index of the node
+	 * @param force    the length of the force before limiting the step
 	 * @param movement the length of the actual step
 	 */
 	protected void recordMotion(int nodeidx, double force, double movement) {
@@ -991,19 +1047,6 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 		}
 		String netForce = completedSweep ? Formatter.formatFix(force, 5) : "pending";
 		return "Fast: " + fastText + " | Net force (RMS/R): " + netForce;
-	}
-
-	/**
-	 * Format the outcome and final diagnostics of a completed layout.
-	 *
-	 * @param converged whether the convergence criterion was met
-	 * @param elapsedMillis elapsed layout time in milliseconds
-	 * @return the informational layout result
-	 */
-	protected String formatLayoutResult(boolean converged, double elapsedMillis) {
-		double remaining = Math.max(0.0, (getLayoutTimout() - elapsedMillis) / 1000.0);
-		return getDimension() + "D layout " + (converged ? "complete: " : "timed-out: ")
-				+ getLayoutDiagnostics() + " | " + Formatter.formatFix(remaining, 1) + " s left";
 	}
 
 	/**
@@ -1132,8 +1175,8 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 		for (int i = 0; i < summary.length; i++) {
 			if (!Double.isFinite(summary[i]))
 				throw new IllegalStateException("Non-finite network layout structure summary");
-			if (previousSummary != null && Math.abs(summary[i] - previousSummary[i])
-					> SUMMARY_TOLERANCE * Math.max(summary[i], previousSummary[i]))
+			if (previousSummary != null && Math.abs(summary[i] - previousSummary[i]) > SUMMARY_TOLERANCE
+					* Math.max(summary[i], previousSummary[i]))
 				stable = false;
 		}
 		previousSummary = summary;
@@ -1257,7 +1300,8 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 *
 	 * @param mass  the number of nodes in the cell
 	 * @param dist2 the squared distance from the center of mass of the cell
-	 * @param vQv   the quadratic form {@code v<sup>T</sup>Qv} of the distance vector
+	 * @param vQv   the quadratic form {@code v<sup>T</sup>Qv} of the distance
+	 *              vector
 	 * @param trQ   the trace of the second moments
 	 */
 	protected void farField(double mass, double dist2, double vQv, double trQ) {
@@ -1310,7 +1354,8 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 
 	/**
 	 * Calculate the net repulsion (overall direction and magnitude) acting on the
-	 * node with index {@code nodeidx} and store it in {@link #repulsion}. Implementations may include additional
+	 * node with index {@code nodeidx} and store it in {@link #repulsion}.
+	 * Implementations may include additional
 	 * short-range penalties here, for example to discourage overlap between nodes
 	 * with finite size.
 	 * 
@@ -1344,7 +1389,36 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	public abstract void finishLayout();
 
 	/**
-	 * Abort the layouting process.
+	 * Stop the layouting process early. The nodes keep their current positions and
+	 * the layout completes immediately, including the notification of the
+	 * {@link #listener}. Must be called on the thread running the layout.
+	 *
+	 * @return {@code true} if a running layout was stopped
+	 * @see #cancelLayout()
+	 */
+	public boolean abortLayout() {
+		if (!isRunning)
+			return false;
+		endLayout(LayoutOutcome.ABORTED, engine.elapsedTimeMsec() - layoutStartedAt);
+		return true;
+	}
+
+	/**
+	 * Get the outcome of the most recent layouting process.
+	 *
+	 * @return the outcome, or {@code null} while the layout is running or if no
+	 *         relaxation was required
+	 */
+	public LayoutOutcome getLayoutOutcome() {
+		return layoutOutcome;
+	}
+
+	/**
+	 * Discard a running layouting process without notifying the
+	 * {@link #listener}; the network requires a new layout. Called when the
+	 * network is reset.
+	 *
+	 * @see #abortLayout()
 	 */
 	public void cancelLayout() {
 		if (isRunning)

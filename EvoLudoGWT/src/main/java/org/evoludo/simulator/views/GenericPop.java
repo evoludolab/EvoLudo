@@ -294,13 +294,10 @@ public abstract class GenericPop<T, N extends Network<?>, G extends GenericPopGr
 
 	@Override
 	protected void destroyGraphs() {
-		// super takes care of removing graphs, just deal with networks here
-		for (G graph : graphs) {
-			Network<?> net = graph.getNetwork();
-			if (net != null)
-				net.cancelLayout();
+		// super takes care of removing graphs; invalidating resets networks, which
+		// cancels running layouts
+		for (G graph : graphs)
 			graph.invalidate();
-		}
 		super.destroyGraphs();
 	}
 

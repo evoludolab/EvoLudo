@@ -79,7 +79,6 @@ public class Network3DGWT extends Network3D {
 
 	@Override
 	public void reset() {
-		cancelLayout();
 		worldView = null;
 		links = null;
 		super.reset();

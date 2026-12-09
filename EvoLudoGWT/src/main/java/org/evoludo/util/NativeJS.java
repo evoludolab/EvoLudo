@@ -318,6 +318,37 @@ public class NativeJS {
 	}-*/;
 
 	/**
+	 * JSNI method: start recording when the window last gained focus. Safe to call
+	 * repeatedly, the recording starts only once per page.
+	 *
+	 * @see #millisSinceWindowFocus()
+	 */
+	public static final native void trackWindowFocus()
+	/*-{
+		if ($wnd.evoludoFocusTracked)
+			return;
+		$wnd.evoludoFocusTracked = true;
+		$wnd.evoludoFocusTime = 0;
+		$wnd.addEventListener('focus', function() {
+			$wnd.evoludoFocusTime = Date.now();
+		}, true);
+	}-*/;
+
+	/**
+	 * JSNI method: time since the window last gained focus. Allows to tell the
+	 * click that activated the window from later clicks, because the window
+	 * already reports having focus when the activating click arrives.
+	 *
+	 * @return the time in milliseconds, large if the focus was never gained
+	 *         after {@link #trackWindowFocus()} started recording
+	 * @see #trackWindowFocus()
+	 */
+	public static final native double millisSinceWindowFocus()
+	/*-{
+		return Date.now() - ($wnd.evoludoFocusTime || 0);
+	}-*/;
+
+	/**
 	 * JSNI method: return the pixel ratio of the current device. This is intended
 	 * to prevent distortions on the <code>canvas</code> objects of the data views.
 	 *

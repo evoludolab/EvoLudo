@@ -59,7 +59,6 @@ public class Network2DGWT extends Network2D {
 
 	@Override
 	public void reset() {
-		cancelLayout();
 		resetLinks();
 		super.reset();
 	}

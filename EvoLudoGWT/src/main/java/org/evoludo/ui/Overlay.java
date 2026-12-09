@@ -33,12 +33,14 @@ package org.evoludo.ui;
 import java.util.Iterator;
 
 import com.google.gwt.dom.client.Element;
+import com.google.gwt.safehtml.shared.SafeHtml;
+import com.google.gwt.safehtml.shared.SafeHtmlBuilder;
 import com.google.gwt.user.client.Timer;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
+import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.HasWidgets;
 import com.google.gwt.user.client.ui.IsWidget;
-import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.Widget;
 
 /**
@@ -63,11 +65,24 @@ import com.google.gwt.user.client.ui.Widget;
  * <dd>the transparent element that covers the parent and centers the box.</dd>
  * <dt>.gwt-Overlay-box</dt>
  * <dd>the box with the text and optional content.</dd>
+ * <dt>.gwt-Overlay-menuItem</dt>
+ * <dd>a context menu entry referenced in the text, with its keyboard shortcut
+ * in the {@code data-key} attribute, see {@link #menuItem(String, String)}.</dd>
  * </dl>
  * 
  * @author Christoph Hauert
  */
 public class Overlay extends Composite implements HasWidgets.ForIsWidget {
+
+	/**
+	 * The CSS property for the minimum width of the box.
+	 */
+	private static final String MIN_WIDTH = "minWidth";
+
+	/**
+	 * The CSS property for the maximum width of the box.
+	 */
+	private static final String MAX_WIDTH = "maxWidth";
 
 	/**
 	 * The box displaying the text and optional content.
@@ -77,7 +92,7 @@ public class Overlay extends Composite implements HasWidgets.ForIsWidget {
 	/**
 	 * The text displayed in the box.
 	 */
-	private final Label textLabel = new Label();
+	private final HTML textLabel = new HTML();
 
 	/**
 	 * Caller-provided widgets displayed below the text.
@@ -169,6 +184,45 @@ public class Overlay extends Composite implements HasWidgets.ForIsWidget {
 	}
 
 	/**
+	 * Show the overlay with the formatted text {@code html} and hide it again
+	 * after {@code duration} milliseconds. Otherwise the same as
+	 * {@link #show(String, int)}.
+	 *
+	 * @param html     the formatted text to show
+	 * @param duration the time in milliseconds after which to hide the overlay or
+	 *                 {@code 0} to keep it until hidden explicitly
+	 * @see #menuItem(String, String)
+	 */
+	public void show(SafeHtml html, int duration) {
+		hideTimer.cancel();
+		if (html == null || html.asString().isEmpty()) {
+			box.setVisible(false);
+			return;
+		}
+		if (!isShowing())
+			resetMinWidth();
+		box.setVisible(true);
+		textLabel.setHTML(html);
+		growMinWidth();
+		if (duration > 0)
+			hideTimer.schedule(duration);
+	}
+
+	/**
+	 * Format a reference to a context menu entry for the text of the overlay,
+	 * styled like the entry in the context menu including its keyboard shortcut.
+	 *
+	 * @param label the label of the menu entry
+	 * @param key   the keyboard shortcut of the menu entry
+	 * @return the formatted menu entry
+	 */
+	public static SafeHtml menuItem(String label, String key) {
+		return new SafeHtmlBuilder().appendHtmlConstant("<span class=\"gwt-Overlay-menuItem\" data-key=\"")
+				.appendEscaped(key).appendHtmlConstant("\">").appendEscaped(label).appendHtmlConstant("</span>")
+				.toSafeHtml();
+	}
+
+	/**
 	 * Update the text of the overlay, if it is showing. Does not show a hidden
 	 * overlay and leaves a pending timeout untouched. Hides the overlay if
 	 * {@code text} is {@code null} or empty.
@@ -192,10 +246,17 @@ public class Overlay extends Composite implements HasWidgets.ForIsWidget {
 	 */
 	private void setText(String text) {
 		textLabel.setText(text);
+		growMinWidth();
+	}
+
+	/**
+	 * Let the box only grow while it is showing.
+	 */
+	private void growMinWidth() {
 		int width = box.getElement().getOffsetWidth();
 		if (width > minWidth) {
 			minWidth = width;
-			box.getElement().getStyle().setProperty("minWidth", width + "px");
+			box.getElement().getStyle().setProperty(MIN_WIDTH, width + "px");
 		}
 	}
 
@@ -204,7 +265,7 @@ public class Overlay extends Composite implements HasWidgets.ForIsWidget {
 	 */
 	private void resetMinWidth() {
 		minWidth = 0;
-		box.getElement().getStyle().clearProperty("minWidth");
+		box.getElement().getStyle().clearProperty(MIN_WIDTH);
 	}
 
 	/**
@@ -255,13 +316,13 @@ public class Overlay extends Composite implements HasWidgets.ForIsWidget {
 	 */
 	public void setMaxBoxWidth(int width) {
 		if (width > 0) {
-			box.getElement().getStyle().setProperty("maxWidth", width + "px");
+			box.getElement().getStyle().setProperty(MAX_WIDTH, width + "px");
 			if (minWidth > width) {
 				minWidth = width;
-				box.getElement().getStyle().setProperty("minWidth", width + "px");
+				box.getElement().getStyle().setProperty(MIN_WIDTH, width + "px");
 			}
 		} else
-			box.getElement().getStyle().clearProperty("maxWidth");
+			box.getElement().getStyle().clearProperty(MAX_WIDTH);
 	}
 
 	/**

@@ -39,6 +39,7 @@ import org.evoludo.graphics.AbstractGraph.Zooming;
 import org.evoludo.math.ArrayMath;
 import org.evoludo.simulator.ColorMap;
 import org.evoludo.simulator.Network;
+import org.evoludo.simulator.Network.LayoutOutcome;
 import org.evoludo.simulator.Network.Status;
 import org.evoludo.simulator.geometries.AbstractGeometry;
 import org.evoludo.simulator.geometries.GeometryFeatures;
@@ -50,18 +51,25 @@ import org.evoludo.simulator.views.AbstractView;
 import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.ContextMenuCheckBoxItem;
 import org.evoludo.ui.ContextMenuItem;
+import org.evoludo.ui.Overlay;
+import org.evoludo.ui.ProgressBar;
 import org.evoludo.util.CLOParser;
 import org.evoludo.util.CLOption;
 import org.evoludo.util.Formatter;
+import org.evoludo.util.NativeJS;
 
 import com.google.gwt.core.client.Duration;
 import com.google.gwt.core.client.JsArray;
 import com.google.gwt.core.client.Scheduler;
+import com.google.gwt.dom.client.NativeEvent;
 import com.google.gwt.dom.client.Touch;
 import com.google.gwt.event.dom.client.DoubleClickEvent;
 import com.google.gwt.event.dom.client.DoubleClickHandler;
+import com.google.gwt.event.dom.client.MouseDownEvent;
 import com.google.gwt.event.dom.client.TouchMoveEvent;
 import com.google.gwt.event.dom.client.TouchStartEvent;
+import com.google.gwt.event.shared.HandlerRegistration;
+import com.google.gwt.safehtml.shared.SafeHtmlBuilder;
 import com.google.gwt.user.client.ui.Label;
 
 /**
@@ -199,7 +207,28 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	protected T[] data;
 
 	/**
-	 * Maximum number of nodes in network for animated layout.
+	 * Time in milliseconds to keep the overlay showing after a layout finished.
+	 */
+	static final int LAYOUT_DONE_OVERLAY_MS = 1000;
+
+	/**
+	 * Time in milliseconds to keep the overlay showing after a layout was aborted,
+	 * long enough to read how to resume it.
+	 */
+	static final int LAYOUT_ABORTED_OVERLAY_MS = 3000;
+
+	/**
+	 * The label of the context menu entry to shake the network.
+	 */
+	static final String SHAKE_LABEL = "Shake";
+
+	/**
+	 * The keyboard shortcut to shake the network.
+	 */
+	static final String SHAKE_KEY = "S";
+
+	/**
+	 * Maximum number of vertices for animated layouts.
 	 */
 	static final int MAX_ANIMATE_LAYOUT_VERTICES_DEFAULT = 1000;
 
@@ -451,6 +480,16 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	private double layoutStartedAt = Double.NaN;
 
 	/**
+	 * Identifies the current layout for deferred completion callbacks.
+	 */
+	private int layoutSequence;
+
+	/**
+	 * Fraction of nodes that are not fast.
+	 */
+	private ProgressBar relaxedProgress;
+
+	/**
 	 * Create the base class for population graphs.
 	 * 
 	 * @param view   the view of this graph
@@ -653,6 +692,7 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	 * Invalidate the network. This forces networks to be regenerated.
 	 */
 	public void invalidate() {
+		layoutSequence++;
 		// geometry (and network) may be null for ODE or SDE models
 		if (network != null)
 			network.reset();
@@ -660,6 +700,9 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 			view.displayLayoutStatus(null);
 		layoutStartedAt = Double.NaN;
 		clearMessage();
+		hideOverlay();
+		if (relaxedProgress != null)
+			relaxedProgress.setVisible(false);
 		invalidated = true;
 		if (hasMessage)
 			view.layoutComplete();
@@ -667,14 +710,51 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 
 	@Override
 	public synchronized void layoutUpdate(double progress) {
+		boolean newLayout = Double.isNaN(layoutStartedAt);
 		double remaining = updateLayoutStatus();
 		if (hasAnimatedLayout()) {
 			if (progress > 0.0)
 				layoutNetwork();
 			return;
 		}
-		displayMessage(remaining <= 0.0 ? "Rendering network..."
-				: "Laying out network: time-out in " + Formatter.formatFix(remaining, 0) + "s.", false);
+		int maxWidth = (int) Math.min(bounds.getWidth(), bounds.getHeight());
+		int availableWidth = Math.min(wrapper.getOffsetWidth(), wrapper.getOffsetHeight());
+		// 3D graphs do not populate bounds; the wrapper also limits resized graphs.
+		if (availableWidth > 0 && (maxWidth <= 0 || availableWidth < maxWidth))
+			maxWidth = availableWidth;
+		overlay.setMaxBoxWidth(maxWidth);
+		String message = remaining <= 0.0 ? "Rendering network..."
+				: "Laying out network: time-out in " + Formatter.formatFix(remaining, 0) + "s.";
+		if (newLayout || !overlay.isShowing())
+			showOverlay(message);
+		else
+			updateOverlay(message);
+		boolean newIndicator = relaxedProgress == null;
+		if (newIndicator)
+			createLayoutIndicators();
+		int total = network.size();
+		if (newLayout || newIndicator)
+			relaxedProgress.setLabelSizeSamples("relaxed: " + total + "/" + total);
+		// small networks start with no fast nodes and lay out quickly
+		if (!network.isLayoutProgressTracked()) {
+			relaxedProgress.setVisible(false);
+			return;
+		}
+		int fast = network.getLayoutFastNodes();
+		relaxedProgress.setProgress(1.0 - (double) fast / total);
+		relaxedProgress.setLabel("relaxed: " + (total - fast) + "/" + total);
+		relaxedProgress.setVisible(true);
+	}
+
+	/**
+	 * Create the layout-specific indicators and attach them to the overlay.
+	 */
+	private void createLayoutIndicators() {
+		relaxedProgress = new ProgressBar();
+		relaxedProgress.addStyleName("evoludo-LayoutProgress");
+		relaxedProgress.setWidth("320px");
+		relaxedProgress.setTitle("Fraction of nodes moving at most one radius per sweep");
+		overlay.add(relaxedProgress);
 	}
 
 	/**
@@ -685,8 +765,10 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	 * @return the remaining layout time in seconds
 	 */
 	private double updateLayoutStatus() {
-		if (Double.isNaN(layoutStartedAt))
+		if (Double.isNaN(layoutStartedAt)) {
+			layoutSequence++;
 			layoutStartedAt = Duration.currentTimeMillis();
+		}
 		double elapsed = Duration.currentTimeMillis() - layoutStartedAt;
 		double remaining = Math.max(0.0, (network.getLayoutTimout() - elapsed) / 1000.0);
 		String message;
@@ -709,19 +791,90 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 			layoutUpdate(progress);
 	}
 
+	/**
+	 * Registration of the handler that aborts the layout on mouse clicks.
+	 */
+	private HandlerRegistration abortLayoutHandler;
+
+	@Override
+	protected void onLoad() {
+		super.onLoad();
+		NativeJS.trackWindowFocus();
+		abortLayoutHandler = addDomHandler(this::abortLayoutOnClick, MouseDownEvent.getType());
+	}
+
+	@Override
+	protected void onUnload() {
+		if (abortLayoutHandler != null)
+			abortLayoutHandler.removeHandler();
+		abortLayoutHandler = null;
+		super.onUnload();
+	}
+
+	/**
+	 * Abort a running layout when the left mouse button is pressed on the graph
+	 * outside the overlay box while the browser window is active.
+	 *
+	 * @param event the mouse down event
+	 */
+	private void abortLayoutOnClick(MouseDownEvent event) {
+		if (event.getNativeButton() == NativeEvent.BUTTON_LEFT && NativeJS.hasFocus()
+				&& NativeJS.millisSinceWindowFocus() >= ACTIVATION_CLICK_MSEC)
+			abortLayout();
+	}
+
+	/**
+	 * Stop a running layout, retaining the current node positions.
+	 * <p>
+	 * The overlay briefly reports the abort, unless the graph is invalidated in
+	 * the meantime.
+	 *
+	 * @return {@code true} if a layout was aborted
+	 */
+	public boolean abortLayout() {
+		return network != null && network.abortLayout();
+	}
+
+	/**
+	 * Minimum time in milliseconds between the window gaining focus and a click
+	 * that is treated as a deliberate click on the graph. The click that activates
+	 * the window also reports a focused window by the time it arrives.
+	 */
+	private static final int ACTIVATION_CLICK_MSEC = 300;
+
 	@Override
 	public synchronized void layoutComplete() {
+		boolean wasAnimated = hasAnimatedLayout();
+		LayoutOutcome outcome = network == null ? null : network.getLayoutOutcome();
+		boolean aborted = outcome == LayoutOutcome.ABORTED;
+		N completedNetwork = network;
+		int completedSequence = layoutSequence;
 		layoutStartedAt = Double.NaN;
 		view.displayLayoutStatus(null);
+		if (relaxedProgress != null)
+			relaxedProgress.setVisible(false);
 		if (!isAttached() || network == null || geometry == null) {
 			clearMessage();
 			view.layoutComplete();
 			return;
 		}
 		Scheduler.get().scheduleDeferred(() -> {
+			if (layoutSequence != completedSequence || network != completedNetwork
+					|| !completedNetwork.isStatus(Status.HAS_LAYOUT))
+				return;
 			clearMessage();
-			if (isAttached() && network != null && geometry != null)
+			if (isAttached() && network != null && geometry != null) {
 				drawNetwork();
+				if (aborted)
+					showOverlay(new SafeHtmlBuilder().appendEscaped("Layout aborted (resume with ")
+							.append(Overlay.menuItem(SHAKE_LABEL, SHAKE_KEY)).appendEscaped(")").toSafeHtml(),
+							LAYOUT_ABORTED_OVERLAY_MS);
+				else if (wasAnimated)
+					hideOverlay();
+				else
+					showOverlay(outcome == LayoutOutcome.TIMED_OUT ? "Layout timed out" : "Layout complete",
+							LAYOUT_DONE_OVERLAY_MS);
+			}
 			view.layoutComplete();
 		});
 	}
@@ -891,10 +1044,10 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 		addClearMenu(menu);
 		// layout and display settings apply to all graphs of the view
 		if (!hasStaticLayout()) {
-			menu.add(new ContextMenuItem("Shake", () -> forAllGraphs(g -> {
+			menu.add(new ContextMenuItem(SHAKE_LABEL, () -> forAllGraphs(g -> {
 				if (!g.hasStaticLayout())
 					g.network.shake(g, 0.05);
-			}), "S"));
+			}), SHAKE_KEY));
 			menu.add(new ContextMenuCheckBoxItem("Animate layout", animation != Animation.NEVER, () -> {
 				Animation next = (animation == Animation.NEVER ? Animation.AUTO : Animation.NEVER);
 				forAllGraphs(g -> g.animation = next);
