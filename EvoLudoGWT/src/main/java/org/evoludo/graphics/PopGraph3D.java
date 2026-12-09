@@ -70,6 +70,7 @@ import thothbot.parallax.core.shared.cameras.PerspectiveCamera;
 import thothbot.parallax.core.shared.lights.AmbientLight;
 import thothbot.parallax.core.shared.lights.PointLight;
 import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
+import thothbot.parallax.core.shared.math.Matrix4;
 import thothbot.parallax.core.shared.math.Quaternion;
 import thothbot.parallax.core.shared.math.Vector3;
 import thothbot.parallax.core.shared.scenes.Scene;
@@ -1130,11 +1131,19 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		}
 
 		/**
-		 * The state of the camera when the scene was last rendered: position (3
-		 * entries), orientation (4 entries, quaternion) and projection matrix (16
-		 * entries).
+		 * The position of the camera when the scene was last rendered.
 		 */
-		private final double[] lastView = new double[23];
+		private final Vector3 lastPosition = new Vector3();
+
+		/**
+		 * The orientation of the camera when the scene was last rendered.
+		 */
+		private final Quaternion lastOrientation = new Quaternion();
+
+		/**
+		 * The projection of the camera when the scene was last rendered.
+		 */
+		private final Matrix4 lastProjection = new Matrix4();
 
 		/**
 		 * {@inheritDoc}
@@ -1151,8 +1160,8 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 			if (view.isActive()) {
 				if (control != null) {
 					control.update();
-					// note: non-short-circuit or to always record the camera state
-					if (viewChanged() | needsRender) {
+					// evaluated first to always record the camera state
+					if (viewChanged() || needsRender) {
 						needsRender = false;
 						// translucent nodes need to be sorted for the current view
 						nodes.prepare(graph3DCamera);
@@ -1173,26 +1182,30 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		private boolean viewChanged() {
 			Vector3 position = graph3DCamera.getPosition();
 			Quaternion orientation = graph3DCamera.getQuaternion();
-			Float32Array projection = graph3DCamera.getProjectionMatrix().getArray();
-			boolean changed = record(0, position.getX()) | record(1, position.getY())
-					| record(2, position.getZ()) | record(3, orientation.getX()) | record(4, orientation.getY())
-					| record(5, orientation.getZ()) | record(6, orientation.getW());
-			for (int n = 0; n < 16; n++)
-				changed |= record(7 + n, projection.get(n));
-			return changed;
+			Matrix4 projection = graph3DCamera.getProjectionMatrix();
+			if (position.equals(lastPosition) && orientation.equals(lastOrientation)
+					&& sameProjection(projection))
+				return false;
+			lastPosition.copy(position);
+			lastOrientation.copy(orientation);
+			lastProjection.copy(projection);
+			return true;
 		}
 
 		/**
-		 * Record {@code value} as entry {@code idx} of the camera state.
+		 * Check whether {@code projection} equals {@link #lastProjection}.
+		 * {@link Matrix4} provides no comparison of its own.
 		 * 
-		 * @param idx   the index of the entry in {@link #lastView}
-		 * @param value the current value
-		 * @return {@code true} if the value changed
+		 * @param projection the current projection matrix of the camera
+		 * @return {@code true} if all entries are equal
 		 */
-		private boolean record(int idx, double value) {
-			if (lastView[idx] == value)
-				return false;
-			lastView[idx] = value;
+		private boolean sameProjection(Matrix4 projection) {
+			Float32Array current = projection.getArray();
+			Float32Array last = lastProjection.getArray();
+			for (int n = 0; n < 16; n++) {
+				if (current.get(n) != last.get(n))
+					return false;
+			}
 			return true;
 		}
 
