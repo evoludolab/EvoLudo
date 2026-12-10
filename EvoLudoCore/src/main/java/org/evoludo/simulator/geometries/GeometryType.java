@@ -507,6 +507,7 @@ public enum GeometryType implements CLOption.Key {
 			case COMPLETE: // complete graph
 			case LINEAR: // linear
 			case SQUARE_NEUMANN: // von neumann
+			case SQUARE_NEUMANN_2ND: // diagonal neighbours
 			case SQUARE_MOORE: // moore
 			case SQUARE: // square, larger neighborhood
 			case CUBE: // cubic, larger neighborhood

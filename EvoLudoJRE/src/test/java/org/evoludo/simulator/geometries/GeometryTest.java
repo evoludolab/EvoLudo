@@ -33,6 +33,7 @@ package org.evoludo.simulator.geometries;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -162,6 +163,16 @@ class GeometryTest {
 	 */
 	private static AbstractGeometry build(String spec, int size, boolean interspecies) {
 		return build(spec, size, interspecies, GeometrySettings.NONE);
+	}
+
+	/**
+	 * The diagonal-neighbour lattice is deterministic unless its links change.
+	 */
+	@Test
+	void secondNeighbourUniqueness() {
+		assertFalse(GeometryType.SQUARE_NEUMANN_2ND.isUnique());
+		assertFalse(build("n2", 100, false).isUnique());
+		assertTrue(build("n2", 100, false, GeometrySettings.NONE.withRewire(0.2, false)).isUnique());
 	}
 
 	/**
