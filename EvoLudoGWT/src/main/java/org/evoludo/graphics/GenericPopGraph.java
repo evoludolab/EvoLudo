@@ -92,7 +92,7 @@ import com.google.gwt.user.client.ui.Label;
  * <li>Provide common interaction handling: tooltips, double-clicks, touch
  * gestures (single/double tap, long press, pinch zoom), mouse cursor
  * styling when hovering nodes, and context menu entries (network submenu,
- * clear history, debug submenu).</li>
+ * clear history, debug entry).</li>
  * <li>Maintain display state such as labelling, color mapping for node
  * traits, invalidation/refresh logic and flags controlling animated
  * layouting.</li>
@@ -182,7 +182,7 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 
 	/**
 	 * Views implementing this interface advertise that their population graphs
-	 * should expose the debug submenu.
+	 * should expose the debug entry.
 	 */
 	public interface HasDebugMenu {
 	}
@@ -1095,9 +1095,8 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 				boolean mark = !markChanged;
 				forAllGraphs(g -> g.updateMarkChanged(mark));
 			}));
+		addDebugItem(menu, x, y);
 		addNetworkMenu(menu);
-		// process debug node update
-		addDebugSubmenu(menu, x, y);
 		populateGraphContextMenu(menu, x, y);
 
 		super.populateContextMenuAt(menu, x, y);
@@ -1182,13 +1181,14 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	}
 
 	/**
-	 * Helper method to process the debug submenu logic for context menu.
+	 * Add entry to update the individual at the mouse position for debugging, if the
+	 * view supports it and no simulation is running.
 	 * 
-	 * @param menu the context menu to which the debug submenu is added
+	 * @param menu the context menu to which the entry is added
 	 * @param x    the x-coordinate of the mouse when the context menu was invoked
 	 * @param y    the y-coordinate of the mouse when the context menu was invoked
 	 */
-	private void addDebugSubmenu(ContextMenu menu, int x, int y) {
+	private void addDebugItem(ContextMenu menu, int x, int y) {
 		if (!(view instanceof HasDebugMenu))
 			return;
 
@@ -1200,9 +1200,7 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 		if (debugNode < 0 || debugNode >= geometry.getSize())
 			return;
 
-		ContextMenu debugSubmenu = new ContextMenu(menu);
-		debugSubmenu.add(new ContextMenuItem("Update node @ " + debugNode,
+		menu.add(new ContextMenuItem("Debug update @ " + debugNode,
 				() -> module.getIBSPopulation().debugUpdatePopulationAt(debugNode)));
-		menu.add("Debug", debugSubmenu);
 	}
 }
