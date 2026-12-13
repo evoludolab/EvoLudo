@@ -562,7 +562,7 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 			if (isOnScreen())
 				drawLinkLayer(links, su, r);
 			else {
-				g.setLineWidth(style.linkWidth);
+				g.setLineWidth(getLinkWidth(su));
 				stroke(links);
 			}
 		}
@@ -587,6 +587,24 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 		g.restore();
 		g.restore();
 		legend.draw();
+	}
+
+	/**
+	 * Minimum width of links in pixels, which ensures that links remain visible as
+	 * hairlines in small graphs and for networks with large extensions.
+	 */
+	private static final double MIN_LINK_WIDTH = 0.35;
+
+	/**
+	 * Get the width of links in the coordinates of the network. The width scales
+	 * with the network and the zoom but on screen never drops below
+	 * {@link #MIN_LINK_WIDTH}.
+	 *
+	 * @param su the scaling of the network
+	 * @return the width of links
+	 */
+	private double getLinkWidth(double su) {
+		return Math.max(style.linkWidth, MIN_LINK_WIDTH / (su * zoomFactor));
 	}
 
 	/**
@@ -619,7 +637,7 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 			g = linkLayer.prepare(bak);
 			try {
 				g.setStrokeStyle(style.linkColor);
-				g.setLineWidth(style.linkWidth);
+				g.setLineWidth(getLinkWidth(su));
 				stroke(links);
 			} finally {
 				g = bak;

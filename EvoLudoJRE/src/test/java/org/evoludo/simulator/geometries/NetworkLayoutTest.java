@@ -18,10 +18,13 @@
 
 package org.evoludo.simulator.geometries;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
+import java.util.function.BiPredicate;
 import java.util.logging.Level;
 
 import org.evoludo.geom.BarnesHutTree;
@@ -31,6 +34,8 @@ import org.evoludo.geom.Point2D;
 import org.evoludo.geom.Point3D;
 import org.evoludo.simulator.EvoLudoJRE;
 import org.evoludo.simulator.Network;
+import org.evoludo.simulator.Network.LayoutScheme;
+import org.evoludo.simulator.Network.Status;
 import org.evoludo.simulator.Network2D;
 import org.evoludo.simulator.Network3D;
 import org.junit.jupiter.api.Test;
@@ -126,6 +131,21 @@ class NetworkLayoutTest {
 		 * @param movement the normalized movement
 		 */
 		void recordAll(double force, double movement);
+
+		/**
+		 * Seed the random number generator of the layout.
+		 *
+		 * @param seed the seed
+		 */
+		void seed(long seed);
+
+		/**
+		 * Relax nodes until the layout converges and finish it for display.
+		 *
+		 * @param maxSweeps the maximum number of sweeps
+		 * @return the number of sweeps or {@code -1} if the layout failed to converge
+		 */
+		int converge(int maxSweeps);
 	}
 
 	/**
@@ -180,6 +200,25 @@ class NetworkLayoutTest {
 		@Override
 		public double lastForce() {
 			return lastForce;
+		}
+
+		@Override
+		public void seed(long seed) {
+			rng.setSeed(seed);
+		}
+
+		@Override
+		public int converge(int maxSweeps) {
+			for (int sweep = 1; sweep <= maxSweeps; sweep++) {
+				prepareSweep();
+				for (int i = 0; i < size(); i++)
+					relax(i);
+				if (completeSweep()) {
+					completeLayout();
+					return sweep;
+				}
+			}
+			return -1;
 		}
 
 		@Override
@@ -260,6 +299,25 @@ class NetworkLayoutTest {
 		}
 
 		@Override
+		public void seed(long seed) {
+			rng.setSeed(seed);
+		}
+
+		@Override
+		public int converge(int maxSweeps) {
+			for (int sweep = 1; sweep <= maxSweeps; sweep++) {
+				prepareSweep();
+				for (int i = 0; i < size(); i++)
+					relax(i);
+				if (completeSweep()) {
+					completeLayout();
+					return sweep;
+				}
+			}
+			return -1;
+		}
+
+		@Override
 		public boolean treeNeedsRebuild() {
 			return treeNeedsRebuild;
 		}
@@ -334,8 +392,10 @@ class NetworkLayoutTest {
 	 */
 	private static Network<?>[] layouts(EvoLudoJRE engine, AbstractGeometry geometry) {
 		Network<?>[] layouts = { new Layout2D(engine, geometry), new Layout3D(engine, geometry) };
-		for (Network<?> network : layouts)
+		for (Network<?> network : layouts) {
+			((Diagnostics) network).seed(1234);
 			network.doLayoutPrep();
+		}
 		return layouts;
 	}
 
@@ -400,17 +460,22 @@ class NetworkLayoutTest {
 
 	/**
 	 * The Barnes-Hut approximation of the forces agrees with the exact pairwise
-	 * forces, both for the initial seed and for partially relaxed layouts.
+	 * forces, both for the initial seed and for partially relaxed layouts of either
+	 * scheme. With {@link LayoutScheme#STRUCTURE} separate components are treated
+	 * differently.
 	 */
 	@Test
 	void approximateForces() {
 		EvoLudoJRE engine = createEngine();
 		AbstractGeometry[] geometries = { regularGraph(engine, 1000),
-				createGeometry(engine, GeometryType.SUPER_STAR, "5,5", 1000) };
+				createGeometry(engine, GeometryType.SUPER_STAR, "5,5", 1000),
+				split(regularGraph(engine, 1000), 3) };
 		for (AbstractGeometry geometry : geometries) {
-			for (int sweeps : new int[] { 0, 100 }) {
-				compareForces(new Layout2D(engine, geometry), new Layout2D(engine, geometry), sweeps);
-				compareForces(new Layout3D(engine, geometry), new Layout3D(engine, geometry), sweeps);
+			for (LayoutScheme scheme : LayoutScheme.values()) {
+				for (int sweeps : new int[] { 0, 100 }) {
+					compareForces(new Layout2D(engine, geometry), new Layout2D(engine, geometry), scheme, sweeps);
+					compareForces(new Layout3D(engine, geometry), new Layout3D(engine, geometry), scheme, sweeps);
+				}
 			}
 		}
 	}
@@ -421,11 +486,17 @@ class NetworkLayoutTest {
 	 *
 	 * @param exact         the network using exact forces
 	 * @param approximate   the network using the spatial approximation
+	 * @param scheme        the layout scheme
 	 * @param initialSweeps number of exact sweeps to perform before comparison
 	 */
-	private static void compareForces(Network<?> exact, Network<?> approximate, int initialSweeps) {
-		exact.doLayoutPrep();
-		approximate.doLayoutPrep();
+	private static void compareForces(Network<?> exact, Network<?> approximate, LayoutScheme scheme,
+			int initialSweeps) {
+		for (Network<?> network : new Network<?>[] { exact, approximate }) {
+			network.setLayoutScheme(scheme);
+			// identical seeds, which also set the strength of the repulsion
+			((Diagnostics) network).seed(1234);
+			network.doLayoutPrep();
+		}
 		if (approximate instanceof Layout3D three)
 			three.forceTree = true;
 		for (int sweep = 0; sweep < initialSweeps; sweep++)
@@ -451,10 +522,14 @@ class NetworkLayoutTest {
 				sumForce += a[d] * a[d];
 			}
 		}
-		double relativeError = Math.sqrt(sumError / sumForce);
-		assertTrue(relativeError < 0.02,
-				() -> exact.getGeometry().getType() + " " + exact.getClass().getSimpleName()
-						+ " force error after " + initialSweeps + " sweeps: " + relativeError);
+		// compare to the universe because net forces vanish in relaxed layouts; the
+		// smallest residual force required for convergence is 0.002
+		double error = Math.sqrt(sumError / exact.size()) / ((Diagnostics) exact).radius();
+		String label = exact.getGeometry().getType() + " " + exact.getClass().getSimpleName() + " " + scheme
+				+ " after " + initialSweeps + " sweeps";
+		assertTrue(error < 5e-4, label + ": force error " + error);
+		if (initialSweeps == 0)
+			assertTrue(sumError < 0.02 * 0.02 * sumForce, label + ": relative error " + Math.sqrt(sumError / sumForce));
 	}
 
 	/**
@@ -520,11 +595,11 @@ class NetworkLayoutTest {
 			assertTrue(network.getRadius() > 0.5 * universe, "layout fills the universe");
 			double[][] before = new double[SIZE][];
 			for (int i = 0; i < SIZE; i++)
-				before[i] = position(network, i);
+				before[i] = position(network.get(i));
 			network.shake(LISTENER, quake);
 			double largest = 0.0;
 			for (int i = 0; i < SIZE; i++) {
-				double[] after = position(network, i);
+				double[] after = position(network.get(i));
 				for (int d = 0; d < 3; d++)
 					largest = Math.max(largest, Math.abs(after[d] - before[i][d]));
 			}
@@ -535,19 +610,202 @@ class NetworkLayoutTest {
 		}
 	}
 
+
 	/**
-	 * Get the position of a node.
+	 * Split a network into separate components by removing links.
+	 *
+	 * @param geometry the network to split
+	 * @param n        the minimum number of components
+	 * @return the split network
+	 */
+	private static AbstractGeometry split(AbstractGeometry geometry, int n) {
+		for (int i = 0; i < geometry.out.length; i++) {
+			int part = i % n;
+			geometry.out[i] = Arrays.stream(geometry.out[i]).filter(j -> j % n == part).toArray();
+			geometry.in[i] = geometry.out[i].clone();
+		}
+		return geometry;
+	}
+
+	/**
+	 * Calculate the mean distance between nodes for pairs that meet a condition.
 	 *
 	 * @param network the network
-	 * @param index   the node index
-	 * @return the coordinates, where the third one is zero in 2D
+	 * @param include the condition for including pairs of nodes
+	 * @return the mean distance
 	 */
-	private static double[] position(Network<?> network, int index) {
-		Object node = network.get(index);
-		if (node instanceof Node2D flat)
-			return new double[] { flat.getX(), flat.getY(), 0.0 };
-		Node3D solid = (Node3D) node;
-		return new double[] { solid.getX(), solid.getY(), solid.getZ() };
+	private static double meanDistance(Network<?> network, BiPredicate<Integer, Integer> include) {
+		double sum = 0.0;
+		int count = 0;
+		for (int i = 0; i < network.size(); i++) {
+			double[] a = position(network.get(i));
+			for (int j = 0; j < i; j++) {
+				if (!include.test(i, j))
+					continue;
+				double[] b = position(network.get(j));
+				sum += Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])
+						+ (a[2] - b[2]) * (a[2] - b[2]));
+				count++;
+			}
+		}
+		return sum / count;
+	}
+
+	/**
+	 * Layouts of either scheme start with linked nodes close together, converge and
+	 * remain of similar size.
+	 */
+	@Test
+	void schemesConvergeFromSeed() {
+		EvoLudoJRE engine = createEngine();
+		AbstractGeometry[] geometries = {
+				createGeometry(engine, GeometryType.SCALEFREE_KLEMM, "4,0.1", 300),
+				split(createGeometry(engine, GeometryType.SCALEFREE_KLEMM, "8,0.1", 300), 3) };
+		for (AbstractGeometry geometry : geometries) {
+			for (LayoutScheme scheme : LayoutScheme.values()) {
+				for (Network<?> network : new Network<?>[] { new Layout2D(engine, geometry),
+						new Layout3D(engine, geometry) }) {
+					String label = network.getClass().getSimpleName() + " " + scheme;
+					network.setLayoutScheme(scheme);
+					((Diagnostics) network).seed(1234);
+					network.doLayoutPrep();
+					double seeded = meanDistance(network, (i, j) -> true);
+					assertTrue(meanDistance(network, geometry::isNeighborOf) < 0.5 * seeded, label + " seed");
+					int sweeps = ((Diagnostics) network).converge(1500);
+					assertTrue(sweeps > 0, label + " failed to converge");
+					assertTrue(network.isStatus(Status.HAS_LAYOUT));
+					double relaxed = meanDistance(network, (i, j) -> true);
+					assertTrue(meanDistance(network, geometry::isNeighborOf) < 0.5 * relaxed, label + " layout");
+					assertTrue(relaxed > 0.5 * seeded && relaxed < 2.0 * seeded,
+							label + " size " + seeded + " -> " + relaxed);
+				}
+			}
+		}
+	}
+
+	/**
+	 * The strength of the repulsion matches the seed even if nodes are much closer
+	 * together than the extent of the layout, such that a long chain of clusters
+	 * retains its size. Irregular networks, such as stars, do not drift forever.
+	 */
+	@Test
+	void structureBalancesForces() {
+		EvoLudoJRE engine = createEngine();
+		Network<?> chain = new Layout2D(engine,
+				createGeometry(engine, GeometryType.SCALEFREE_KLEMM, "4,0", 4000));
+		Network<?> star = new Layout3D(engine, createGeometry(engine, GeometryType.STAR, "", 500));
+		for (Network<?> network : new Network<?>[] { chain, star }) {
+			network.setLayoutScheme(LayoutScheme.STRUCTURE);
+			((Diagnostics) network).seed(1234);
+			network.doLayoutPrep();
+			assertTrue(((Diagnostics) network).converge(300) > 0);
+			double size = network.getRadius() / ((Diagnostics) network).radius();
+			assertTrue(size > 0.5 && size < 2.0, "size " + size);
+		}
+	}
+
+	/**
+	 * Displaying a layout while it is running must keep nodes in proportion to the
+	 * layout but must not affect its course. The network is small enough to have
+	 * exact forces because approximations depend on the center of the layout.
+	 */
+	@Test
+	void displayDoesNotAffectLayout() {
+		EvoLudoJRE engine = createEngine();
+		AbstractGeometry geometry = createGeometry(engine, GeometryType.SCALEFREE_KLEMM, "4,0.1", 500);
+		Network<?>[] plain = layouts(engine, geometry);
+		Network<?>[] animated = layouts(engine, geometry);
+		for (int k = 0; k < plain.length; k++) {
+			String label = plain[k].getClass().getSimpleName();
+			for (Network<?> network : new Network<?>[] { plain[k], animated[k] }) {
+				network.setLayoutScheme(LayoutScheme.STRUCTURE);
+				((Diagnostics) network).seed(1234);
+				network.doLayoutPrep();
+			}
+			double smallest = Double.POSITIVE_INFINITY;
+			double largest = 0.0;
+			for (int sweep = 0; sweep < 20; sweep++) {
+				for (Network<?> network : new Network<?>[] { plain[k], animated[k] }) {
+					network.prepareSweep();
+					for (int i = 0; i < network.size(); i++)
+						network.relax(i);
+				}
+				// displaying the network repeatedly makes no difference
+				animated[k].finishLayout();
+				animated[k].finishLayout();
+				double radius = animated[k].get(0).getR();
+				smallest = Math.min(smallest, radius);
+				largest = Math.max(largest, radius);
+			}
+			assertTrue(largest > 1.05 * smallest, label + " radii do not follow layout");
+			plain[k].finishLayout();
+			double size = plain[k].getRadius();
+			assertEquals(size, animated[k].getRadius(), 1e-6 * size, label);
+			for (int i = 0; i < geometry.getSize(); i++) {
+				assertArrayEquals(position(plain[k].get(i)), position(animated[k].get(i)), 1e-6 * size, label);
+				assertEquals(plain[k].get(i).getR(), animated[k].get(i).getR(), 1e-6 * size, label);
+			}
+		}
+	}
+
+	/**
+	 * Adding a link to an existing layout updates components and forces. The network
+	 * adjusts without starting over and the size of nodes remains in proportion.
+	 */
+	@Test
+	void structureAdjustsToNewLinks() {
+		EvoLudoJRE engine = createEngine();
+		AbstractGeometry geometry = split(createGeometry(engine, GeometryType.SCALEFREE_KLEMM, "8,0", 300), 2);
+		for (Network<?> network : new Network<?>[] { new Layout2D(engine, geometry),
+				new Layout3D(engine, geometry) }) {
+			String label = network.getClass().getSimpleName();
+			network.setLayoutScheme(LayoutScheme.STRUCTURE);
+			((Diagnostics) network).seed(1234);
+			network.doLayoutPrep();
+			assertTrue(((Diagnostics) network).converge(1500) > 0, label);
+			double radius = network.get(0).getR() / network.getRadius();
+			// finishing once more must not change anything
+			network.finishLayout();
+			assertEquals(radius, network.get(0).getR() / network.getRadius(), 1e-3 * radius, label);
+			geometry.addEdgeAt(0, 1);
+			network.setStatus(Status.ADJUST_LAYOUT);
+			network.doLayoutPrep();
+			assertTrue(((Diagnostics) network).converge(1500) > 0, label + " adjust");
+			double adjusted = network.get(0).getR() / network.getRadius();
+			assertTrue(adjusted > 0.3 * radius && adjusted < 3.0 * radius, label + " " + radius + " -> " + adjusted);
+			geometry.removeEdgeAt(0, 1);
+		}
+	}
+
+	/**
+	 * Changing the scheme requires a new layout, unless the network has none, and
+	 * restores the default size of nodes.
+	 */
+	@Test
+	void changingSchemeRequiresNewLayout() {
+		EvoLudoJRE engine = createEngine();
+		AbstractGeometry geometry = createGeometry(engine, GeometryType.SCALEFREE_KLEMM, "4,0", 300);
+		for (Network<?> network : new Network<?>[] { new Layout2D(engine, geometry),
+				new Layout3D(engine, geometry) }) {
+			assertEquals(LayoutScheme.COMPACT, network.getLayoutScheme());
+			network.doLayoutPrep();
+			double radius = network.get(0).getR();
+			assertTrue(((Diagnostics) network).converge(1500) > 0);
+			network.setLayoutScheme(LayoutScheme.COMPACT);
+			assertTrue(network.isStatus(Status.HAS_LAYOUT));
+			network.setLayoutScheme(LayoutScheme.STRUCTURE);
+			assertTrue(network.isStatus(Status.NEEDS_LAYOUT));
+			network.doLayoutPrep();
+			assertTrue(network.get(0).getR() < radius);
+			// abandon running layout
+			network.setLayoutScheme(LayoutScheme.COMPACT);
+			assertTrue(network.isStatus(Status.NEEDS_LAYOUT));
+			network.doLayoutPrep();
+			assertEquals(radius, network.get(0).getR(), 1e-12 * radius);
+		}
+		Network<?> lattice = new Layout2D(engine, createGeometry(engine, GeometryType.SQUARE, "4", 100));
+		lattice.setLayoutScheme(LayoutScheme.STRUCTURE);
+		assertTrue(lattice.isStatus(Status.NO_LAYOUT));
 	}
 
 	/**
@@ -762,7 +1020,12 @@ class NetworkLayoutTest {
 				assertEquals(sweep == SETTLED_SWEEPS, diagnostics.sweepComplete(), label + " rigid motion");
 			}
 			if (network instanceof Layout3D three) {
-				// a single node drifting during the rotation
+				// a single node drifting during the rotation; the outermost node along the
+				// direction of the drift affects the distances to other nodes the most
+				int drifter = 0;
+				for (int i = 1; i < three.size(); i++)
+					if (three.get(i).getZ() > three.get(drifter).getZ())
+						drifter = i;
 				for (int sweep = 0; sweep < 10; sweep++) {
 					for (int i = 0; i < three.size(); i++) {
 						Point3D point = three.get(i);
@@ -770,7 +1033,7 @@ class NetworkLayoutTest {
 						double y = point.getY();
 						double dx = cos * x - sin * y - x;
 						double dy = sin * x + cos * y - y;
-						double dz = i == 1 ? 0.003 * Network3D.UNIVERSE_RADIUS : 0.0;
+						double dz = i == drifter ? 0.003 * Network3D.UNIVERSE_RADIUS : 0.0;
 						point.set(x + dx, y + dy, point.getZ() + dz);
 						diagnostics.record(i, 0.0015, Math.sqrt(dx * dx + dy * dy + dz * dz)
 								/ Network3D.UNIVERSE_RADIUS);

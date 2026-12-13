@@ -82,9 +82,16 @@ public class Link3D extends Mesh {
 	private static final int VERTICES_PER_LINK = FACES_PER_LINK * VERTICES_PER_FACE;
 
 	/**
-	 * Smallest admissible link width in world coordinates.
+	 * Smallest admissible link width in world coordinates. This ensures that links
+	 * remain visible as hairlines for networks with tiny nodes.
 	 */
-	private static final double MIN_LINK_WIDTH = 0.0375;
+	private static final double MIN_LINK_WIDTH = 0.35;
+
+	/**
+	 * Distance from the camera at which links have their nominal width in
+	 * perspective projections. This is a float literal for the shader.
+	 */
+	private static final String REFERENCE_DISTANCE = "400.0";
 
 	/**
 	 * Smallest admissible squared link length.
@@ -102,14 +109,18 @@ public class Link3D extends Mesh {
 	private static final Color DEFAULT_COLOR = new Color(0xffffff);
 
 	/**
-	 * Vertex positions required by the renderer.
+	 * Names of the per-vertex attributes in the shader, in the order of
+	 * {@link #attributes}.
 	 */
-	private BufferAttribute positionAttribute;
+	private static final String[] ATTRIBUTE_NAMES = { "position", "offset", "color" };
 
 	/**
-	 * Per-vertex colors used to support directional gradients.
+	 * Per-vertex attributes or {@code null} if not yet allocated: positions on the
+	 * axis of the link, offsets from the axis to the corners of the prism at nominal
+	 * width, which the shader scales with the magnification, and colors, which
+	 * support directional gradients.
 	 */
-	private BufferAttribute colorAttribute;
+	private BufferAttribute[] attributes;
 
 	/**
 	 * Material wrapping the custom shader.
@@ -138,16 +149,15 @@ public class Link3D extends Mesh {
 	private final Vector3 radialV = new Vector3();
 
 	/**
-	 * Temporary storage for the corners of the link prism at the start of the
-	 * link, see {@link #CORNER_U} and {@link #CORNER_V}.
+	 * Temporary storage for the offsets of the corners of the link prism from the
+	 * link axis, see {@link #CORNER_U} and {@link #CORNER_V}.
 	 */
-	private final Vector3[] startCorners = new Vector3[FACES_PER_LINK];
+	private final Vector3[] corners = new Vector3[FACES_PER_LINK];
 
 	/**
-	 * Temporary storage for the corners of the link prism at the end of the link,
-	 * see {@link #CORNER_U} and {@link #CORNER_V}.
+	 * The offset of vertices on the axis of links without extension.
 	 */
-	private final Vector3[] endCorners = new Vector3[FACES_PER_LINK];
+	private static final Vector3 NO_OFFSET = new Vector3();
 
 	/**
 	 * Number of link segments stored in the current geometry.
@@ -185,10 +195,8 @@ public class Link3D extends Mesh {
 		shaderMaterial.setOpacity(1.0);
 		shaderMaterial.setSide(Material.SIDE.DOUBLE);
 		setFrustumCulled(false);
-		for (int k = 0; k < FACES_PER_LINK; k++) {
-			startCorners[k] = new Vector3();
-			endCorners[k] = new Vector3();
-		}
+		for (int k = 0; k < FACES_PER_LINK; k++)
+			corners[k] = new Vector3();
 	}
 
 	/**
@@ -293,17 +301,18 @@ public class Link3D extends Mesh {
 	 */
 	private void createGeometry(int links) {
 		int vertices = Math.max(0, links * VERTICES_PER_LINK);
-		if (positionAttribute == null || colorAttribute == null) {
+		if (attributes == null) {
 			BufferGeometry geometry = (BufferGeometry) getGeometry();
-			positionAttribute = createAttribute(vertices, 3);
-			colorAttribute = createAttribute(vertices, 3);
-			geometry.addAttribute("position", positionAttribute);
-			geometry.addAttribute("color", colorAttribute);
+			attributes = new BufferAttribute[ATTRIBUTE_NAMES.length];
+			for (int i = 0; i < attributes.length; i++) {
+				attributes[i] = createAttribute(vertices, 3);
+				geometry.addAttribute(ATTRIBUTE_NAMES[i], attributes[i]);
+			}
 		} else {
-			positionAttribute.setArray(Float32Array.create(vertices * 3));
-			positionAttribute.setNumItems(vertices);
-			colorAttribute.setArray(Float32Array.create(vertices * 3));
-			colorAttribute.setNumItems(vertices);
+			for (BufferAttribute attribute : attributes) {
+				attribute.setArray(Float32Array.create(vertices * 3));
+				attribute.setNumItems(vertices);
+			}
 		}
 		geometryLinkCount = links;
 		invalidateGpuBuffers();
@@ -315,7 +324,7 @@ public class Link3D extends Mesh {
 	 * @param links the number of link segments to render
 	 */
 	private void ensureGeometry(int links) {
-		if (positionAttribute != null && geometryLinkCount == links) {
+		if (attributes != null && geometryLinkCount == links) {
 			invalidateGpuBuffers();
 			return;
 		}
@@ -328,10 +337,10 @@ public class Link3D extends Mesh {
 	 * must invalidate those handles explicitly.
 	 */
 	private void invalidateGpuBuffers() {
-		positionAttribute.setBuffer(null);
-		positionAttribute.setNeedsUpdate(true);
-		colorAttribute.setBuffer(null);
-		colorAttribute.setNeedsUpdate(true);
+		for (BufferAttribute attribute : attributes) {
+			attribute.setBuffer(null);
+			attribute.setNeedsUpdate(true);
+		}
 	}
 
 	/**
@@ -360,7 +369,7 @@ public class Link3D extends Mesh {
 		axis.sub(end, start);
 		if (axis.lengthSq() < MIN_AXIS_LENGTH2) {
 			for (int idx = 0; idx < VERTICES_PER_LINK; idx++)
-				writeVertex(vertexOffset + idx, start, startColor);
+				writeVertex(vertexOffset + idx, start, NO_OFFSET, startColor);
 			return;
 		}
 		axis.normalize();
@@ -373,50 +382,51 @@ public class Link3D extends Mesh {
 		for (int k = 0; k < FACES_PER_LINK; k++) {
 			double u = CORNER_U[k];
 			double v = CORNER_V[k];
-			double ox = u * radialU.getX() + v * radialV.getX();
-			double oy = u * radialU.getY() + v * radialV.getY();
-			double oz = u * radialU.getZ() + v * radialV.getZ();
-			startCorners[k].set(start.getX() + ox, start.getY() + oy, start.getZ() + oz);
-			endCorners[k].set(end.getX() + ox, end.getY() + oy, end.getZ() + oz);
+			corners[k].set(u * radialU.getX() + v * radialV.getX(), u * radialU.getY() + v * radialV.getY(),
+					u * radialU.getZ() + v * radialV.getZ());
 		}
 		for (int k = 0; k < FACES_PER_LINK; k++)
-			writeFace(vertexOffset + k * VERTICES_PER_FACE, k, startColor, endColor);
+			writeFace(vertexOffset + k * VERTICES_PER_FACE, k, start, end, startColor, endColor);
 	}
 
 	/**
 	 * Write the rectangular side face of the link prism between the corner
 	 * {@code corner} and the next corner around the link axis, see
-	 * {@link #startCorners} and {@link #endCorners}.
+	 * {@link #corners}.
 	 *
 	 * @param vertexOffset the first vertex index of the face
 	 * @param corner       the index of the first corner of the face
+	 * @param start        the segment start position
+	 * @param end          the segment end position
 	 * @param startColor   the color at the start point
 	 * @param endColor     the color at the end point
 	 */
-	private void writeFace(int vertexOffset, int corner, Color startColor, Color endColor) {
+	private void writeFace(int vertexOffset, int corner, Vector3 start, Vector3 end, Color startColor,
+			Color endColor) {
 		int next = (corner + 1) % FACES_PER_LINK;
-		Vector3 startA = startCorners[corner];
-		Vector3 startB = startCorners[next];
-		Vector3 endA = endCorners[corner];
-		Vector3 endB = endCorners[next];
-		writeVertex(vertexOffset, startA, startColor);
-		writeVertex(vertexOffset + 1, startB, startColor);
-		writeVertex(vertexOffset + 2, endB, endColor);
-		writeVertex(vertexOffset + 3, startA, startColor);
-		writeVertex(vertexOffset + 4, endB, endColor);
-		writeVertex(vertexOffset + 5, endA, endColor);
+		Vector3 a = corners[corner];
+		Vector3 b = corners[next];
+		writeVertex(vertexOffset, start, a, startColor);
+		writeVertex(vertexOffset + 1, start, b, startColor);
+		writeVertex(vertexOffset + 2, end, b, endColor);
+		writeVertex(vertexOffset + 3, start, a, startColor);
+		writeVertex(vertexOffset + 4, end, b, endColor);
+		writeVertex(vertexOffset + 5, end, a, endColor);
 	}
 
 	/**
-	 * Write one triangle vertex to the underlying buffers.
+	 * Write one triangle vertex to the underlying buffers, see
+	 * {@link #ATTRIBUTE_NAMES} for their order.
 	 *
 	 * @param index    the vertex index
-	 * @param position the vertex position
+	 * @param position the position on the axis of the link
+	 * @param offset   the offset from the axis at nominal width
 	 * @param color    the vertex color
 	 */
-	private void writeVertex(int index, Vector3 position, Color color) {
-		positionAttribute.setXYZ(index, position.getX(), position.getY(), position.getZ());
-		colorAttribute.setXYZ(index, color.getR(), color.getG(), color.getB());
+	private void writeVertex(int index, Vector3 position, Vector3 offset, Color color) {
+		attributes[0].setXYZ(index, position.getX(), position.getY(), position.getZ());
+		attributes[1].setXYZ(index, offset.getX(), offset.getY(), offset.getZ());
+		attributes[2].setXYZ(index, color.getR(), color.getG(), color.getB());
 	}
 
 	/**
@@ -437,14 +447,18 @@ public class Link3D extends Mesh {
 	 * Mark all geometry buffers as dirty after an update.
 	 */
 	private void markGeometryDirty() {
-		positionAttribute.setNeedsUpdate(true);
-		colorAttribute.setNeedsUpdate(true);
+		for (BufferAttribute attribute : attributes)
+			attribute.setNeedsUpdate(true);
 		((BufferGeometry) getGeometry()).computeBoundingBox();
 		((BufferGeometry) getGeometry()).computeBoundingSphere();
 	}
 
 	/**
-	 * Minimal unlit shader for world-space link prisms.
+	 * Minimal unlit shader for link prisms. The width of links on screen grows with
+	 * the square root of the magnification only. Otherwise links turn into thick
+	 * beams when zooming in. The magnification is inversely proportional to the
+	 * distance from the camera for perspective projections and given by the scale of
+	 * the camera for orthographic ones.
 	 */
 	private static class LinkShader extends Shader {
 
@@ -452,10 +466,16 @@ public class Link3D extends Mesh {
 		 * Vertex shader source.
 		 */
 		private static final String VERTEX_SHADER = String.join("\n",
+				"attribute vec3 offset;",
 				"attribute vec3 color;",
 				"varying vec3 vColor;",
 				"void main() {",
-				"  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);",
+				"  bool isPerspective = projectionMatrix[3][3] == 0.0;",
+				"  float magnification = isPerspective",
+				"      ? " + REFERENCE_DISTANCE + " / max(-(modelViewMatrix * vec4(position, 1.0)).z, 0.5)",
+				"      : length(modelViewMatrix[0].xyz);",
+				"  vec3 corner = position + offset * inversesqrt(magnification);",
+				"  gl_Position = projectionMatrix * modelViewMatrix * vec4(corner, 1.0);",
 				"  vColor = color;",
 				"}");
 
@@ -473,6 +493,7 @@ public class Link3D extends Mesh {
 		 */
 		LinkShader() {
 			super(VERTEX_SHADER, FRAGMENT_SHADER);
+			addAttributes("offset", new Attribute(Attribute.TYPE.V3, null));
 			addAttributes("color", new Attribute(Attribute.TYPE.V3, null));
 		}
 

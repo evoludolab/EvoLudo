@@ -36,6 +36,7 @@ import java.util.Iterator;
 
 import org.evoludo.geom.BarnesHutTree;
 import org.evoludo.geom.Node;
+import org.evoludo.geom.StressLayout;
 import org.evoludo.math.RNGDistribution;
 import org.evoludo.simulator.geometries.AbstractGeometry;
 import org.evoludo.simulator.geometries.GeometryFeatures;
@@ -207,6 +208,144 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 * Whether the current sweep uses a Barnes-Hut tree.
 	 */
 	protected boolean useBarnesHut;
+
+	/**
+	 * The schemes for laying out networks. Both start from a layout that reflects
+	 * the hop distances between nodes, see {@link StressLayout}, and treat all
+	 * nodes alike. They differ in the forces acting on distant nodes.
+	 */
+	public enum LayoutScheme {
+
+		/**
+		 * Distant nodes attract each other, which confines the network to a disk (or
+		 * ball in 3D) and spreads nodes evenly (default).
+		 */
+		COMPACT,
+
+		/**
+		 * Distant nodes only attract each other if they belong to separate connected
+		 * components, which keeps components together but leaves their shape
+		 * unconstrained. This emphasizes clusters, loops and shortcuts. The strength
+		 * of the repulsion and the size of nodes are adjusted to the network.
+		 */
+		STRUCTURE
+	}
+
+	/**
+	 * The scheme for laying out the network.
+	 */
+	private LayoutScheme layoutScheme = LayoutScheme.COMPACT;
+
+	/**
+	 * Get the scheme for laying out the network.
+	 *
+	 * @return the layout scheme
+	 */
+	public LayoutScheme getLayoutScheme() {
+		return layoutScheme;
+	}
+
+	/**
+	 * Set the scheme for laying out the network. Changing the scheme discards any
+	 * existing or running layout, such that a new one is required. Networks without
+	 * layout, such as lattices, are not affected.
+	 *
+	 * @param scheme the layout scheme
+	 */
+	public void setLayoutScheme(LayoutScheme scheme) {
+		if (scheme == layoutScheme)
+			return;
+		layoutScheme = scheme;
+		cancelLayout();
+		if (status == Status.HAS_LAYOUT || status == Status.ADJUST_LAYOUT)
+			setStatus(Status.NEEDS_LAYOUT);
+	}
+
+	/**
+	 * Whether the linear part of the pair force acts only between nodes of
+	 * different connected components, see {@link LayoutScheme#STRUCTURE}. The
+	 * linear part turns repulsion into attraction at large distances. Summed over
+	 * all nodes it amounts to a harmonic pull towards the center of mass, which
+	 * compresses the network into a ball. Set by {@link #doLayoutPrep()} and
+	 * remains fixed for the duration of a layout.
+	 */
+	protected boolean componentLinear;
+
+	/**
+	 * Strength of the repulsion relative to the springs. The scale is {@code 1} for
+	 * {@link LayoutScheme#COMPACT} and otherwise derived from the positions of the
+	 * nodes, see {@link #fitRepulsionScale()}.
+	 */
+	protected double repulsionScale = 1.0;
+
+	/**
+	 * Size of nodes relative to their default. The scale is {@code 1} for
+	 * {@link LayoutScheme#COMPACT}, see {@link #fitNodeRadii(boolean)}.
+	 */
+	protected double nodeScale = 1.0;
+
+	/**
+	 * Size of nodes relative to their default as seen by the forces. This remains
+	 * the same while the layout is running, whereas {@link #nodeScale} follows the
+	 * layout whenever it is displayed, see {@link #restoreLayout()}.
+	 */
+	private double layoutNodeScale = 1.0;
+
+	/**
+	 * Magnification of the layout for display, see {@link #zoomLayout(double)}.
+	 */
+	private double displayZoom = 1.0;
+
+	/**
+	 * The connected component of each node, only if {@link #componentLinear}.
+	 */
+	protected int[] component;
+
+	/**
+	 * The number of nodes in each connected component, only if
+	 * {@link #componentLinear}.
+	 */
+	protected int[] componentSize;
+
+	/**
+	 * The sum of the coordinates of the nodes in each connected component, with
+	 * {@link #getDimension()} consecutive entries per component. Only maintained
+	 * if {@link #componentLinear} and the Barnes-Hut {@link #tree} is used.
+	 */
+	protected double[] componentSum;
+
+	/**
+	 * Number of sweeps at full step size for {@link LayoutScheme#STRUCTURE}, see
+	 * {@link #annealing}.
+	 */
+	private static final int ANNEAL_SWEEPS = 50;
+
+	/**
+	 * Multiplier for the steps of all nodes, which decreases with the number of
+	 * sweeps if {@link #componentLinear}. The forces between the nodes of a
+	 * component do not cancel because springs are averaged over the links of each
+	 * node. Hence irregular components propel themselves and may never come to rest
+	 * unless the attraction between distant nodes confines them.
+	 */
+	private double annealing = 1.0;
+
+	/**
+	 * Number of completed sweeps of the current layout.
+	 */
+	private int nSweeps;
+
+	/**
+	 * Maximum number of (directed) links for seeding layouts based on hop
+	 * distances. Networks with more links retain the default seed because of the
+	 * computational costs and because their layouts reveal little structure.
+	 */
+	private static final int MAX_SEED_LINKS = 500000;
+
+	/**
+	 * Maximum number of nodes to sample for estimating the typical distance between
+	 * nearest neighbours, see {@link #fitNodeRadii(boolean)}.
+	 */
+	private static final int MAX_NEAREST_SAMPLES = 1024;
 
 	/**
 	 * Whether presentation changed node positions after the tree was built.
@@ -898,6 +1037,8 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 		maxMovement = Double.POSITIVE_INFINITY;
 		maxForce = Double.POSITIVE_INFINITY;
 		settledSweeps = 0;
+		nSweeps = 0;
+		annealing = 1.0;
 		listener.layoutUpdate(0.0);
 		boolean needsLayout = status.equals(Status.NEEDS_LAYOUT);
 		setStatus(Status.LAYOUT_IN_PROGRESS);
@@ -910,9 +1051,26 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 			nnorm = 0.5 / (gFeats.avgTot - gFeats.minTot); // minimal node size is 0.5 of average
 		}
 
+		componentLinear = layoutScheme == LayoutScheme.STRUCTURE && !geometry.isType(GeometryType.WELLMIXED);
+		if (componentLinear) {
+			component = StressLayout.components(getNeighbours());
+			componentSize = StressLayout.componentSizes(component);
+			componentSum = new double[getDimension() * componentSize.length];
+		}
 		// make sure min/max/avg are up to date
-		if (needsLayout)
+		if (needsLayout) {
 			initNodes(pnorm, nnorm, unitradius);
+			nodeScale = 1.0;
+			if (!geometry.isType(GeometryType.WELLMIXED) && !geometry.isType(GeometryType.COMPLETE)
+					&& countLinks() <= MAX_SEED_LINKS)
+				seedLayout();
+			if (componentLinear)
+				fitNodeRadii(false);
+		}
+		// what has been displayed is the starting point for the new layout
+		layoutNodeScale = nodeScale;
+		displayZoom = 1.0;
+		repulsionScale = componentLinear ? fitRepulsionScale() : 1.0;
 		nLinks = countLinks();
 		if (geometry.isUndirected())
 			nLinks /= 2;
@@ -940,10 +1098,10 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 * relaxation sweeps before being presented.
 	 */
 	protected void completeLayout() {
+		isRunning = false;
 		finishLayout();
 		layoutProgress = 1.0;
 		setStatus(Status.HAS_LAYOUT);
-		isRunning = false;
 		Model model = engine.getModel();
 		if (model != null)
 			timestamp = model.getUpdates();
@@ -963,7 +1121,7 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	protected double adaptStep(int nodeidx, double x, double y, double z) {
 		double length = Math.sqrt(x * x + y * y + z * z);
 		if (length == 0.0)
-			return stepScale[nodeidx];
+			return annealing * stepScale[nodeidx];
 		x /= length;
 		y /= length;
 		z /= length;
@@ -976,6 +1134,7 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 		else if (dot > 0.75)
 			scale = Math.min(1.0, scale * 1.05);
 		stepScale[nodeidx] = scale;
+		scale *= annealing;
 		previousForce[k] = x;
 		previousForce[k + 1] = y;
 		if (dim > 2)
@@ -1121,6 +1280,9 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 			quiet |= hasStableShape(movementTolerance);
 		else
 			hasShapeReference = false;
+		nSweeps++;
+		if (componentLinear && nSweeps > ANNEAL_SWEEPS)
+			annealing = (double) ANNEAL_SWEEPS / nSweeps;
 		settledSweeps = quiet ? settledSweeps + 1 : 0;
 		summaryIntervalValid &= summaryMovementValid && activeNodes <= SUMMARY_ACTIVE_FRACTION * nNodes
 				&& maxForce < SUMMARY_MAX_FORCE;
@@ -1257,13 +1419,196 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	protected abstract void copyCoordinates(N node, double[] dest, int offset);
 
 	/**
+	 * Set the coordinates of {@code node} to the {@link #getDimension()} entries
+	 * of {@code src}, starting at {@code offset}. The radius of the node remains
+	 * unchanged.
+	 *
+	 * @param node   the node
+	 * @param src    the source array
+	 * @param offset the index of the first coordinate in {@code src}
+	 */
+	protected abstract void pasteCoordinates(N node, double[] src, int offset);
+
+	/**
+	 * Get the coordinates of all nodes.
+	 *
+	 * @return the coordinates with {@link #getDimension()} consecutive entries per
+	 *         node
+	 */
+	private double[] getCoordinates() {
+		int dim = getDimension();
+		double[] coords = new double[dim * nNodes];
+		for (int i = 0; i < nNodes; i++)
+			copyCoordinates(nodes[i], coords, dim * i);
+		return coords;
+	}
+
+	/**
+	 * Get the neighbours of all nodes irrespective of the direction of links.
+	 *
+	 * @return the neighbours of each node
+	 */
+	private int[][] getNeighbours() {
+		return geometry.isUndirected() ? geometry.out : StressLayout.merge(geometry.out, geometry.in);
+	}
+
+	/**
+	 * Move the nodes from their default seed to a layout that reflects the hop
+	 * distances between nodes, scaled to the extent of the default seed. Forces
+	 * then only need to settle details, which takes fewer sweeps and prevents
+	 * large scale tangles.
+	 *
+	 * @see StressLayout
+	 */
+	private void seedLayout() {
+		int dim = getDimension();
+		double[] seed = StressLayout.layout(getNeighbours(), dim, rng);
+		double extent = StressLayout.center(seed, dim);
+		if (!(extent > 0.0))
+			return;
+		double scale = StressLayout.center(getCoordinates(), dim) / extent;
+		for (int k = 0; k < seed.length; k++)
+			seed[k] *= scale;
+		for (int i = 0; i < nNodes; i++)
+			pasteCoordinates(nodes[i], seed, dim * i);
+	}
+
+	/**
+	 * Determine the strength of the repulsion for which the network is in
+	 * equilibrium at its current size. Without the linear part of the pair force
+	 * between nodes of the same component, the size of the layout is set by the
+	 * balance of repulsion and springs alone.
+	 * <p>
+	 * In equilibrium, the forces <code>F<sub>i</sub></code> satisfy
+	 * <code>&sum; k<sub>i</sub> F<sub>i</sub> x<sub>i</sub> = 0</code> (virial
+	 * theorem) for any weights <code>k<sub>i</sub></code>. The springs pull each
+	 * node towards the mean position of its neighbours. With the degrees of nodes
+	 * as weights, action equals reaction along each link, such that every link
+	 * contributes its length times the gap between its nodes. The repulsion
+	 * between two nodes decreases with the inverse of their distance, such that
+	 * every pair in the same component contributes the mean of their degrees,
+	 * regardless of their positions, times the strength of the repulsion. This
+	 * neglects that, on average, hubs are closer to the center. Consequently, the
+	 * strength is set by the springs.
+	 *
+	 * @return the strength of the repulsion or {@code 1} if there are no links
+	 */
+	private double fitRepulsionScale() {
+		int dim = getDimension();
+		double[] pos = getCoordinates();
+		int[][] links = getNeighbours();
+		double springs = 0.0;
+		// total degree of each component
+		double[] degrees = new double[componentSize.length];
+		for (int i = 0; i < nNodes; i++) {
+			degrees[component[i]] += links[i].length;
+			// every link is counted twice
+			for (int neigh : links[i]) {
+				double dist = StressLayout.distance(pos, dim, i, neigh);
+				springs += 0.5 * dist * (dist - nodes[i].getR() - nodes[neigh].getR());
+			}
+		}
+		double pairs = 0.0;
+		for (int c = 0; c < degrees.length; c++)
+			pairs += 0.5 * degrees[c] * (componentSize[c] - 1);
+		if (!(pairs > 0.0 && springs > 0.0))
+			return 1.0;
+		double rUniv = getUniverseRadius();
+		return springs * nNodes / (pairs * rUniv * rUniv);
+	}
+
+	/**
+	 * Adjust the size of nodes to the layout, see {@link #nodeScale}. Nodes have
+	 * their default size relative to the extent of the layout, except that the mean
+	 * diameter exceeds neither the typical (median) distance between nearest
+	 * neighbours nor half the mean length of links. Larger nodes would overlap,
+	 * repel each other much more strongly and distort the layout. In animated
+	 * layouts the size of nodes is adjusted whenever the network is displayed but
+	 * without affecting the forces, see {@link #restoreLayout()}.
+	 *
+	 * @param isDefault {@code true} if nodes currently have their default size and
+	 *                  {@code false} if their size is scaled by {@link #nodeScale}
+	 */
+	protected void fitNodeRadii(boolean isDefault) {
+		double current = isDefault ? 1.0 : nodeScale;
+		double meanR = 0.0;
+		for (N node : nodes)
+			meanR += node.getR() / (current * nNodes);
+		int dim = getDimension();
+		double[] pos = getCoordinates();
+		int nSamples = Math.min(nNodes, MAX_NEAREST_SAMPLES);
+		double[] nearest = new double[nSamples];
+		for (int s = 0; s < nSamples; s++) {
+			int i = referenceNode(s, nSamples);
+			nearest[s] = Double.POSITIVE_INFINITY;
+			for (int j = 0; j < nNodes; j++)
+				if (j != i)
+					nearest[s] = Math.min(nearest[s], StressLayout.distance(pos, dim, i, j));
+		}
+		Arrays.sort(nearest);
+		double diameter = nearest[nSamples / 2];
+		double sumLink = 0.0;
+		for (int i = 0; i < nNodes; i++)
+			for (int neigh : geometry.out[i])
+				sumLink += StressLayout.distance(pos, dim, i, neigh);
+		if (sumLink > 0.0)
+			diameter = Math.min(diameter, 0.5 * sumLink / countLinks());
+		double fitted = Math.min(StressLayout.center(pos, dim) / getUniverseRadius(), 0.5 * diameter / meanR);
+		if (fitted > 0.0 && fitted < Double.POSITIVE_INFINITY)
+			nodeScale = fitted;
+		for (N node : nodes)
+			node.scaleR(nodeScale / current);
+	}
+
+	/**
+	 * Magnify the layout for display. Coordinates and radii of nodes are scaled by
+	 * the same factor.
+	 *
+	 * @param zoom the magnification
+	 * @see #restoreLayout()
+	 */
+	protected void zoomLayout(double zoom) {
+		double[] pos = getCoordinates();
+		for (int k = 0; k < pos.length; k++)
+			pos[k] *= zoom;
+		int dim = getDimension();
+		for (int i = 0; i < nNodes; i++) {
+			pasteCoordinates(nodes[i], pos, dim * i);
+			nodes[i].scaleR(zoom);
+		}
+		nodeScale *= zoom;
+		displayZoom *= zoom;
+	}
+
+	/**
+	 * Undo adjustments of the size of nodes and the magnification for display.
+	 * Otherwise they feed back into the forces, such that animated layouts differ
+	 * from those that are not animated and may even fail to converge. Only relevant
+	 * for {@link LayoutScheme#STRUCTURE}.
+	 *
+	 * @see #finishLayout()
+	 */
+	private void restoreLayout() {
+		if (!componentLinear)
+			return;
+		if (displayZoom != 1.0)
+			zoomLayout(1.0 / displayZoom);
+		displayZoom = 1.0;
+		if (nodeScale != layoutNodeScale)
+			for (N node : nodes)
+				node.scaleR(layoutNodeScale / nodeScale);
+		nodeScale = layoutNodeScale;
+	}
+
+	/**
 	 * Prepare the spatial approximation for the next part of a sweep. Large
 	 * networks rebuild the Barnes-Hut {@link #tree} from the current node
-	 * positions.
+	 * positions. Reverts any adjustments for displaying the layout.
 	 *
 	 * @see #getBarnesHutThreshold()
 	 */
 	public void prepareSweep() {
+		restoreLayout();
 		useBarnesHut = nNodes >= getBarnesHutThreshold();
 		treeNeedsRebuild = false;
 		if (!useBarnesHut)
@@ -1280,17 +1625,46 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 		}
 		treeMargin = 2.0 * maxR;
 		tree.build(treePos, nNodes);
+		if (!componentLinear)
+			return;
+		Arrays.fill(componentSum, 0.0);
+		for (int i = 0; i < nNodes; i++)
+			for (int d = 0; d < dim; d++)
+				componentSum[dim * component[i] + d] += treePos[dim * i + d];
+	}
+
+	/**
+	 * Track the shift of node {@code nodeidx} in the Barnes-Hut {@link #tree} and
+	 * in the coordinate sums of its component, see {@link #componentSum}, if used.
+	 *
+	 * @param nodeidx the index of the node
+	 * @param dx      the shift along the first axis
+	 * @param dy      the shift along the second axis
+	 * @param dz      the shift along the third axis, ignored in 2D
+	 */
+	protected void trackShift(int nodeidx, double dx, double dy, double dz) {
+		if (!useBarnesHut)
+			return;
+		tree.shift(nodeidx, dx, dy, dz);
+		if (!componentLinear)
+			return;
+		int dim = getDimension();
+		int c = dim * component[nodeidx];
+		componentSum[c] += dx;
+		componentSum[c + 1] += dy;
+		if (dim > 2)
+			componentSum[c + 2] += dz;
 	}
 
 	/**
 	 * Calculate the long-range repulsion of a node due to a distant cell of the
-	 * Barnes-Hut {@link #tree}, which is approximated by a multipole expansion
-	 * about the center of mass of the cell up to the second moments
-	 * (quadrupole). The repulsion of a single node at (unscaled) distance vector
-	 * {@code v} is {@code R<sup>2</sup> v/|v|<sup>2</sup>}, i.e. the gradient of
-	 * {@code R<sup>2</sup> log|v|}, where {@code R} denotes the radius of the
-	 * universe. The linear part of the force is exact and handled separately. The
-	 * coefficients of the force are stored in {@link #farForce} and
+	 * Barnes-Hut {@link #tree}, which is approximated by a multipole expansion about
+	 * the center of mass of the cell up to the second moments (quadrupole). The
+	 * repulsion of a single node at (unscaled) distance vector {@code v} is {@code
+	 * R<sup>2</sup> v/|v|<sup>2</sup>}, i.e. the gradient of {@code R<sup>2</sup>
+	 * log|v|}, where {@code R} denotes the radius of the universe, times {@link
+	 * #repulsionScale}. The linear part of the force is exact and handled
+	 * separately. The coefficients of the force are stored in {@link #farForce} and
 	 * {@link #farQuad}.
 	 * <p>
 	 * With {@code Q} denoting the second moments of the cell about its center of
@@ -1306,7 +1680,7 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 */
 	protected void farField(double mass, double dist2, double vQv, double trQ) {
 		double rUniv = getUniverseRadius();
-		double r2 = rUniv * rUniv;
+		double r2 = repulsionScale * rUniv * rUniv;
 		double id2 = 1.0 / dist2;
 		double s = vQv * id2;
 		farForce = r2 * id2 * (mass + (4.0 * s - trQ) * id2);

@@ -228,6 +228,11 @@ public abstract class Network2D extends Network<Node2D> {
 	}
 
 	@Override
+	protected void pasteCoordinates(Node2D node, double[] src, int offset) {
+		node.set(src[offset], src[offset + 1], node.getR());
+	}
+
+	@Override
 	public void relax(int nodeidx) {
 		relax(nodeidx, 0.25);
 	}
@@ -244,8 +249,7 @@ public abstract class Network2D extends Network<Node2D> {
 		repulsion.scale(delta);
 		recordMotion(nodeidx, force, repulsion.length());
 		nodes[nodeidx].shift(repulsion);
-		if (useBarnesHut)
-			tree.shift(nodeidx, repulsion.getX(), repulsion.getY(), 0.0);
+		trackShift(nodeidx, repulsion.getX(), repulsion.getY(), 0.0);
 	}
 
 	@Override
@@ -258,7 +262,7 @@ public abstract class Network2D extends Network<Node2D> {
 		for (int i = 0; i < nNodes; i++) {
 			if (i == nodeidx)
 				continue;
-			pairRepulsion(nodeidx, i, true);
+			pairRepulsion(nodeidx, i, !componentLinear || component[i] != component[nodeidx]);
 		}
 	}
 
@@ -270,12 +274,12 @@ public abstract class Network2D extends Network<Node2D> {
 	 * added to {@link #repulsion}.
 	 * <p>
 	 * The linear part of the force, which turns repulsion into attraction for
-	 * distant nodes, only depends on the center of mass of all nodes and is hence
-	 * exact. Only the part decaying with {@code 1/distance} is approximated, see
-	 * {@link #farField(double, double, double, double)}. The {@link #tree}
-	 * tracks the current positions of all nodes, see {@link #relax(int, double)}.
-	 * Otherwise, the delayed response of the far field to moving nodes causes the
-	 * layout to oscillate.
+	 * distant nodes, only depends on the center of mass of all nodes (without the
+	 * own component if {@link #componentLinear}) and is hence exact. Only the part
+	 * decaying with {@code 1/distance} is approximated, see {@link #farField(double,
+	 * double, double, double)}. The {@link #tree} tracks the current positions of
+	 * all nodes, see {@link #relax(int, double)}. Otherwise, the delayed response of
+	 * the far field to moving nodes causes the layout to oscillate.
 	 * <p>
 	 * <strong>Note:</strong> the traversal mirrors the one in
 	 * {@link Network3D} but is deliberately not shared. This is the hot path of
@@ -303,6 +307,14 @@ public abstract class Network2D extends Network<Node2D> {
 		// linear part of the force due to all other nodes, exact and up to date
 		// because the root cell contains all nodes
 		repulsion.set(nNodes * (com[0] - x), nNodes * (com[1] - y));
+		if (componentLinear) {
+			// remove the linear part due to the own component
+			int label = component[nodeidx];
+			int nOwn = componentSize[label];
+			int cs = 2 * label;
+			repulsion.add(nOwn * x - componentSum[cs], nOwn * y - componentSum[cs + 1]);
+		}
+		repulsion.scale(repulsionScale);
 		int c = 0;
 		while (c < nCells) {
 			// cells containing the node itself are never approximated
@@ -363,7 +375,7 @@ public abstract class Network2D extends Network<Node2D> {
 		// force becomes attractive if (scaled) distance exceeds 1 to prevent
 		// disconnected graphs from flying apart.
 		// zero is set at distance 1. assumes equal charges of 1.
-		double force = 1.0 / (scaledDist * scaledDist) - (linear ? 1.0 : 0.0);
+		double force = repulsionScale * (1.0 / (scaledDist * scaledDist) - (linear ? 1.0 : 0.0));
 		if (overlapDepth > 0.0)
 			force += HARD_CORE_STIFFNESS * overlapDepth * IR2 / dist;
 		vec.scale(force);
@@ -435,7 +447,8 @@ public abstract class Network2D extends Network<Node2D> {
 	@Override
 	public void finishLayout() {
 		treeNeedsRebuild = true;
-		if (geometry.isType(GeometryType.DYNAMIC)) {
+		boolean isDynamic = geometry.isType(GeometryType.DYNAMIC);
+		if (isDynamic) {
 			// on dynamic networks radius needs to be set as well
 			// the radius of the nodes is scaled by their degree
 			double unitradius = getUnitRadius();
@@ -452,6 +465,8 @@ public abstract class Network2D extends Network<Node2D> {
 				node.setR(scaledNodeRadius(k, avgTot, pnorm, nnorm, unitradius));
 			}
 		}
+		if (componentLinear)
+			fitNodeRadii(isDynamic);
 		// prepare graph for display:
 		// (1) shift center of mass into origin
 		// (2) rescale size of graph
@@ -504,7 +519,7 @@ public abstract class Network2D extends Network<Node2D> {
 		int[] sampled = toDraw < edgeCount ? sampleIndices(edgeCount, toDraw) : null;
 		Vector2D link = new Vector2D();
 		Vector2D tip = new Vector2D();
-		double arrowsize = getUnitRadius();
+		double arrowsize = nodeScale * getUnitRadius();
 		for (int i = 0; i < toDraw; i++) {
 			int edgeidx = sampled == null ? i : sampled[i];
 			int a = edgeSources[edgeidx];

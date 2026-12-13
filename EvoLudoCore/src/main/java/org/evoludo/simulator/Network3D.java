@@ -31,6 +31,7 @@
 package org.evoludo.simulator;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 
 import org.evoludo.geom.Node3D;
 import org.evoludo.geom.Vector3D;
@@ -211,7 +212,7 @@ public abstract class Network3D extends Network<Node3D> {
 	/**
 	 * Minimum size at which the more conservative 3D tree is worthwhile.
 	 */
-	private static final int BARNES_HUT_3D_MIN_NODES = 8192;
+	private static final int BARNES_HUT_3D_MIN_NODES = 2048;
 
 	/**
 	 * Normalized residual force below which 3D steps are gradually reduced.
@@ -284,6 +285,11 @@ public abstract class Network3D extends Network<Node3D> {
 	}
 
 	@Override
+	protected void pasteCoordinates(Node3D node, double[] src, int offset) {
+		node.set(src[offset], src[offset + 1], src[offset + 2], node.getR());
+	}
+
+	@Override
 	public void relax(int nodeidx) {
 		relax(nodeidx, 4.0);
 	}
@@ -301,8 +307,7 @@ public abstract class Network3D extends Network<Node3D> {
 		repulsion.scale(delta);
 		recordMotion(nodeidx, force, repulsion.length());
 		nodes[nodeidx].shift(repulsion);
-		if (useBarnesHut)
-			tree.shift(nodeidx, repulsion.getX(), repulsion.getY(), repulsion.getZ());
+		trackShift(nodeidx, repulsion.getX(), repulsion.getY(), repulsion.getZ());
 	}
 
 	@Override
@@ -320,7 +325,7 @@ public abstract class Network3D extends Network<Node3D> {
 		for (int i = 0; i < nNodes; i++) {
 			if (i == nodeidx)
 				continue;
-			pairRepulsion(nodeidx, i, true);
+			pairRepulsion(nodeidx, i, !componentLinear || component[i] != component[nodeidx]);
 		}
 	}
 
@@ -332,12 +337,12 @@ public abstract class Network3D extends Network<Node3D> {
 	 * added to {@link #repulsion}.
 	 * <p>
 	 * The linear part of the force, which turns repulsion into attraction for
-	 * distant nodes, only depends on the center of mass of all nodes and is hence
-	 * exact. Only the part decaying with {@code 1/distance} is approximated, see
-	 * {@link #farField(double, double, double, double)}. The {@link #tree}
-	 * tracks the current positions of all nodes, see {@link #relax(int, double)}.
-	 * Otherwise, the delayed response of the far field to moving nodes causes the
-	 * layout to oscillate.
+	 * distant nodes, only depends on the center of mass of all nodes (without the
+	 * own component if {@link #componentLinear}) and is hence exact. Only the part
+	 * decaying with {@code 1/distance} is approximated, see {@link #farField(double,
+	 * double, double, double)}. The {@link #tree} tracks the current positions of
+	 * all nodes, see {@link #relax(int, double)}. Otherwise, the delayed response of
+	 * the far field to moving nodes causes the layout to oscillate.
 	 * <p>
 	 * <strong>Note:</strong> the traversal mirrors the one in
 	 * {@link Network2D} but is deliberately not shared. This is the hot path of
@@ -366,6 +371,15 @@ public abstract class Network3D extends Network<Node3D> {
 		// linear part of the force due to all other nodes, exact and up to date
 		// because the root cell contains all nodes
 		repulsion.set(nNodes * (com[0] - x), nNodes * (com[1] - y), nNodes * (com[2] - z));
+		if (componentLinear) {
+			// remove the linear part due to the own component
+			int label = component[nodeidx];
+			int nOwn = componentSize[label];
+			int cs = 3 * label;
+			repulsion.add(nOwn * x - componentSum[cs], nOwn * y - componentSum[cs + 1],
+					nOwn * z - componentSum[cs + 2]);
+		}
+		repulsion.scale(repulsionScale);
 		int c = 0;
 		while (c < nCells) {
 			// cells containing the node itself are never approximated
@@ -433,7 +447,7 @@ public abstract class Network3D extends Network<Node3D> {
 		// force becomes attractive if (scaled) distance exceeds 1 to prevent
 		// disconnected graphs from flying apart.
 		// zero is set at distance 1. assumes equal charges of 1.
-		double force = 1.0 / (scaledDist * scaledDist) - (linear ? 1.0 : 0.0);
+		double force = repulsionScale * (1.0 / (scaledDist * scaledDist) - (linear ? 1.0 : 0.0));
 		if (overlapDepth > 0.0)
 			force += HARD_CORE_STIFFNESS * overlapDepth * IR2 / dist;
 		vec.scale(force);
@@ -525,6 +539,7 @@ public abstract class Network3D extends Network<Node3D> {
 	 * Prepare graph for display:
 	 * <ol>
 	 * <li>shift center of mass into origin
+	 * <li>zoom to fit graph into the universe, unless its size is confined
 	 * <li>determine the radius of the graph
 	 * <li>find number of links
 	 * </ol>
@@ -536,7 +551,8 @@ public abstract class Network3D extends Network<Node3D> {
 		for (Node3D node : nodes)
 			com.shift(node);
 		com.scale(-1.0 / nNodes);
-		if (geometry.isType(GeometryType.DYNAMIC)) {
+		boolean isDynamic = geometry.isType(GeometryType.DYNAMIC);
+		if (isDynamic) {
 			// need to set radius as well in dynamic networks
 			GeometryFeatures gFeats = geometry.getFeatures();
 			int minTot = gFeats.minTot;
@@ -554,6 +570,10 @@ public abstract class Network3D extends Network<Node3D> {
 			for (Node3D node : nodes)
 				node.shift(com);
 		}
+		if (componentLinear) {
+			fitNodeRadii(isDynamic);
+			fitUniverse();
+		}
 		double maxDist2 = 0.0;
 		double maxRad = 0.0;
 		for (Node3D node : nodes) {
@@ -562,6 +582,31 @@ public abstract class Network3D extends Network<Node3D> {
 		}
 		setRadius(Math.sqrt(maxDist2) + maxRad);
 		linkNodes();
+	}
+
+	/**
+	 * Quantile of the distances of nodes from the center that is fitted into the
+	 * universe. A few outliers must not shrink the bulk of the layout.
+	 */
+	private static final double FIT_QUANTILE = 0.98;
+
+	/**
+	 * Zoom the layout, centered at the origin, such that all but the outermost
+	 * nodes fill the universe, see {@link #FIT_QUANTILE}. The size of layouts is
+	 * arbitrary for {@link LayoutScheme#STRUCTURE}. The zoom does not affect the
+	 * forces if the layout is still running.
+	 *
+	 * @see #zoomLayout(double)
+	 */
+	private void fitUniverse() {
+		double[] dist2 = new double[nNodes];
+		for (int i = 0; i < nNodes; i++)
+			dist2[i] = nodes[i].distance2();
+		Arrays.sort(dist2);
+		double extent2 = dist2[(int) (FIT_QUANTILE * (nNodes - 1))];
+		if (extent2 <= 0.0)
+			return;
+		zoomLayout(0.9 * UNIVERSE_RADIUS / Math.sqrt(extent2));
 	}
 
 	@Override

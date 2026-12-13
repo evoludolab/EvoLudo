@@ -92,9 +92,19 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 	private static final double MIN_EYE_DIST = 1e-4;
 
 	/**
+	 * Maximum scale of orthographic cameras. How far you can zoom out.
+	 */
+	private static final double MAX_SCALE = 5.0;
+
+	/**
+	 * Minimum scale of orthographic cameras. How far you can zoom in.
+	 */
+	private static final double MIN_SCALE = 0.025;
+
+	/**
 	 * Initial eye distance.
 	 */
-	double initialDistance;
+	private final double initialDistance;
 
 	/**
 	 * Square of minimum eye distance.
@@ -120,11 +130,6 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 	 * Speed for zoom.
 	 */
 	private double zoomSpeed = ZOOM_INCR;
-
-	/**
-	 * Speed for panning (shifting).
-	 */
-	private double panSpeed = 0.3;
 
 	/**
 	 * Utility variable to keep track of changes of zoom factor while zooming.
@@ -209,12 +214,12 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 	private Vector3 rotateEnd;
 
 	/**
-	 * Starting coordinates on trackball for panning.
+	 * Starting position of the pointer (in pixels) for panning.
 	 */
 	private Vector2 panStart;
 
 	/**
-	 * End coordinates on trackball for panning.
+	 * End position of the pointer (in pixels) for panning.
 	 */
 	private Vector2 panEnd;
 
@@ -260,9 +265,12 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 	 * @param camera the camera of the rendered 3D scene
 	 * @param widget the view that displays the 3D scene and listens for pointer and
 	 *               touch events
+	 * @param initialDistance the distance of the camera from the origin after a
+	 *               {@link #reset()}
 	 */
-	public TrackballControls(Object3D camera, Widget widget) {
+	public TrackballControls(Object3D camera, Widget widget, double initialDistance) {
 		super(camera, widget);
+		this.initialDistance = initialDistance;
 		gesture = new Gesture(widget.getElement());
 
 		if (widget.getClass() != RootPanel.class)
@@ -290,8 +298,6 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 		touchStartHandler = widget.addDomHandler(this, TouchStartEvent.getType());
 		touchMoveHandler = widget.addDomHandler(this, TouchMoveEvent.getType());
 		touchEndHandler = widget.addDomHandler(this, TouchEndEvent.getType());
-		// set initial eye distance
-		initialDistance = getObject().getPosition().length();
 		// set radius
 		onResize();
 	}
@@ -343,15 +349,6 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 	 */
 	public void setZoomSpeed(double zoomSpeed) {
 		this.zoomSpeed = zoomSpeed;
-	}
-
-	/**
-	 * Set pan speed (default: <code>0.3</code>).
-	 * 
-	 * @param panSpeed the speed to pan 3D view
-	 */
-	public void setPanSpeed(double panSpeed) {
-		this.panSpeed = panSpeed;
 	}
 
 	/**
@@ -529,7 +526,7 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 		if (hasRotate)
 			rotateStart = getMouseProjectionOnBall(event.getX(), event.getY());
 		if (hasPan)
-			panStart = getMouseOnScreen(event.getX(), event.getY());
+			panStart.set(event.getX(), event.getY());
 	}
 
 	/**
@@ -550,7 +547,8 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 	 * {@inheritDoc}
 	 * <p>
 	 * If the left mouse button is down, this dragging rotates or pans (if Shift-key
-	 * is pressed) the view of the 3D scene.
+	 * is pressed) the view of the 3D scene. Pressing or releasing the Shift-key
+	 * while dragging switches between the two.
 	 */
 	@Override
 	public void onMouseMove(MouseMoveEvent event) {
@@ -567,14 +565,20 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 		if (isShift) {
 			if (!hasPan)
 				return;
-			panEnd = getMouseOnScreen(event.getX(), event.getY());
+			panEnd.set(event.getX(), event.getY());
 			doPan = true;
+			// continue from here if rotating resumes
+			if (hasRotate && !doRotate)
+				rotateStart = getMouseProjectionOnBall(event.getX(), event.getY());
 			gesture.move(Gesture.Move.VIEW);
 		} else {
 			if (!hasRotate)
 				return;
 			rotateEnd = getMouseProjectionOnBall(event.getX(), event.getY());
 			doRotate = true;
+			// continue from here if panning resumes
+			if (!doPan)
+				panStart.set(event.getX(), event.getY());
 			gesture.move(Gesture.Move.ROTATE);
 		}
 	}
@@ -595,13 +599,13 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 		JsArray<Touch> touches = event.getTouches();
 		int nTouches = touches.length();
 		if (nTouches == 1 && hasRotate)
-			rotateStart = getTouchProjectionOnBall(touches, 1);
-		else if (nTouches == 2 && hasZoom) {
-			// start of pinching; don't signal zooming just yet
+			rotateStart = getTouchProjectionOnBall(touches);
+		else if (nTouches == 2 && (hasZoom || hasPan)) {
+			// start of pinching; don't signal zooming or panning just yet
 			pinchZoom = getPinchDistance(touches);
 			doZoom = false;
-			if (hasRotate)
-				rotateStart = getTouchProjectionOnBall(touches, 2);
+			panStart = getTouchCenter(touches);
+			doPan = false;
 		} else
 			return;
 		event.preventDefault();
@@ -611,24 +615,23 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 	 * {@inheritDoc}
 	 * <p>
 	 * For one-finger touch rotate the view and for two-finger touch zoom (pinch)
-	 * and rotate (move) the view of the 3D scene. Panning for touch events is not
-	 * (yet?) implemented.
+	 * and pan (move) the view of the 3D scene.
 	 */
 	@Override
 	public void onTouchMove(TouchMoveEvent event) {
 		JsArray<Touch> touches = event.getTouches();
 		int nTouches = touches.length();
 		if (nTouches == 1 && hasRotate) {
-			rotateEnd = getTouchProjectionOnBall(touches, 1);
+			rotateEnd = getTouchProjectionOnBall(touches);
 			doRotate = true;
-		} else if (nTouches == 2 && hasZoom) {
-			if (hasRotate) {
-				// moving the pinch rotates the view
-				rotateEnd = getTouchProjectionOnBall(touches, 2);
-				doRotate = true;
+		} else if (nTouches == 2 && (hasZoom || hasPan)) {
+			if (hasPan) {
+				// moving the pinch pans the view
+				panEnd = getTouchCenter(touches);
+				doPan = true;
 			}
 			double zoom = getPinchDistance(touches);
-			if (zoom > 0.0) {
+			if (hasZoom && zoom > 0.0) {
 				// accumulate changes until the next update of the scene
 				double change = pinchZoom / zoom;
 				zoomChange = doZoom ? zoomChange * change : change;
@@ -651,26 +654,19 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 		JsArray<Touch> touches = event.getTouches();
 		// went from two touches to one touch - record position to prevent jumps
 		if (hasRotate && touches.length() == 1)
-			rotateStart = getTouchProjectionOnBall(touches, 1);
+			rotateStart = getTouchProjectionOnBall(touches);
 	}
 
 	/**
-	 * Convert the center of the first {@code n} {@code touches} to coordinates on
+	 * Convert the position of the first of the {@code touches} to coordinates on
 	 * the (virtual) trackball, see {@link #getMouseProjectionOnBall(int, int)}.
 	 *
 	 * @param touches the touches
-	 * @param n       the number of touches
-	 * @return coordinates of the center on the trackball
+	 * @return coordinates of the touch on the trackball
 	 */
-	private Vector3 getTouchProjectionOnBall(JsArray<Touch> touches, int n) {
+	private Vector3 getTouchProjectionOnBall(JsArray<Touch> touches) {
 		Element ref = getWidget().getElement();
-		int x = 0;
-		int y = 0;
-		for (int i = 0; i < n; i++) {
-			x += touches.get(i).getRelativeX(ref);
-			y += touches.get(i).getRelativeY(ref);
-		}
-		return getMouseProjectionOnBall(x / n, y / n);
+		return getMouseProjectionOnBall(touches.get(0).getRelativeX(ref), touches.get(0).getRelativeY(ref));
 	}
 
 	/**
@@ -686,15 +682,15 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 	}
 
 	/**
-	 * Re-scale pointer coordinates to <code>[0, 1]<sup>2</sup></code>. This is used
-	 * for panning.
-	 * 
-	 * @param clientX the horizontal pointer coordinate (relative to widget)
-	 * @param clientY the vertical pointer coordinate (relative to widget)
-	 * @return scaled pointer coordinates
+	 * Get the center of two {@code touches}. This is used for panning.
+	 *
+	 * @param touches the touches
+	 * @return the center in pixels (relative to widget)
 	 */
-	private Vector2 getMouseOnScreen(int clientX, int clientY) {
-		return new Vector2(clientX / radius * 0.5, clientY / radius * 0.5);
+	private Vector2 getTouchCenter(JsArray<Touch> touches) {
+		Element ref = getWidget().getElement();
+		return new Vector2(0.5 * (touches.get(0).getRelativeX(ref) + touches.get(1).getRelativeX(ref)),
+				0.5 * (touches.get(0).getRelativeY(ref) + touches.get(1).getRelativeY(ref)));
 	}
 
 	/**
@@ -730,25 +726,35 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 	}
 
 	/**
-	 * Update eye and target for (dynamical) panning.
+	 * Shift the camera and the target such that the scene, at the distance of the
+	 * target, follows the pointer.
 	 */
 	private void panCamera() {
-		Vector2 mouseChange = panEnd.clone().sub(panStart);
+		double perPixel = getUnitsPerPixel();
+		double dx = (panEnd.getX() - panStart.getX()) * perPixel;
+		double dy = (panEnd.getY() - panStart.getY()) * perPixel;
+		panStart.copy(panEnd);
+		Vector3 up = getObject().getUp().clone().normalize();
+		Vector3 pan = eye.clone().cross(up).normalize().multiply(dx);
+		pan.add(up.multiply(dy));
+		target.add(pan);
+	}
 
-		if (mouseChange.lengthSq() > 0.0) {
-			mouseChange.multiply(eye.length() * panSpeed);
-
-			Vector3 pan = eye.clone().cross(getObject().getUp()).setLength(mouseChange.getX());
-			pan.add(getObject().getUp().clone().setLength(mouseChange.getY()));
-
-			getObject().getPosition().add(pan);
-			target.add(pan);
-
-			if (isDynamicUpdate)
-				panStart.add(mouseChange.sub(panEnd, panStart).multiply(dynamicDampingFactor));
-			else
-				panStart = panEnd;
+	/**
+	 * Get the size of a pixel in world coordinates at the distance of the target.
+	 *
+	 * @return the size of a pixel
+	 */
+	private double getUnitsPerPixel() {
+		Object3D camera = getObject();
+		int height = Math.max(1, getWidget().getOffsetHeight());
+		if (camera instanceof PerspectiveCamera)
+			return 2.0 * eye.length() * Math.tan(Math.toRadians(0.5 * ((PerspectiveCamera) camera).getFov())) / height;
+		if (camera instanceof OrthographicCamera) {
+			OrthographicCamera ortho = (OrthographicCamera) camera;
+			return (ortho.getTop() - ortho.getBottom()) * camera.getScale().getY() / height;
 		}
+		return 0.0;
 	}
 
 	/**
@@ -767,10 +773,10 @@ public class TrackballControls extends Controls implements MouseWheelHandler, Mo
 		}
 		if (camera instanceof OrthographicCamera) {
 			double zoom = camera.getScale().multiply(zoomChange).getZ();
-			if (zoom > 5.0)
-				camera.getScale().set(5.0, 5.0, 5.0);
-			else if (zoom < 0.05)
-				camera.getScale().set(0.05, 0.05, 0.05);
+			if (zoom > MAX_SCALE)
+				camera.getScale().set(MAX_SCALE, MAX_SCALE, MAX_SCALE);
+			else if (zoom < MIN_SCALE)
+				camera.getScale().set(MIN_SCALE, MIN_SCALE, MIN_SCALE);
 			camera.updateMatrix();
 		}
 	}

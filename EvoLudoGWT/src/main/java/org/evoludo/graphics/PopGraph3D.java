@@ -84,9 +84,10 @@ import thothbot.parallax.plugins.effects.Stereo;
  * The graph is displayed in a {@link RenderingPanel} which is a GWT widget
  * that wraps the Parallax 3D library.
  * <p>
- * The graph is interactive and allows the user to zoom and rotate the view. The
- * user can change the state of nodes by by double-clicking on them. The graph
- * can be exported in PNG or SVG graphics formats.
+ * The graph is interactive and allows the user to rotate (drag), shift (drag
+ * with the Shift-key pressed or with two fingers) and zoom (mouse wheel or
+ * pinch) the view. The user can change the state of nodes by double-clicking on
+ * them. The graph can be exported in PNG or SVG graphics formats.
  *
  * 
  * @author Christoph Hauert
@@ -109,6 +110,24 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	 * networks with large nodes.
 	 */
 	private static final double MAX_LINK_WIDTH = 1.125;
+
+	/**
+	 * Initial distance of the camera from the origin.
+	 */
+	private static final double CAMERA_DISTANCE = 400.0;
+
+	/**
+	 * Distance from the camera at which the scene is clipped in perspective
+	 * projections. This limits how far you can zoom in.
+	 */
+	private static final double CAMERA_NEAR = 0.5;
+
+	/**
+	 * Distance from the camera at which the scene is clipped in orthographic
+	 * projections. Zooming magnifies the distance of the network as well, such that
+	 * it must exceed {@link #CAMERA_DISTANCE} times the maximum zoom by far.
+	 */
+	private static final double ORTHO_DEPTH = 1e5;
 
 	/**
 	 * The gap between units of hierarchical structures in world coordinates.
@@ -309,7 +328,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 			// resetting the network clears the shared camera: register this one again
 			// to keep the perspectives of different views in sync
 			if (network != null && network.getWorldView() == null)
-				network.setWorldView(graph3DCamera);
+				shareView();
 			return true;
 		}
 		if (network == null || graph3DScene == null)
@@ -318,6 +337,17 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		if (graph3DCamera == null)
 			graph3DScene.positionCamera();
 		return (graph3DCamera != null);
+	}
+
+	/**
+	 * Share the current perspective, including shifts of the view, with other 3D
+	 * views of the same network.
+	 *
+	 * @see Network3DGWT#getWorldView()
+	 */
+	private void shareView() {
+		TrackballControls control = (graph3DScene == null ? null : graph3DScene.control);
+		network.setWorldView(graph3DCamera, control == null ? new Vector3() : control.getTarget());
 	}
 
 	@Override
@@ -965,7 +995,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	/**
 	 * {@inheritDoc}
 	 * <p>
-	 * Touch moves for rotating and zooming the 3D scene are handled by
+	 * Touch moves for rotating, zooming and shifting the 3D scene are handled by
 	 * {@link TrackballControls}. Hence, remove the handler for touch moves added
 	 * by the super class, which shifts and zooms 2D graphs.
 	 */
@@ -999,7 +1029,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		}
 
 		/**
-		 * The control for rotating and zooming the scene.
+		 * The control for rotating, zooming and shifting the scene.
 		 */
 		TrackballControls control;
 
@@ -1056,6 +1086,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 			if (geometry == null || network == null)
 				return;
 			Camera newWorldView = network.getWorldView();
+			Vector3 newTarget = network.getWorldTarget();
 			if (graph3DCamera != null && control != null && newWorldView == graph3DCamera)
 				return;
 			// new camera is needed if graph3DCamera==null or of different type than
@@ -1070,8 +1101,10 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 				graph3DCamera.setUp(newWorldView.getUp());
 				graph3DCamera.setScale(newWorldView.getScale());
 				graph3DCamera.setRotation(newWorldView.getRotation());
+				if (control != null)
+					control.getTarget().copy(newTarget);
 			}
-			network.setWorldView(graph3DCamera);
+			shareView();
 		}
 
 		/**
@@ -1090,15 +1123,15 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 				if (!(graph3DCamera instanceof OrthographicCamera)) {
 					graph3DCamera = new OrthographicCamera((int) (c3d.getWidth() / scale),
 							(int) (c3d.getHeight() / scale),
-							-10000, // near
-							10000 // far
+							-ORTHO_DEPTH, // near
+							ORTHO_DEPTH // far
 					);
 				}
 			} else {
 				if (!(graph3DCamera instanceof PerspectiveCamera)) {
 					graph3DCamera = new PerspectiveCamera(60, // field of view
 							getRenderer().getAbsoluteAspectRation(), // aspect ratio
-							1, // near
+							CAMERA_NEAR, // near
 							10000 // far
 					);
 				}
@@ -1110,14 +1143,17 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 			}
 			if (light.getParent() != graph3DCamera)
 				graph3DCamera.add(light);
-			if (network.getWorldView() != graph3DCamera)
-				graph3DCamera.getPosition().setZ(400);
-			network.setWorldView(graph3DCamera);
+			Vector3 newTarget = new Vector3();
+			if (network.getWorldView() == graph3DCamera)
+				newTarget = network.getWorldTarget();
+			else
+				graph3DCamera.getPosition().setZ(CAMERA_DISTANCE);
 			if (control != null)
 				control.unload();
-			control = new TrackballControls(graph3DCamera, getCanvas());
+			control = new TrackballControls(graph3DCamera, getCanvas(), CAMERA_DISTANCE);
 			control.load();
-			control.setPanSpeed(0.2);
+			control.getTarget().copy(newTarget);
+			shareView();
 			control.setDynamicDampingFactor(0.12);
 		}
 
@@ -1139,6 +1175,12 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		 * The orientation of the camera when the scene was last rendered.
 		 */
 		private final Quaternion lastOrientation = new Quaternion();
+
+		/**
+		 * The scale of the camera when the scene was last rendered, which determines
+		 * the zoom level of orthographic projections.
+		 */
+		private final Vector3 lastScale = new Vector3();
 
 		/**
 		 * The projection of the camera when the scene was last rendered.
@@ -1174,20 +1216,22 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 		}
 
 		/**
-		 * Check whether the camera moved, turned or changed its projection since the
-		 * last call and record its current state.
+		 * Check whether the camera moved, turned, zoomed or changed its projection since
+		 * the last call and record its current state.
 		 * 
 		 * @return {@code true} if the camera changed
 		 */
 		private boolean viewChanged() {
 			Vector3 position = graph3DCamera.getPosition();
 			Quaternion orientation = graph3DCamera.getQuaternion();
+			Vector3 zoom = graph3DCamera.getScale();
 			Matrix4 projection = graph3DCamera.getProjectionMatrix();
 			if (position.equals(lastPosition) && orientation.equals(lastOrientation)
-					&& sameProjection(projection))
+					&& zoom.equals(lastScale) && sameProjection(projection))
 				return false;
 			lastPosition.copy(position);
 			lastOrientation.copy(orientation);
+			lastScale.copy(zoom);
 			lastProjection.copy(projection);
 			return true;
 		}

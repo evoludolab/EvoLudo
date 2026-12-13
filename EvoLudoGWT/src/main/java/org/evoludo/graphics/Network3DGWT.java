@@ -62,6 +62,12 @@ public class Network3DGWT extends Network3D {
 	Camera worldView;
 
 	/**
+	 * The point the {@link #worldView} is looking at, which differs from the origin
+	 * if the view is shifted.
+	 */
+	private Vector3 worldTarget = new Vector3();
+
+	/**
 	 * The links in the network.
 	 */
 	thothbot.parallax.core.shared.core.Geometry links;
@@ -80,6 +86,7 @@ public class Network3DGWT extends Network3D {
 	@Override
 	public void reset() {
 		worldView = null;
+		worldTarget = new Vector3();
 		links = null;
 		super.reset();
 	}
@@ -96,14 +103,27 @@ public class Network3DGWT extends Network3D {
 	}
 
 	/**
+	 * Get the point the visual perspective of this network is looking at.
+	 *
+	 * @return the target of the perspective
+	 *
+	 * @see #getWorldView()
+	 */
+	public Vector3 getWorldTarget() {
+		return worldTarget;
+	}
+
+	/**
 	 * Set the visual perspective of this network. This can be manipulated by the
 	 * GUI but must be synchronized between different views (e.g. strategies versus
 	 * payoffs) to avoid confusing the user.
 	 * 
-	 * @param worldView the new visual perspective
+	 * @param worldView   the new visual perspective
+	 * @param worldTarget the point the perspective is looking at
 	 */
-	public void setWorldView(Camera worldView) {
+	public void setWorldView(Camera worldView, Vector3 worldTarget) {
 		this.worldView = worldView;
+		this.worldTarget = worldTarget;
 	}
 
 	/**
