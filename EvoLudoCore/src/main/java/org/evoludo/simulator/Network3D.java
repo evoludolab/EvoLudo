@@ -525,7 +525,7 @@ public abstract class Network3D extends Network<Node3D> {
 	 * Prepare graph for display:
 	 * <ol>
 	 * <li>shift center of mass into origin
-	 * <li>rescale size of graph
+	 * <li>determine the radius of the graph
 	 * <li>find number of links
 	 * </ol>
 	 */
@@ -551,11 +551,16 @@ public abstract class Network3D extends Network<Node3D> {
 				node.setR(unitradius * (0.5 + 2.5 * (kout + kin - minTot) * invRange));
 			}
 		} else {
-			for (Node3D node : nodes) {
+			for (Node3D node : nodes)
 				node.shift(com);
-				// maxDist = Math.max(maxDist, node.distance2());
-			}
 		}
+		double maxDist2 = 0.0;
+		double maxRad = 0.0;
+		for (Node3D node : nodes) {
+			maxDist2 = Math.max(maxDist2, node.distance2());
+			maxRad = Math.max(maxRad, node.getR());
+		}
+		setRadius(Math.sqrt(maxDist2) + maxRad);
 		linkNodes();
 	}
 

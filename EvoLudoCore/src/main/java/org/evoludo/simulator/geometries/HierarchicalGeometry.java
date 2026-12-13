@@ -107,10 +107,11 @@ public class HierarchicalGeometry extends AbstractLattice {
 	}
 
 	/**
-	 * Retrieve a copy of the processed hierarchy definition (levels plus
-	 * individuals per deme).
+	 * Retrieve the processed hierarchy definition (levels plus individuals per
+	 * deme). The returned array is owned by this geometry and must not be modified,
+	 * as doing so can corrupt the geometry.
 	 * 
-	 * @return a copy of the processed hierarchy definition (levels plus
+	 * @return the processed hierarchy definition (levels plus
 	 *         individuals per deme)
 	 */
 	public int[] getHierarchyLevels() {

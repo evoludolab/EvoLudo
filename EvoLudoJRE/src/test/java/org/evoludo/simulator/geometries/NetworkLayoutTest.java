@@ -493,6 +493,64 @@ class NetworkLayoutTest {
 	}
 
 	/**
+	 * Shaking displaces nodes in proportion to the size of the layout in both 2D
+	 * and 3D.
+	 */
+	@Test
+	void shakeScalesWithLayout() {
+		EvoLudoJRE engine = createEngine();
+		AbstractGeometry geometry = regularGraph(engine, SIZE);
+		double quake = 0.05;
+		Layout2D two = new Layout2D(engine, geometry) {
+			@Override
+			public void doLayout(LayoutListener listener) {
+				// shake without relaxing
+			}
+		};
+		Layout3D three = new Layout3D(engine, geometry) {
+			@Override
+			public void doLayout(LayoutListener listener) {
+				// shake without relaxing
+			}
+		};
+		for (Network<?> network : new Network<?>[] { two, three }) {
+			network.doLayoutPrep();
+			network.finishLayout();
+			double universe = ((Diagnostics) network).radius();
+			assertTrue(network.getRadius() > 0.5 * universe, "layout fills the universe");
+			double[][] before = new double[SIZE][];
+			for (int i = 0; i < SIZE; i++)
+				before[i] = position(network, i);
+			network.shake(LISTENER, quake);
+			double largest = 0.0;
+			for (int i = 0; i < SIZE; i++) {
+				double[] after = position(network, i);
+				for (int d = 0; d < 3; d++)
+					largest = Math.max(largest, Math.abs(after[d] - before[i][d]));
+			}
+			// shifts are uniform in [-quake/2, quake/2] times the radius of the layout
+			double limit = 0.5 * quake * network.getRadius();
+			assertTrue(largest <= limit, "shift exceeds limit");
+			assertTrue(largest > 0.8 * limit, "shift too small");
+		}
+	}
+
+	/**
+	 * Get the position of a node.
+	 *
+	 * @param network the network
+	 * @param index   the node index
+	 * @return the coordinates, where the third one is zero in 2D
+	 */
+	private static double[] position(Network<?> network, int index) {
+		Object node = network.get(index);
+		if (node instanceof Node2D flat)
+			return new double[] { flat.getX(), flat.getY(), 0.0 };
+		Node3D solid = (Node3D) node;
+		return new double[] { solid.getX(), solid.getY(), solid.getZ() };
+	}
+
+	/**
 	 * Recentring for display invalidates the spatial tree, even in the middle of a
 	 * sweep.
 	 */
