@@ -552,8 +552,8 @@ public class ParaGraph extends AbstractGraph<double[]> implements Zooming, Shift
 	}
 
 	@Override
-	protected void populateZoomMenu(ContextMenu menu) {
-		super.populateZoomMenu(menu);
+	protected void populateViewMenu(ContextMenu menu) {
+		super.populateViewMenu(menu);
 		menu.add(new ContextMenuItem("Zoom to fit", () -> {
 			fit(true, true);
 			paint(true);

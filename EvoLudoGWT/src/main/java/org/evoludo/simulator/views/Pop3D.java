@@ -49,8 +49,6 @@ import org.evoludo.simulator.modules.Continuous.ColorModelType;
 import org.evoludo.simulator.modules.Discrete;
 import org.evoludo.simulator.modules.Map2Fitness;
 import org.evoludo.simulator.modules.Module;
-import org.evoludo.ui.ContextMenu;
-import org.evoludo.ui.ContextMenuCheckBoxItem;
 import org.evoludo.util.CLOption;
 import org.evoludo.util.Color;
 
@@ -78,8 +76,6 @@ import thothbot.parallax.core.shared.materials.MeshLambertMaterial;
  * trait representations.</li>
  * <li>Reset and refresh graphs when model settings change, ensuring each graph
  * maintains an isolated color map to avoid WebGL resource reuse issues.</li>
- * <li>Augment the view's context menu with projection controls—orthographic,
- * anaglyph and VR—so users can toggle alternate render modes at runtime.</li>
  * </ul>
  *
  * <h2>Behavior notes</h2>
@@ -396,44 +392,6 @@ public class Pop3D extends GenericPop<MeshLambertMaterial, Network3DGWT, PopGrap
 	@Override
 	public String getOptionsDescription() {
 		return GenericPopGraph.getLayoutOptionsDescription() + "\n" + CLOption.getDescriptionKey(Mode.values());
-	}
-
-	@Override
-	public void populateContextMenu(ContextMenu menu) {
-		menu.addSeparator();
-		Mode mode = graphs.get(0).getMode();
-		// projections synchronized across graphs
-		ContextMenuCheckBoxItem projectionMenu = new ContextMenuCheckBoxItem("Parallel projection",
-				() -> setMode(mode == Mode.PARALLEL ? Mode.PERSPECTIVE : Mode.PARALLEL));
-		projectionMenu.setChecked(mode == Mode.PARALLEL);
-		projectionMenu.setEnabled(!mode.isEffect());
-		menu.add(projectionMenu);
-		// anaglyph and VR modes are mutually exclusive
-		// only available for a single graph
-		if (graphs.size() == 1) {
-			ContextMenuCheckBoxItem anaglyphMenu = new ContextMenuCheckBoxItem("Anaglyph 3D",
-					() -> setMode(mode == Mode.ANAGLYPH ? Mode.PERSPECTIVE : Mode.ANAGLYPH));
-			anaglyphMenu.setChecked(mode == Mode.ANAGLYPH);
-			anaglyphMenu.setEnabled(mode != Mode.PARALLEL);
-			menu.add(anaglyphMenu);
-
-			ContextMenuCheckBoxItem vrMenu = new ContextMenuCheckBoxItem("Virtual reality (β)",
-					() -> setMode(mode == Mode.VR ? Mode.PERSPECTIVE : Mode.VR));
-			vrMenu.setChecked(mode == Mode.VR);
-			vrMenu.setEnabled(mode != Mode.PARALLEL);
-			menu.add(vrMenu);
-		}
-		super.populateContextMenu(menu);
-	}
-
-	/**
-	 * Set the rendering mode of all graphs.
-	 *
-	 * @param mode the rendering mode
-	 */
-	private void setMode(Mode mode) {
-		for (PopGraph3D graph : graphs)
-			graph.setMode(mode);
 	}
 
 	@Override

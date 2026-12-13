@@ -1139,7 +1139,7 @@ public class LineGraph extends AbstractGraph<double[]>
 	public void populateContextMenuAt(ContextMenu menu, int x, int y) {
 		addClearMenu(menu);
 		view.addAxesMenu(menu, this);
-		addZoomMenu(menu);
+		addViewMenu(menu);
 		if (menu.getWidgetCount() > 0 && tooltip.isVisible())
 			tooltip.close();
 		view.populateContextMenu(menu);
@@ -1278,7 +1278,7 @@ public class LineGraph extends AbstractGraph<double[]>
 	}
 
 	@Override
-	protected void populateZoomMenu(ContextMenu menu) {
+	protected void populateViewMenu(ContextMenu menu) {
 		// one-off fit, autoscaling remains unchanged
 		menu.add(new ContextMenuItem("Zoom to fit", () -> mean.forAllGraphs(g -> {
 			boolean updatedX = g.updateXRangeFromBuffer();
@@ -1289,7 +1289,7 @@ public class LineGraph extends AbstractGraph<double[]>
 				g.paint(true);
 		})));
 		menu.addHeader("X-axis");
-		super.populateZoomMenu(menu);
+		super.populateViewMenu(menu);
 	}
 
 	/**

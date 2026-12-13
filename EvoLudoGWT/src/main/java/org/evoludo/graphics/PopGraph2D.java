@@ -269,9 +269,9 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 	}
 
 	@Override
-	protected void addZoomMenu(ContextMenu menu) {
-		super.addZoomMenu(menu);
-		// piggy-back on zoom menu... a bit hackish...
+	protected void addViewMenu(ContextMenu menu) {
+		super.addViewMenu(menu);
+		// piggy-back on view menu... a bit hackish...
 		addLegendPositionMenu(menu);
 	}
 

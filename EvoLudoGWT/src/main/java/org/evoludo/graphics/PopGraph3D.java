@@ -43,6 +43,8 @@ import org.evoludo.simulator.geometries.GeometryType;
 import org.evoludo.simulator.geometries.HierarchicalGeometry;
 import org.evoludo.simulator.modules.Module;
 import org.evoludo.simulator.views.Pop3D;
+import org.evoludo.ui.ContextMenu;
+import org.evoludo.ui.ContextMenuCheckBoxItem;
 import org.evoludo.ui.TrackballControls;
 import org.evoludo.util.CLOption;
 
@@ -655,7 +657,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	 * The rendering modes of 3D views. The modes are mutually exclusive and are
 	 * selected either on the command line, see {@link PopGraph3D#parse(String)}, or
 	 * through the context menu, see
-	 * {@code Pop3D#populateContextMenu(ContextMenu)}.
+	 * {@link PopGraph3D#populateViewMenu(ContextMenu)}.
 	 */
 	public enum Mode implements CLOption.Key {
 
@@ -798,7 +800,7 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	 * {@inheritDoc}
 	 * <p>
 	 * The rendering modes are mutually exclusive, see
-	 * {@code Pop3D#populateContextMenu(ContextMenu)} - the last one provided
+	 * {@link #populateViewMenu(ContextMenu)} - the last one provided
 	 * applies. A preceding {@code -} restores the perspective projection.
 	 */
 	@Override
@@ -827,6 +829,41 @@ public class PopGraph3D extends GenericPopGraph<MeshLambertMaterial, Network3DGW
 	public void setMode(Mode mode) {
 		this.mode = mode;
 		applyMode();
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * The rendering modes are available for all structures, including lattices, and
+	 * apply to all graphs of the view. The stereoscopic effects require a single
+	 * graph and are mutually exclusive with the parallel projection.
+	 */
+	@Override
+	protected void populateViewMenu(ContextMenu menu) {
+		super.populateViewMenu(menu);
+		menu.addSeparator();
+		addModeItem(menu, "Parallel projection", Mode.PARALLEL, !mode.isEffect());
+		if (view.getNGraphs() > 1)
+			return;
+		addModeItem(menu, "Anaglyph 3D", Mode.ANAGLYPH, mode != Mode.PARALLEL);
+		addModeItem(menu, "Virtual reality (β)", Mode.VR, mode != Mode.PARALLEL);
+	}
+
+	/**
+	 * Add checkbox item for toggling between the rendering mode {@code target} and
+	 * the perspective projection.
+	 *
+	 * @param menu    the submenu to populate
+	 * @param label   the label of the item
+	 * @param target  the rendering mode to toggle
+	 * @param enabled {@code true} if the mode is available
+	 */
+	private void addModeItem(ContextMenu menu, String label, Mode target, boolean enabled) {
+		Mode next = (mode == target ? Mode.PERSPECTIVE : target);
+		ContextMenuCheckBoxItem item = new ContextMenuCheckBoxItem(label, mode == target,
+				() -> forAllGraphs(g -> ((PopGraph3D) g).setMode(next)));
+		item.setEnabled(enabled);
+		menu.add(item);
 	}
 
 	/**

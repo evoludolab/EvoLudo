@@ -43,6 +43,7 @@ import org.evoludo.simulator.geometries.GeometryFeatures;
 import org.evoludo.simulator.geometries.GeometryType;
 import org.evoludo.simulator.geometries.HierarchicalGeometry;
 import org.evoludo.simulator.models.Model;
+import org.evoludo.util.CLOption;
 import org.evoludo.util.Formatter;
 
 /**
@@ -214,13 +215,13 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 	 * the hop distances between nodes, see {@link StressLayout}, and treat all
 	 * nodes alike. They differ in the forces acting on distant nodes.
 	 */
-	public enum LayoutScheme {
+	public enum LayoutScheme implements CLOption.Key {
 
 		/**
 		 * Distant nodes attract each other, which confines the network to a disk (or
 		 * ball in 3D) and spreads nodes evenly (default).
 		 */
-		COMPACT,
+		COMPACT("compact", "compact layout, spread nodes evenly (default)"),
 
 		/**
 		 * Distant nodes only attract each other if they belong to separate connected
@@ -228,7 +229,38 @@ public abstract class Network<N extends Node<? super N>> extends AbstractList<N>
 		 * unconstrained. This emphasizes clusters, loops and shortcuts. The strength
 		 * of the repulsion and the size of nodes are adjusted to the network.
 		 */
-		STRUCTURE
+		STRUCTURE("structure", "layout emphasizing clusters, loops and shortcuts");
+
+		/**
+		 * The key of the scheme on the command line.
+		 */
+		private final String key;
+
+		/**
+		 * The brief description of the scheme for the help screen.
+		 */
+		private final String title;
+
+		/**
+		 * Create a layout scheme with the given key and description.
+		 *
+		 * @param key   the key of the scheme
+		 * @param title the description of the scheme
+		 */
+		LayoutScheme(String key, String title) {
+			this.key = key;
+			this.title = title;
+		}
+
+		@Override
+		public String getKey() {
+			return key;
+		}
+
+		@Override
+		public String getTitle() {
+			return title;
+		}
 	}
 
 	/**

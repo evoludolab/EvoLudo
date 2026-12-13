@@ -40,6 +40,7 @@ import org.evoludo.math.ArrayMath;
 import org.evoludo.simulator.ColorMap;
 import org.evoludo.simulator.Network;
 import org.evoludo.simulator.Network.LayoutOutcome;
+import org.evoludo.simulator.Network.LayoutScheme;
 import org.evoludo.simulator.Network.Status;
 import org.evoludo.simulator.geometries.AbstractGeometry;
 import org.evoludo.simulator.geometries.GeometryFeatures;
@@ -51,6 +52,7 @@ import org.evoludo.simulator.views.AbstractView;
 import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.ContextMenuCheckBoxItem;
 import org.evoludo.ui.ContextMenuItem;
+import org.evoludo.ui.ContextMenuRadioItem;
 import org.evoludo.ui.Overlay;
 import org.evoludo.ui.ProgressBar;
 import org.evoludo.util.CLOParser;
@@ -89,8 +91,8 @@ import com.google.gwt.user.client.ui.Label;
  * {@link #drawNetwork()}.</li>
  * <li>Provide common interaction handling: tooltips, double-clicks, touch
  * gestures (single/double tap, long press, pinch zoom), mouse cursor
- * styling when hovering nodes, and context menu entries (shake,
- * animate layout, clear history, debug submenu).</li>
+ * styling when hovering nodes, and context menu entries (network submenu,
+ * clear history, debug submenu).</li>
  * <li>Maintain display state such as labelling, color mapping for node
  * traits, invalidation/refresh logic and flags controlling animated
  * layouting.</li>
@@ -118,7 +120,7 @@ import com.google.gwt.user.client.ui.Label;
  * pinching zoom and invoking node-specific actions.</li>
  * <li>Context menu population is centralized here. Implementations add
  * graph-specific menu items but benefit from the common items provided
- * (shake, animate, clear history and debug/update options). The debug
+ * (network, clear history and debug/update options). The debug
  * submenu is gated by view capabilities and model type.</li>
  * <li>Invalidation resets the network (if present) and marks the view for
  * redraw; {@link #update(double)} defers layout work using a scheduler
@@ -292,7 +294,8 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	 * @return the description of the layout options
 	 */
 	public static String getLayoutOptionsDescription() {
-		return CLOption.getDescriptionKey(LayoutOption.values());
+		return CLOption.getDescriptionKey(LayoutOption.values()) + "\n"
+				+ CLOption.getDescriptionKey(LayoutScheme.values());
 	}
 
 	/**
@@ -330,11 +333,38 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	private int layoutTimeout = 0;
 
 	/**
+	 * The layout scheme requested through the view options or {@code null} if none
+	 * was requested. The scheme in effect is the one of the {@link #network}, which
+	 * may be shared with other views and changed through the context menu.
+	 *
+	 * @see #setLayoutScheme(LayoutScheme)
+	 */
+	private LayoutScheme requestedScheme;
+
+	/**
+	 * Set the scheme for laying out the network. If the scheme changes, the network
+	 * is laid out again.
+	 *
+	 * @param scheme the layout scheme
+	 */
+	protected void setLayoutScheme(LayoutScheme scheme) {
+		if (network == null || network.getLayoutScheme() == scheme)
+			return;
+		network.setLayoutScheme(scheme);
+		if (hasStaticLayout())
+			return;
+		invalidate();
+		if (view.isActive() && !hasMessage())
+			layoutNetwork();
+	}
+
+	/**
 	 * Restore the default settings of the view options before parsing them.
 	 * Subclasses with additional options extend this method.
 	 */
 	protected void resetOptions() {
 		animation = Animation.AUTO;
+		requestedScheme = null;
 		if (layoutTimeout > 0) {
 			layoutTimeout = 0;
 			applyLayoutTimeout();
@@ -356,7 +386,9 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	 * @return the keys of the options
 	 */
 	protected List<CLOption.Key> getOptionKeys() {
-		return new ArrayList<>(Arrays.asList(LayoutOption.values()));
+		List<CLOption.Key> keys = new ArrayList<>(Arrays.asList(LayoutOption.values()));
+		keys.addAll(Arrays.asList(LayoutScheme.values()));
+		return keys;
 	}
 
 	/**
@@ -400,7 +432,8 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 
 	/**
 	 * Apply the option {@code key}. Subclasses with additional options override
-	 * this method and defer to the super implementation for unknown keys.
+	 * this method and defer to the super implementation for unknown keys. The last
+	 * layout scheme provided applies, a preceding {@code -} restores the default.
 	 *
 	 * @param key   the key of the option
 	 * @param on    {@code false} if the key was preceded by {@code -}
@@ -410,6 +443,10 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	protected boolean applyOption(CLOption.Key key, boolean on, String value) {
 		if (key == LayoutOption.ANIMATE) {
 			animation = on ? Animation.ALWAYS : Animation.NEVER;
+			return true;
+		}
+		if (key instanceof LayoutScheme) {
+			requestedScheme = on ? (LayoutScheme) key : LayoutScheme.COMPACT;
 			return true;
 		}
 		if (key == LayoutOption.TIMEOUT) {
@@ -431,6 +468,7 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 			return true;
 		options = args;
 		boolean ok = true;
+		boolean hadScheme = requestedScheme != null;
 		resetOptions();
 		for (String arg : args.split(CLOParser.VECTOR_DELIMITER)) {
 			arg = arg.trim();
@@ -439,6 +477,11 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 			view.logWarning("view '" + view.getName() + "': unknown option '" + arg + "' - ignored.");
 			ok = false;
 		}
+		// without request retain the scheme selected in the context menu, if any
+		if (requestedScheme != null)
+			setLayoutScheme(requestedScheme);
+		else if (hadScheme)
+			setLayoutScheme(LayoutScheme.COMPACT);
 		return ok;
 	}
 
@@ -532,7 +575,8 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	}
 
 	/**
-	 * Set the geometry backing the graph.
+	 * Set the geometry backing the graph. The layout scheme carries over to the
+	 * network of the new geometry.
 	 * 
 	 * @param geometry the structure of the population
 	 */
@@ -543,7 +587,10 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 		if (geometry == null)
 			return;
 		setGraphLabel(geometry.getName());
+		N previous = network;
 		network = (N) (this instanceof PopGraph2D ? geometry.getNetwork2D() : geometry.getNetwork3D());
+		if (previous != null && previous != network)
+			network.setLayoutScheme(previous.getLayoutScheme());
 		if (layoutTimeout > 0)
 			applyLayoutTimeout();
 	}
@@ -1043,26 +1090,56 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 		}
 		addClearMenu(menu);
 		// layout and display settings apply to all graphs of the view
-		if (!hasStaticLayout()) {
-			menu.add(new ContextMenuItem(SHAKE_LABEL, () -> forAllGraphs(g -> {
-				if (!g.hasStaticLayout())
-					g.network.shake(g, 0.05);
-			}), SHAKE_KEY));
-			menu.add(new ContextMenuCheckBoxItem("Animate layout", animation != Animation.NEVER, () -> {
-				Animation next = (animation == Animation.NEVER ? Animation.AUTO : Animation.NEVER);
-				forAllGraphs(g -> g.animation = next);
-			}));
-		}
 		if (colorMap instanceof ColorMap.Index)
 			menu.add(new ContextMenuCheckBoxItem("Mark recent changes", markChanged, () -> {
 				boolean mark = !markChanged;
 				forAllGraphs(g -> g.updateMarkChanged(mark));
 			}));
+		addNetworkMenu(menu);
 		// process debug node update
 		addDebugSubmenu(menu, x, y);
 		populateGraphContextMenu(menu, x, y);
 
 		super.populateContextMenuAt(menu, x, y);
+	}
+
+	/**
+	 * Add submenu for controlling the layout of networks, unless the layout is
+	 * static, e.g. for lattices.
+	 *
+	 * @param menu the context menu to populate
+	 */
+	private void addNetworkMenu(ContextMenu menu) {
+		if (hasStaticLayout())
+			return;
+		ContextMenu networkMenu = new ContextMenu(menu);
+		networkMenu.add(new ContextMenuItem(SHAKE_LABEL, () -> forAllGraphs(g -> {
+			if (!g.hasStaticLayout())
+				g.network.shake(g, 0.05);
+		}), SHAKE_KEY));
+		networkMenu.add(new ContextMenuCheckBoxItem("Animate layout", animation != Animation.NEVER, () -> {
+			Animation next = (animation == Animation.NEVER ? Animation.AUTO : Animation.NEVER);
+			forAllGraphs(g -> g.animation = next);
+		}));
+		networkMenu.addSeparator();
+		addLayoutSchemeItem(networkMenu, "Compact", LayoutScheme.COMPACT);
+		addLayoutSchemeItem(networkMenu, "Structure", LayoutScheme.STRUCTURE);
+		menu.add("Network", networkMenu);
+	}
+
+	/**
+	 * Add radio item for selecting the layout scheme. The item is disabled for
+	 * well-mixed populations, where nodes are placed regardless of the scheme.
+	 *
+	 * @param menu   the submenu to populate
+	 * @param label  the label of the item
+	 * @param scheme the layout scheme to select
+	 */
+	private void addLayoutSchemeItem(ContextMenu menu, String label, LayoutScheme scheme) {
+		ContextMenuRadioItem item = new ContextMenuRadioItem(label, network.getLayoutScheme() == scheme,
+				() -> forAllGraphs(g -> g.setLayoutScheme(scheme)));
+		item.setEnabled(!geometry.isType(GeometryType.WELLMIXED));
+		menu.add(item);
 	}
 
 	/**
@@ -1072,7 +1149,7 @@ public abstract class GenericPopGraph<T, N extends Network<?>> extends AbstractG
 	 *
 	 * @see AbstractView#forAllGraphs(Consumer)
 	 */
-	private void forAllGraphs(Consumer<GenericPopGraph<?, ?>> action) {
+	protected void forAllGraphs(Consumer<GenericPopGraph<?, ?>> action) {
 		view.forAllGraphs(graph -> action.accept((GenericPopGraph<?, ?>) graph));
 	}
 

@@ -1207,7 +1207,7 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	@Override
 	public void populateContextMenuAt(ContextMenu menu, int x, int y) {
 		addLogScaleMenu(menu);
-		addZoomMenu(menu);
+		addViewMenu(menu);
 		if (menu.getWidgetCount() > 0 && tooltip.isVisible())
 			tooltip.close();
 		view.populateContextMenu(menu);
@@ -1223,23 +1223,18 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	}
 
 	/**
-	 * Add a clear-history entry to the context menu when this graph stores history
-	 * and a reset-view entry when it supports zooming. The view decides which
-	 * graphs are affected.
+	 * Add a clear-history entry to the context menu when this graph stores history.
+	 * The view decides which graphs are affected.
 	 *
 	 * @param menu the context menu to populate
 	 *
 	 * @see AbstractView#clearHistory(AbstractGraph)
-	 * @see Zoomer#resetView()
 	 */
 	protected void addClearMenu(ContextMenu menu) {
-		int nItems = menu.getWidgetCount();
-		if (hasHistory())
-			menu.add(new ContextMenuItem("Clear", () -> view.clearHistory(this)));
-		if (zoomer != null)
-			menu.add(new ContextMenuItem("Reset view", zoomer::resetView));
-		if (menu.getWidgetCount() > nItems)
-			menu.addSeparator();
+		if (!hasHistory())
+			return;
+		menu.add(new ContextMenuItem("Clear", () -> view.clearHistory(this)));
+		menu.addSeparator();
 	}
 
 	/**
@@ -1263,25 +1258,30 @@ public abstract class AbstractGraph<B> extends FocusPanel
 	}
 
 	/**
-	 * Add zoom menu items to context menu if graph supports zooming.
+	 * Add view submenu to context menu if graph supports zooming. It starts with an
+	 * entry to reset the view.
 	 * 
 	 * @param menu the context menu to populate
+	 * 
+	 * @see #populateViewMenu(ContextMenu)
+	 * @see Zoomer#resetView()
 	 */
-	protected void addZoomMenu(ContextMenu menu) {
+	protected void addViewMenu(ContextMenu menu) {
 		if (!(this instanceof Zooming))
 			return;
-		ContextMenu zoomMenu = new ContextMenu(menu);
-		populateZoomMenu(zoomMenu);
-		if (zoomMenu.getWidgetCount() > 0)
-			menu.add("Zoom", zoomMenu);
+		ContextMenu viewMenu = new ContextMenu(menu);
+		viewMenu.add(new ContextMenuItem("Reset view", () -> zoomer.resetView()));
+		populateViewMenu(viewMenu);
+		menu.add("View", viewMenu);
 	}
 
 	/**
-	 * Populate the zoom submenu with standard zoom actions.
+	 * Populate the view submenu with standard zoom actions. Subclasses with
+	 * additional entries extend this method.
 	 * 
-	 * @param menu the zoom submenu to populate
+	 * @param menu the view submenu to populate
 	 */
-	protected void populateZoomMenu(ContextMenu menu) {
+	protected void populateViewMenu(ContextMenu menu) {
 		// zoom all graphs if the view handles zooming
 		menu.add(new ContextMenuItem("Zoom in (2x)", () -> zoomer.zoom(2.0)));
 		menu.add(new ContextMenuItem("Zoom out (0.5x)", () -> zoomer.zoom(0.5)));
