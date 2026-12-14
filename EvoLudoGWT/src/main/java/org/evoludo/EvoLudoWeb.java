@@ -56,6 +56,7 @@ import org.evoludo.simulator.views.Console;
 import org.evoludo.simulator.views.GenericPop;
 import org.evoludo.ui.ContextMenu;
 import org.evoludo.ui.InputEvent;
+import org.evoludo.ui.Overlay;
 import org.evoludo.ui.Slider;
 import org.evoludo.ui.Spinner;
 import org.evoludo.util.CLOParser;
@@ -933,6 +934,7 @@ public class EvoLudoWeb extends Composite
 		String msg = "Internal error while " + context + ". " + FATAL_ERROR_SUFFIX;
 		try {
 			setBusy(false);
+			evoludoFeedback.hide();
 			setInteractiveControlsEnabled(false);
 			evoludoCLO.getElement().setAttribute("contenteditable", "false");
 			evoludoPanel.getElement().getStyle().setOpacity(0.6);
@@ -1846,11 +1848,14 @@ public class EvoLudoWeb extends Composite
 		if (guiState.view == null)
 			guiState.view = viewController.getFirstView();
 		changeViewTo(guiState.view, true);
+		boolean isRestored = false;
 		if (guiState.plist != null) {
 			Plist state = guiState.plist;
 			guiState.plist = null;
 			displayStatus("Restoring state...");
-			engine.restoreState(state);
+			isRestored = engine.restoreState(state);
+			if (!isRestored)
+				evoludoFeedback.hide();
 			updateCounter();
 		}
 		AbstractView<?> currentView = viewController.getActiveView();
@@ -1859,6 +1864,8 @@ public class EvoLudoWeb extends Composite
 			// view needs to be activated to set the mode of the model
 			currentView.activate();
 		}
+		if (isRestored)
+			confirmRestored();
 		processCLOSnap();
 		if (deferStatusThresholdReset) {
 			deferStatusThresholdReset = false;
@@ -2127,6 +2134,25 @@ public class EvoLudoWeb extends Composite
 	HTML evoludoOverlay;
 
 	/**
+	 * Overlay with feedback on restoring states. In contrast to the overlays of
+	 * graphs it remains in place when changing the module, model or view.
+	 */
+	@UiField
+	Overlay evoludoFeedback;
+
+	/**
+	 * The delay (in milliseconds) before restoring a state, which gives the browser
+	 * the opportunity to display the feedback first.
+	 */
+	private static final int RESTORE_DELAY = 50;
+
+	/**
+	 * The time (in milliseconds) to display the confirmation that a state was
+	 * restored.
+	 */
+	private static final int RESTORE_CONFIRMATION = 2000;
+
+	/**
 	 * Handler for drag'n'drop operation entering lab.
 	 * <p>
 	 * <strong>Note:</strong> apparently DragOverHandler is required for the
@@ -2172,14 +2198,35 @@ public class EvoLudoWeb extends Composite
 	}
 
 	/**
-	 * Restore state of EvoLudo model from String <code>content</code>.
+	 * Restore state of EvoLudo model from String <code>content</code>. Restoring
+	 * blocks the browser. Hence it is scheduled after a short delay, such that the
+	 * feedback shows up first.
 	 *
 	 * @param filename (only for reference and reporting of success or failure)
 	 * @param content  encoded state of EvoLudo model
 	 */
 	public void restoreFromString(String filename, String content) {
+		evoludoFeedback.show("Restoring... please wait.");
+		new Timer() {
+			@Override
+			public void run() {
+				runGuarded("restoring state", () -> doRestoreFromString(filename, content));
+			}
+		}.schedule(RESTORE_DELAY);
+	}
+
+	/**
+	 * Helper method to restore the state of the EvoLudo model from String
+	 * <code>content</code>. The state is restored once the GUI is configured, see
+	 * {@link #configGUI()}.
+	 *
+	 * @param filename (only for reference and reporting of success or failure)
+	 * @param content  encoded state of EvoLudo model
+	 */
+	private void doRestoreFromString(String filename, String content) {
 		Plist parsed = PlistParser.parse(content);
 		if (parsed == null || !parsed.containsKey("CLO")) {
+			evoludoFeedback.hide();
 			engine.logError("failed to parse contents of file '" + filename + "'.");
 			return;
 		}
@@ -2187,6 +2234,24 @@ public class EvoLudoWeb extends Composite
 		engine.setCLO((String) (parsed.get("CLO")));
 		guiState.plist = parsed;
 		applyCLO();
+		if (engine.getModule() == null)
+			// no module loaded, nothing to restore
+			evoludoFeedback.hide();
+	}
+
+	/**
+	 * Confirm that a state was restored. Converged states are pointed out because
+	 * they do not advance any further. Networks report the progress of their layout
+	 * instead.
+	 */
+	private void confirmRestored() {
+		AbstractView<?> view = viewController.getActiveView();
+		if (view == null || !view.hasLayout()) {
+			evoludoFeedback.hide();
+			return;
+		}
+		evoludoFeedback.show(engine.getModel().hasConverged() ? "State restored (converged)." : "State restored.",
+				RESTORE_CONFIRMATION);
 	}
 
 	/**

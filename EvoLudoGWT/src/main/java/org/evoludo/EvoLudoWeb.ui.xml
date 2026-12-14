@@ -145,6 +145,12 @@ removed. -->
 		height: 100%;
 		position: relative;
 	}
+
+	.feedback {
+		left: 0;
+		position: absolute;
+		top: 0;
+	}
 	</ui:style>
 	<g:HTMLPanel ui:field='evoludoPanel'
 		styleName='{style.evoludo-Panel}'>
@@ -152,6 +158,8 @@ removed. -->
 			styleName='evoludo-dropOverlay'>
 			<span>Drop saved state to restore</span>
 		</g:HTML>
+		<e:Overlay ui:field='evoludoFeedback'
+			addStyleNames='{style.feedback}'></e:Overlay>
 		<g:ResizeLayoutPanel ui:field='evoludoResize'
 			styleName='{style.evoludo-Lab} evoludo-Lab'>
 			<g:HeaderPanel ui:field='evoludoLayout'
