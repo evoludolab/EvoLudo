@@ -329,11 +329,16 @@ public class PopGraph2D extends GenericPopGraph<String, Network2D> implements Sh
 	 * <li>shows lattice geometries.
 	 * <li>initiates the generic layouting process for arbitrary network structures.
 	 * </ol>
+	 * Nothing is drawn as long as the size of the graph is not known, e.g. if the
+	 * view is activated before it is displayed for the first time. The graph is
+	 * painted once it gets resized, see {@link #onResize()}.
 	 * 
 	 * @see Network2D
 	 */
 	@Override
 	public boolean paint(boolean force) {
+		if (bounds.getWidth() <= 0.0 || bounds.getHeight() <= 0.0)
+			return true;
 		if (!hasStaticLayout())
 			// networks are drawn without a frame; the layout of rewired lattices may
 			// only be settled after calcBounds ran, see #handleNetwork(int, int)
