@@ -2186,6 +2186,9 @@ public class ODE extends Model implements DModel {
 	public void encodeState(StringBuilder plist) {
 		super.encodeState(plist);
 		plist.append(Plist.encodeKey("Dt", dt));
+		// adaptive step sizes are required to resume exactly; omit if unchanged
+		if (dtTry != dt)
+			plist.append(Plist.encodeKey("DtTry", dtTry));
 		plist.append(Plist.encodeKey("Forward", forward));
 		plist.append(Plist.encodeKey("AdjustedDynamics", isAdjustedDynamics));
 		plist.append(Plist.encodeKey("Accuracy", accuracy));
@@ -2198,6 +2201,9 @@ public class ODE extends Model implements DModel {
 		super.restoreState(plist);
 		boolean success = true;
 		dt = (Double) plist.get("Dt");
+		// missing if step size never changed or for states of older versions
+		Double stepTry = (Double) plist.get("DtTry");
+		dtTry = (stepTry == null ? dt : stepTry);
 		forward = (Boolean) plist.get("Forward");
 		isAdjustedDynamics = (Boolean) plist.get("AdjustedDynamics");
 		accuracy = (Double) plist.get("Accuracy");
