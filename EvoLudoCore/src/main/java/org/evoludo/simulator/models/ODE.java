@@ -945,8 +945,10 @@ public class ODE extends Model implements DModel {
 	}
 
 	/**
-	 * Helper method to check whether the squared distance <code>dist2</code>
-	 * qualifies to signal convergence.
+	 * Helper method to check whether the model has converged, i.e. whether the
+	 * current rate of change, <code>|dy/dt|</code>, is less than the desired
+	 * {@link #accuracy}. This depends only on the current state and hence also
+	 * applies to restored states, where the last step is unknown.
 	 * 
 	 * <h4>Implementation Notes:</h4>
 	 * <ol>
@@ -957,8 +959,8 @@ public class ODE extends Model implements DModel {
 	 * brake triggered if <code>stepTaken</code> is so small that more than
 	 * <code>1/(accuracy * stepTaken)</code> updates are required to complete
 	 * <code>dt</code>.
-	 * <li><code>stepTaken &lt; 0</code> may hold but irrelevant because only the
-	 * squared value is used.
+	 * <li>the squared distance <code>dist2</code> is not used here but required by
+	 * subclasses, see {@link SDE#checkConvergence(double)}.
 	 * </ol>
 	 * 
 	 * @param dist2 the squared distance between the current and previous states
@@ -968,8 +970,8 @@ public class ODE extends Model implements DModel {
 	protected boolean checkConvergence(double dist2) {
 		if (converged)
 			return true;
-		double acc = accuracy * dtTaken;
-		converged = (dist2 < acc * acc);
+		// dyt refers to the current state
+		converged = (ArrayMath.dot(dyt, dyt) < accuracy * accuracy);
 		// monoStop alone isn't true convergence - keep it resumable, see #monoStopped
 		if (!converged && monoStop)
 			monoStopped = isMonomorphic();
@@ -1984,9 +1986,9 @@ public class ODE extends Model implements DModel {
 
 	/**
 	 * Sets the desired accuracy for determining convergence. If
-	 * <code>y(t+dt)-y(t)&lt;acc dt</code> holds, where <code>y(t+dt)</code> denotes
-	 * the new state and <code>y(t)</code> the previous state, the numerical
-	 * integration is reported as having converged and stops.
+	 * <code>|dy/dt|&lt;acc</code> holds, the numerical integration is reported as
+	 * having converged and stops. PDE's use the change over the last time step
+	 * instead, see {@link PDE#next(double)}.
 	 *
 	 * @param acc the numerical accuracy
 	 */
@@ -2115,7 +2117,7 @@ public class ODE extends Model implements DModel {
 	 * @see #isMonomorphic()
 	 */
 	public final CLOption cloDEAccuracy = new CLOption("accuracy", "0.0001", CLOCategory.Model,
-			"--accuracy <a>  accuracy for convergence, y(t+dt)-y(t)<a dt", new CLODelegate() {
+			"--accuracy <a>  accuracy for convergence, |dy/dt|<a", new CLODelegate() {
 				@Override
 				public boolean parse(String arg) {
 					setAccuracy(CLOParser.parseDouble(arg));
@@ -2218,8 +2220,7 @@ public class ODE extends Model implements DModel {
 		}
 		// the convergence flag is not stored; recompute it so that a restored state
 		// that had already converged halts right away instead of performing an extra
-		// step. the size of the last step is unknown. PDE's check for convergence
-		// themselves.
+		// step. PDE's check for convergence themselves.
 		converged = false;
 		if (!isPDE())
 			checkConvergence(Double.MAX_VALUE);
