@@ -2255,12 +2255,19 @@ public class ODE extends Model implements DModel {
 	}
 
 	/**
-	 * Restores the fitness encoded in <code>plist</code>.
+	 * Restores the fitness encoded in <code>plist</code>. Nothing is encoded for
+	 * modules that do not implement the {@link Payoffs} interface and hence there
+	 * is no fitness to restore.
 	 * 
 	 * @param plist the encoded state
 	 * @return <code>true</code> if successful
 	 */
 	boolean restoreFitness(Plist plist) {
+		// must be consistent with encodeFitness(StringBuilder)
+		if (ft == null) {
+			update();
+			return true;
+		}
 		@SuppressWarnings("unchecked")
 		List<Double> fit = (List<Double>) plist.get("Fitness");
 		if (fit == null || fit.size() != nDim)

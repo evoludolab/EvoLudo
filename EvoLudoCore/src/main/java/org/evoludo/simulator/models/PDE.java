@@ -1626,6 +1626,11 @@ public class PDE extends ODE {
 
 	@Override
 	public boolean restoreFitness(Plist plist) {
+		// must be consistent with encodeFitness(StringBuilder)
+		if (!(module instanceof Payoffs)) {
+			update();
+			return true;
+		}
 		@SuppressWarnings("unchecked")
 		List<List<Double>> fit = (List<List<Double>>) plist.get("Fitness");
 		int nodeCount = space.getSize();
