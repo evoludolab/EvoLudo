@@ -4,7 +4,36 @@ All notable project revisions are listed here in reverse chronological order.
 
 ## Unreleased
 
+### Changes that affect results:
+- ODE: convergence is based on the rate of change of the current state, `|dy/dt|<a` with accuracy `a` (see `--accuracy`), instead of the average over the last step. Trajectories are unchanged but may stop slightly earlier or later, in particular for oscillating dynamics.
+- ODE: more robust step size control and more systematic convergence of best-response dynamics.
+- Mutations of continuous traits (Gaussian and range) are reflected at the boundaries of the trait interval instead of redrawn or truncated, which depleted or accumulated traits at the boundaries. Modules with continuous traits default to temperature mutations.
+- Continuous traits: cost and benefit functions combine a shape (linear, quadratic, square root, log, exponential, cubic, quartic or power) with an argument (own trait, sum, cross terms or opponent's trait). Some keys changed: costs `12`, `13` are now `15`, `16`; benefits `0`-`4` are now `30`-`34` and `30`-`32` are now `0`, `1`, `5`.
+- `--rewire <p>` follows Watts & Strogatz (1998), where the number of links is preserved but not the degrees of nodes. Use `--rewire <p>f` to preserve degrees; `p` is now the fraction of original links that are replaced.
+- Scale-free networks `p<e[,k]>` specify the exponent `e` of the power-law and the minimum degree `k`. Klemm-Eguiluz networks no longer contain duplicate links or apply the rewiring probability twice.
+- Fixed rewiring of undirected networks, which left one-sided links behind, and random regular graphs, which occasionally were not regular.
+
+### New features:
+- New module `eMoran` for the ecological Moran process with vacant sites, contributed by George Berry (#7), including the initialization type `number <n1,...,nd>` for the number of individuals of each trait.
+- `--maxinvest` limits the sum of all traits in modules with multiple continuous traits.
+- `--precision` sets the precision for recording trajectories and time series; `0` keeps all data points.
+- `--rewire` and `--addwire` apply to PDE models as well.
+
+### Bugfixes:
+- `--restore` on the command line works again. The option was ignored since `v2.2.0`.
+- Saved states resume exactly where they left off:
+  - IBS: refresh scores in well-mixed populations, preserve the order of links in random and rewired networks as well as the order of individuals in populations with vacant sites.
+  - ODE: store the adaptive step size (`DtTry`).
+  - PDE: store the size of the last step (`DtTaken`) if the time increment does not divide the reporting interval.
+  - ODE, SDE and PDE: restore states of modules without payoffs (e.g. `SIR`, `LV`).
+  - States that had already converged no longer advance after restoring.
+- Statistics generate a new structure for each sample if networks are rewired.
+
+### Tests:
+- Added unit tests for geometries as well as for saving and resuming runs.
+
 ### GUI changes:
+- Restoring a state displays "Restoring... please wait." followed by a brief confirmation, which points out states that have already converged.
 - View names in `--view` accept abbreviations and extensions using the same first-best-match rules as command-line keys; numeric indices remain available.
 - Escape handling is centralized: it aborts running network layouts before performing its other actions, including in popup labs.
 - The non-animated layout overlay shows the remaining time and a progress bar with the relaxed-node count. The bar remains indeterminate until a completed sweep is available, and its width stays fixed as the count changes. Once done, the overlay briefly reports whether the layout completed, timed out or was aborted.
