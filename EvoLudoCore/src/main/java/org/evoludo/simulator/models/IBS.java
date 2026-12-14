@@ -2067,9 +2067,16 @@ public abstract class IBS extends Model {
 				success &= restorePopulationState((Plist) plist.get(mod.getName()), mod.getIBSPopulation(),
 						mod.getName());
 			}
+			// scores may depend on the traits of the opponent species, hence restore
+			// all traits first
+			for (Module<?> mod : species) {
+				success &= restorePopulationFitness((Plist) plist.get(mod.getName()), mod.getIBSPopulation(),
+						mod.getName());
+			}
 		} else {
 			// single species
 			success = restorePopulationState(plist, population, null);
+			success &= restorePopulationFitness(plist, population, null);
 		}
 		// the convergence flag is not stored; recompute it as in init() so that a
 		// restored state that had already converged (e.g. fixated) halts right away
@@ -2081,7 +2088,8 @@ public abstract class IBS extends Model {
 	}
 
 	/**
-	 * Restore the state of population {@code pop} from plist {@code plist}.
+	 * Restore the state of population {@code pop} from plist {@code plist}, except
+	 * for the fitness, see {@link #restorePopulationFitness}.
 	 * 
 	 * @param plist the plist with the population state
 	 * @param pop   the population to restore
@@ -2103,11 +2111,24 @@ public abstract class IBS extends Model {
 			logRestoreWarning("traits", name);
 			success = false;
 		}
-		if (!pop.restoreFitness(plist)) {
-			logRestoreWarning("fitness", name);
-			success = false;
-		}
 		return success;
+	}
+
+	/**
+	 * Restore the fitness of population {@code pop} from plist {@code plist}. The
+	 * traits of all species must already be restored.
+	 * 
+	 * @param plist the plist with the population state
+	 * @param pop   the population to restore
+	 * @param name  the name of the population (for logging)
+	 * @return {@code true} if the restoration was successful, {@code false}
+	 *         otherwise
+	 */
+	private boolean restorePopulationFitness(Plist plist, IBSPopulation<?, ?> pop, String name) {
+		if (pop.restoreFitness(plist))
+			return true;
+		logRestoreWarning("fitness", name);
+		return false;
 	}
 
 	/**

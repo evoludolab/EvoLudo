@@ -2632,7 +2632,9 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 	/**
 	 * {@inheritDoc}
 	 * <p>
-	 * <strong>Important:</strong> traits must already be restored!
+	 * <strong>Important:</strong> traits must already be restored, including those
+	 * of all other species, because lookup tables for scores are not encoded but
+	 * recalculated based on the composition of the (opponent) population.
 	 */
 	@Override
 	public boolean restoreFitness(Plist plist) {
@@ -2642,12 +2644,9 @@ public class IBSDPopulation extends IBSPopulation<Discrete, IBSDPopulation> {
 		if (!(module instanceof Payoffs))
 			return true;
 		if (hasLookupTable) {
-			// super could not determine sumFitness
-			sumFitness = 0.0;
-			for (int n = 0; n < nTraits; n++) {
-				sumFitness += traitsCount[n] * typeFitness[n];
-				accuTypeScores[n] = traitsCount[n] * typeScores[n];
-			}
+			// super could not determine sumFitness; the lookup tables still refer to
+			// the configuration prior to restoring the traits
+			updateScores();
 		} else {
 			Arrays.fill(accuTypeScores, 0.0);
 			for (int n = 0; n < nPopulation; n++) {
