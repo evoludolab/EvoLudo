@@ -411,9 +411,11 @@ public class PDE extends ODE {
 	 * {@inheritDoc}
 	 * <p>
 	 * Updates the densities and fitness values for the current PDE state.
+	 * Convergence needs to be established again because parameters may have changed.
 	 */
 	@Override
 	public void update() {
+		converged = false;
 		react(getDt());
 		setDensity();
 	}
@@ -429,6 +431,8 @@ public class PDE extends ODE {
 	 */
 	@Override
 	public boolean next(double step) {
+		if (converged)
+			return false;
 		atHalt = false;
 		gwtHalt = getNextHalt();
 		// continue if milestone reached in previous call, i.e. deltat < EPS, see
@@ -1568,7 +1572,39 @@ public class PDE extends ODE {
 				success = false;
 			}
 		}
+		// the convergence flag is not stored; recompute it so that a restored state
+		// that had already converged halts right away instead of performing an extra
+		// step. requires geometry.
+		if (success && isStationary())
+			setConverged();
 		return success;
+	}
+
+	/**
+	 * Check whether the current state is stationary, i.e. whether the next step would
+	 * change the densities at a rate less than the desired {@link #accuracy}. The
+	 * state remains unchanged.
+	 * <p>
+	 * <strong>Note:</strong> this is only needed for restored states, where the
+	 * change in the last step is unknown. While running, {@link #next(double)} checks
+	 * the change in every step at no extra cost.
+	 * 
+	 * @return {@code true} if the state is stationary
+	 */
+	private boolean isStationary() {
+		double[][] current = density;
+		int nodeCount = space.getSize();
+		// the reaction is already included in next, see update(), and hence diffusion
+		// completes the step
+		density = new double[nodeCount][nDim];
+		diffuse(getScaledDiffusion(dt), getScaledAdvection(dt));
+		double change = 0.0;
+		for (int n = 0; n < nodeCount; n++)
+			change += ArrayMath.distSq(density[n], current[n]);
+		density = current;
+		setDensity();
+		double acc = accuracy * dt;
+		return change <= acc * acc;
 	}
 
 	/**

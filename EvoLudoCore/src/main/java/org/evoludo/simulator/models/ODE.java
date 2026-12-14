@@ -2216,6 +2216,13 @@ public class ODE extends Model implements DModel {
 			engine.logWarning("restore fitness in " + type + "-model failed.");
 			success = false;
 		}
+		// the convergence flag is not stored; recompute it so that a restored state
+		// that had already converged halts right away instead of performing an extra
+		// step. the size of the last step is unknown. PDE's check for convergence
+		// themselves.
+		converged = false;
+		if (!isPDE())
+			checkConvergence(Double.MAX_VALUE);
 		return success;
 	}
 
