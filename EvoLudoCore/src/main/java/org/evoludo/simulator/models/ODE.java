@@ -102,6 +102,9 @@ public class ODE extends Model implements DModel {
 	 * <p>
 	 * <strong>Important:</strong> always positive regardless of direction of
 	 * integration.
+	 * <p>
+	 * <strong>Note:</strong> PDE models need the size of the last step to recalculate
+	 * the reaction, see {@link PDE#update()}.
 	 * 
 	 * @see #deStep(double)
 	 */

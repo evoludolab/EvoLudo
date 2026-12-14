@@ -410,13 +410,15 @@ public class PDE extends ODE {
 	/**
 	 * {@inheritDoc}
 	 * <p>
-	 * Updates the densities and fitness values for the current PDE state.
-	 * Convergence needs to be established again because parameters may have changed.
+	 * Updates the densities and fitness values for the current PDE state. The
+	 * reaction is recalculated with the size of the last step, {@link #dtTaken},
+	 * which may be shorter than {@link #dt}. Convergence needs to be established
+	 * again because parameters may have changed.
 	 */
 	@Override
 	public void update() {
 		converged = false;
-		react(getDt());
+		react(dtTaken);
 		setDensity();
 	}
 
@@ -457,6 +459,7 @@ public class PDE extends ODE {
 			// at this point, fitness and density are synchronized
 			// the new density distribution is in 'next'
 			incrementTime(dt);
+			dtTaken = dt;
 			timeRemain = timeStop - getTime();
 			if (!Double.isFinite(change))
 				return stopDiverged();
@@ -472,6 +475,7 @@ public class PDE extends ODE {
 			diffuse(scaledD, scaledA);
 			change = react(timeRemain);
 			incrementTime(timeRemain);
+			dtTaken = timeRemain;
 		}
 		if (!Double.isFinite(change))
 			return stopDiverged();
@@ -1149,6 +1153,7 @@ public class PDE extends ODE {
 	@Override
 	public void init() {
 		super.init();
+		dtTaken = dt;
 		initializer.init(density);
 	}
 
@@ -1552,11 +1557,18 @@ public class PDE extends ODE {
 	@Override
 	public void encodeState(StringBuilder plist) {
 		super.encodeState(plist);
+		// the last step may have been shorter, e.g. to match the reporting interval
+		if (dtTaken != dt)
+			plist.append(Plist.encodeKey("DtTaken", dtTaken));
 		encodeGeometry(plist);
 	}
 
 	@Override
 	public boolean restoreState(Plist plist) {
+		// required by update() when restoring fitness; missing if the last step was not
+		// shortened or for states of older versions
+		Double stepTaken = (Double) plist.get("DtTaken");
+		dtTaken = (stepTaken == null ? (Double) plist.get("Dt") : stepTaken);
 		boolean success = super.restoreState(plist);
 		if (species.size() > 1) {
 			for (Module<?> pop : species) {
